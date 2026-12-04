@@ -2,16 +2,20 @@
 [workspace]
 members = [
     "ncore",
-    "jni",
+    "boot",
     "third_party/ksu_props/crates/prop-rs",
     "third_party/ksu_props/crates/prop-rs-android",
     "kzcall",
     "proto",
     "store",
 ]
+# neko.yml publishes the ncore PIE executable, libboot (init_boot patching),
+# libjni (JNI bridge linked against libboot) and libstore (the profile/feature
+# C ABI linked by the app's libneko.so). The control-channel bridge used at
+# runtime is app/src/main/cpp/jni/neko_jni.cpp.
 default-members = [
     "ncore",
-    "jni",
+    "boot",
     "store",
 ]
 resolver = "3"

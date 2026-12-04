@@ -262,26 +262,6 @@ static long ioc_add_try_umount(const void __user *data, unsigned int size)
 	return nksu_umount_add(path, MNT_DETACH);
 }
 
-static void nksu_mark_current_ncore(void)
-{
-	struct task_struct *t;
-
-	/*
-     * The exec probe marks ncore at boot, but a late-loaded module sees an
-     * ncore that is already running.  This ioctl is only reachable through
-     * ncore's control fd, so it is a trustworthy place to mark the whole
-     * thread group.
-     */
-	rcu_read_lock();
-	for_each_thread(current, t) {
-		set_tsk_thread_flag(t, TIF_SYSCALL_TRACEPOINT);
-		set_tsk_thread_flag(t, NKSU_TIF_NCORE);
-	}
-	rcu_read_unlock();
-
-	nksu_path_install_task(current);
-}
-
 static long ioc_disarm_safemode(void)
 {
 	nksu_safe_mode_disable();

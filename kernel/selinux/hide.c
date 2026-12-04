@@ -600,17 +600,6 @@ static void nksu_clean_policy_release(void)
 	}
 }
 
-/* /sys/fs/selinux/policy: hand apps the clean policy instead of the live one. */
-static ssize_t __nocfi nksu_read_policy(struct file *filp, char __user *buf, size_t count,
-					loff_t *ppos)
-{
-	if (likely(current_uid().val < NKSU_APP_UID_MIN) || !nksu_hide_running ||
-	    !clean_policy_data)
-		return orig_policy_read(filp, buf, count, ppos);
-
-	return simple_read_from_buffer(buf, count, ppos, clean_policy_data, clean_policy_len);
-}
-
 static int nksu_hide_unhook(void)
 {
 	int ret = 0, err;
@@ -725,23 +714,6 @@ static int nksu_hide_enable(void)
 		return ret;
 	}
 	nksu_hide_hooked = true;
-
-	policy_ops = (struct file_operations *)NKSU_KSYM_TRY_LOOKUP("sel_policy_ops");
-	if (policy_ops) {
-		ssize_t (*new_read)(struct file *, char __user *, size_t, loff_t *) =
-			nksu_read_policy;
-
-		policy_read_slot = &policy_ops->read;
-		orig_policy_read = *policy_read_slot;
-		ret = nksu_patch_text(policy_read_slot, &new_read, sizeof(new_read));
-		if (ret) {
-			pr_err("patch policy read: %d\n", ret);
-			policy_read_slot = NULL;
-			orig_policy_read = NULL;
-		}
-	} else {
-		pr_warn("sel_policy_ops not found\n");
-	}
 
 	context_write_slot = &write_op[SEL_CONTEXT];
 	orig_context_write = *context_write_slot;

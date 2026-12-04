@@ -560,34 +560,27 @@ int load_policy(void)
 	apply("domain", DOMAIN_FILE, ALL, ALL);
 
 	/*
-	 * `cmd`/`pm` run from a root shell hand the caller's tty to
-	 * system_server through the binder ShellCallback, and system_server
-	 * writes the command output back to that app-owned devpts device.
-	 * Grant it access to the common app devpts types (and lift their MLS
-	 * constraint) so the tty keeps its own label: a relabeled pty -- to
-	 * nksu_file before, to generic devpts now -- is a root-solution
-	 * fingerprint that detectors look for on /dev/pts.  Types that do not
-	 * exist on this device are skipped with a log.
+	 * Do not grant system_server access to app-owned devpts types.
+	 *
+	 * `cmd`/`pm` output is delivered by system_server through the binder
+	 * ShellCallback, which writes to the caller's tty.  Granting
+	 * system_server the app devpts types (and lifting their MLS constraint
+	 * with mlstrustedobject) makes that work for a root shell, but it also
+	 * lets any untrusted app call IPackageManager.shellCommand with its own
+	 * PTY and read package paths back -- the permission loophole
+	 * NativeTest's predicate looks for.
+	 *
+	 * The root shell instead gets a fresh pty from the generic devpts type
+	 * (ncore's su allocates it and relays the caller's terminal), so
+	 * `pm`/`cmd` keep working while a fresh app pty stays inaccessible.
+	 * Pipes are unaffected as well.  The explicit devpts rules below mirror
+	 * the stock binderservicedomain access; they keep the new pty writable
+	 * if a vendor policy narrows it.
 	 */
-	{
-		static const char *const app_devpts_types[] = {
-			"untrusted_app_all_devpts",
-			"untrusted_app_devpts",
-			"platform_app_devpts",
-			"system_app_devpts",
-			"priv_app_devpts",
-			"isolated_app_devpts",
-			"shell_devpts",
-			"devpts",
-		};
-		size_t i;
-		size_t n = sizeof(app_devpts_types) / sizeof(app_devpts_types[0]);
-
-		for (i = 0; i < n; i++) {
-			apply("system_server", app_devpts_types[i], "chr_file", ALL);
-			sepolicy_add_typeattribute(app_devpts_types[i], "mlstrustedobject");
-		}
-	}
+	apply("system_server", "devpts", "chr_file", "read");
+	apply("system_server", "devpts", "chr_file", "write");
+	apply("system_server", "devpts", "chr_file", "getattr");
+	apply("system_server", "devpts", "chr_file", "ioctl");
 
 #ifdef CONFIG_NKSU_DEBUG
 	apply(DOMAIN, ALL, ALL, ALL);

@@ -9,10 +9,8 @@ captures
 .cxx
 release.keystore
 ktlint
-manager/app/src/main/jniLibs/
 .kotlin/
 .ccache/
-manager/app/src/main/assets/ko/
 # Local kernel debug artifacts
 last_kmsg
 dmesg.log
@@ -40,3 +38,9 @@ pinit.log
 
 # Cargo build output
 target/
+
+# CI-staged kernel modules for the init_boot installer
+manager/app/src/main/assets/ko/
+
+# neko.yml artifacts staged by CI (libncore/libjni/libstore)
+manager/app/src/main/jniLibs/

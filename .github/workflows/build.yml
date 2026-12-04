@@ -25,6 +25,7 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - ".github/workflows/ko.yml"
+      - ".github/workflows/neko.yml"
       - "manager/**"
       - "signing/**"
       - "kernel/**"
@@ -35,6 +36,7 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - ".github/workflows/ko.yml"
+      - ".github/workflows/neko.yml"
       - "manager/**"
       - "signing/**"
       - "kernel/**"
@@ -51,15 +53,21 @@ permissions:
 
 jobs:
   # The KO matrix runs in parallel, one Docker image per KMI. Its modules are
-  # downloaded into the Compose manager's assets below, so the APK always
-  # packages the files produced by this run.
+  # both published as workflow artifacts and staged into the manager's assets,
+  # so the init_boot installer can bundle the matching nksu.ko.
   ko:
     uses: ./.github/workflows/ko.yml
     with:
       debug: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.debug != 'false' }}
 
+  # Rust userspace artifacts are built in their own workflow; build.yml stages
+  # the downloaded .so files into the app's jniLibs before Gradle runs.
+  neko:
+    uses: ./.github/workflows/neko.yml
+    secrets: inherit
+
   build:
-    needs: ko
+    needs: [ko, neko]
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: r29
@@ -94,6 +102,23 @@ jobs:
         fi
         echo "Using $count kernel modules from $KO_OUTPUT_DIR"
 
+    - name: Download neko binaries
+      uses: actions/download-artifact@v8
+      with:
+        name: neko-arm64
+        path: neko-prebuilt
+
+    - name: Stage neko binaries into jniLibs
+      run: |
+        set -euo pipefail
+        jni="manager/app/src/main/jniLibs/arm64-v8a"
+        mkdir -p "$jni"
+        rm -f "$jni"/*.so
+        cp neko-prebuilt/*.so "$jni"/
+        test -f "$jni/libncore.so"
+        test -f "$jni/libstore.so"
+        ls -lh "$jni"
+
     - name: Set up JDK 25
       uses: actions/setup-java@v6
       with:
@@ -107,7 +132,6 @@ jobs:
           manager/gradle/wrapper/gradle-wrapper.properties
           manager/gradle/libs.versions.toml
           manager/app/build.gradle.kts
-          neko/build.gradle.kts
           
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@v6
@@ -129,61 +153,6 @@ jobs:
         unzip -q ndk.zip
         mv android-ndk-"$NDK_VERSION" "$ANDROID_NDK_HOME"
         rm -f ndk.zip
-
-    # neko/ncore, neko/jni and neko/store are compiled by Gradle with the Rust
-    # aarch64-linux-android target and the NDK clang wrappers, so the APK always
-    # carries a userspace runtime built from the same checkout. The manager
-    # reaches the runtime through libjni.
-    #
-    # neko/proto generates its bindings with the protoc bundled by
-    # protoc-bin-vendored, so neither the runner nor a developer machine needs a
-    # system protobuf installation and CI cannot drift from local builds.
-    - name: Set up Rust
-      run: |
-        rustup toolchain install stable --profile minimal
-        rustup default stable
-        rustup target add aarch64-linux-android
-
-    # bootparse generates its header bindings with bindgen at build time, so
-    # the runner needs libclang on top of the Rust toolchain.
-    - name: Install libclang for bindgen
-      run: |
-        set -euo pipefail
-        if ! ldconfig -p | grep -q 'libclang'; then
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libclang-dev
-        fi
-
-    - name: Configure Rust Android target
-      run: |
-        set -euo pipefail
-        prebuilt="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
-        target=aarch64-linux-android
-        api="$ANDROID_NDK_API_LEVEL"
-        bin="$prebuilt/bin"
-        sysroot="$prebuilt/sysroot"
-        test -x "$bin/${target}${api}-clang"
-        {
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/${target}${api}-clang"
-          echo "CC_aarch64_linux_android=$bin/${target}${api}-clang"
-          echo "CXX_aarch64_linux_android=$bin/${target}${api}-clang++"
-          echo "AR_aarch64_linux_android=$bin/llvm-ar"
-          echo "RANLIB_aarch64_linux_android=$bin/llvm-ranlib"
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_AR=$bin/llvm-ar"
-          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=${target}${api} --sysroot=$sysroot -I$sysroot/usr/include/$target"
-          echo "ANDROID_PLATFORM=$api"
-          echo "ANDROID_ABI=arm64-v8a"
-        } >> "$GITHUB_ENV"
-
-    - name: Cache Rust build artifacts
-      uses: Swatinem/rust-cache@v2
-      with:
-        workspaces: neko -> ../build/neko/rust/target
-
-    - name: List packaged assets
-      run: |
-        ls -la manager/app/src/main/assets/
-        ls -la "$KO_OUTPUT_DIR"
 
     - name: Decode Release Keystore
       env:
@@ -249,13 +218,6 @@ jobs:
         echo "value=$hash" >> "$GITHUB_OUTPUT"
         echo "manager cert hash: $hash"
 
-    - name: Cache neko AAR
-      id: neko-aar-cache
-      uses: actions/cache@v6
-      with:
-        path: neko/build/outputs/aar/neko-release.aar
-        key: neko-aar-v1-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.ANDROID_NDK_API_LEVEL }}-${{ steps.certhash.outputs.value }}-${{ hashFiles('neko/**', 'uapi/**', 'manager/app/build.gradle.kts', 'signing/signing_key.pem') }}
-
     - name: Determine version channel
       id: version
       run: |
@@ -315,24 +277,25 @@ jobs:
         if [ "$VERSION_CHANNEL" != "canary" ]; then
           args+=("-PrequireReleaseSigning=true")
         fi
-        tasks=(:neko:assembleRelease :app:assembleRelease)
-        if [ "${{ steps.neko-aar-cache.outputs.cache-hit }}" = "true" ] \
-          && [ -f ../neko/build/outputs/aar/neko-release.aar ]; then
-          tasks=(:app:assembleRelease)
-          args+=("-PnekoAar=neko/build/outputs/aar/neko-release.aar")
+        set +e
+        ./gradlew :app:assembleRelease --no-daemon "${args[@]}" 2>&1 | tee /tmp/gradle-build.log
+        status=${PIPESTATUS[0]}
+        set -e
+        if [ "$status" -ne 0 ]; then
+          # Surface compiler/CMake errors as check-run annotations; the raw log
+          # is not downloadable without repository admin rights.
+          grep -E '^e: |^C/C\+\+: .*(Error|error)|^> Task .* FAILED|^FAILURE:' /tmp/gradle-build.log \
+            | head -60 \
+            | while IFS= read -r line; do
+                echo "::error title=Gradle::$line"
+                echo "$line"
+              done
         fi
-        ./gradlew "${tasks[@]}" --no-daemon "${args[@]}"
+        exit "$status"
 
     - name: Upload Release Artifact
       uses: actions/upload-artifact@v7
       with:
         name: release-${{ steps.version.outputs.channel }}
         path: manager/app/build/outputs/apk/release/*.apk
-        archive: false
-
-    - name: Upload Neko AAR
-      uses: actions/upload-artifact@v7
-      with:
-        name: neko-aar-${{ steps.version.outputs.channel }}
-        path: neko/build/outputs/aar/*.aar
         archive: false

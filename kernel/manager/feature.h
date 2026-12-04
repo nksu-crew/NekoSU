@@ -13,7 +13,8 @@
  * mirroring KernelSU's ksu_register_feature_handler.
  *
  * Feature ids are a wire contract shared with the manager; keep them in sync
- * with the kernel UAPI header and the manager JNI bridge in neko/jni.
+ * with the kernel UAPI header and the manager's JNI bridge
+ * (manager/app/src/main/cpp/neko_jni.cpp).
  */
 #define NKSU_FEATURE_SELINUX_HIDE 1
 #define NKSU_FEATURE_UMOUNT 2

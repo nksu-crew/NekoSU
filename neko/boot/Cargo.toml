@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "boot"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "boot"
+# cdylib is the shipped libboot.so (linked by libjni via DT_NEEDED). The rlib
+# target exists only so this crate is a valid Cargo build-dependency for jni;
+# libjni never `use`s it as a Rust crate, so its code is not statically linked.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+bootparse = { git = "https://github.com/nksu-crew/bootparse.git" }

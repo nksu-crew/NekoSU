@@ -671,7 +671,7 @@ long hook__NR_execveat(struct pt_regs *regs)
  * code.  Only setresuid() is usable for that: Android's app seccomp policy
  * allows setresuid(2) but kills the process with SIGSYS on setuid(2) /
  * setreuid(2), and all callers go through setresuid (see the JNI readFile
- * bridge in neko/jni).
+ * bridge in manager/app/src/main/cpp/neko_jni.cpp).
  *
  * When the call targets root, escalate from the profile just before the real
  * syscall runs; the caller is root by then, so the original call succeeds

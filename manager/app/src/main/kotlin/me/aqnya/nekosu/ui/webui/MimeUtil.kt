@@ -1,0 +1,40 @@
+package me.aqnya.nekosu.ui.webui
+
+import java.net.URLConnection
+
+object MimeUtil {
+    private val overrides =
+        mapOf(
+            "html" to "text/html",
+            "htm" to "text/html",
+            "js" to "application/javascript",
+            "mjs" to "application/javascript",
+            "css" to "text/css",
+            "json" to "application/json",
+            "map" to "application/json",
+            "webmanifest" to "application/manifest+json",
+            "svg" to "image/svg+xml",
+            "png" to "image/png",
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "gif" to "image/gif",
+            "webp" to "image/webp",
+            "ico" to "image/x-icon",
+            "woff" to "font/woff",
+            "woff2" to "font/woff2",
+            "ttf" to "font/ttf",
+            "otf" to "font/otf",
+            "wasm" to "application/wasm",
+            "txt" to "text/plain",
+            "xml" to "text/xml",
+            "mp4" to "video/mp4",
+            "webm" to "video/webm",
+            "mp3" to "audio/mpeg",
+            "ogg" to "audio/ogg",
+        )
+
+    fun guess(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return overrides[ext] ?: URLConnection.guessContentTypeFromName(name) ?: "text/plain"
+    }
+}

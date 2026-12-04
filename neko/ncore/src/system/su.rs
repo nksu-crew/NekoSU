@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use crate::{
     defs,
-    system::utils::{self, umask},
+    system::{
+        pty::prepare_pty,
+        utils::{self, umask},
+    },
 };
 use anyhow::{Context, Result, anyhow};
 use getopts::Options;
@@ -139,6 +142,11 @@ pub fn root_shell() -> Result<()> {
         "",
         "no-new-privs",
         "Prevent this process (and its children) from privilege re-escalation.",
+    );
+    opts.optflag(
+        "",
+        "no-pty",
+        "Do not allocate a new pseudo terminal for interactive commands.",
     );
     opts.optopt("Z", "context", "Specify the SELinux context", "CONTEXT");
 
@@ -281,6 +289,15 @@ pub fn root_shell() -> Result<()> {
     // switch to global mount namespace
     if mount_master {
         let _ = utils::switch_mnt_ns(1);
+    }
+
+    // Give an interactive root shell its own pty.  The app's terminal keeps
+    // its own label, while system_server can write the generic devpts type
+    // this pty gets, so pm/am work without a policy loophole.
+    if !matches.opt_present("no-pty") {
+        if let Err(e) = prepare_pty() {
+            log::error!("failed to prepare pty: {e:?}");
+        }
     }
 
     if identity_requested {

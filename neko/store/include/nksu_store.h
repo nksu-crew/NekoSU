@@ -46,7 +46,7 @@ enum nksu_store_status {
  * field is added, removed or reordered.
  */
 
-/* One persisted profile, matching me.nekosu.aqnya.proto.ProfileEntry. */
+/* One persisted profile, matching me.aqnya.nekosu.proto.ProfileEntry. */
 typedef struct nksu_profile_entry {
     uint32_t uid;
     uint32_t root_uid;
@@ -62,7 +62,7 @@ typedef struct nksu_profile_entry {
     const char *domain;
 } nksu_profile_entry;
 
-/* One persisted feature, matching me.nekosu.aqnya.proto.FeatureEntry. */
+/* One persisted feature, matching me.aqnya.nekosu.proto.FeatureEntry. */
 typedef struct nksu_feature_entry {
     int32_t id;
     uint64_t value;

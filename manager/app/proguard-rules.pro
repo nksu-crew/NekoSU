@@ -1,42 +1,29 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# NekoSU release 混淆规则
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# 工程里没有反射式序列化（配置用 org.json 手写编解码），也没有按类名加载自己的类，
+# 所以不需要大面积 keep；这里只保留排错所需的信息和几处运行时会读的元数据。
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# 崩溃栈保留行号与源文件名，R8 默认会去掉
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-
-# Keep OkHttp3 classes
--dontwarn okhttp3.**
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
-
--keep class me.nekosu.aqnya.core.Ncore { *; }
-
-# WebUI: the module page calls `window.ksu.*` through the WebView JavaBridge,
-# which resolves the annotated methods reflectively.  Keep them from R8.
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
+# 协程 / Compose 运行时会读 Kotlin 元数据
+-keep class kotlin.Metadata { *; }
+-keepclassmembers class ** {
+    @kotlin.Metadata <fields>;
 }
--keep class me.nekosu.aqnya.ui.webui.WebViewBridge { *; }
 
--keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
--keepattributes AnnotationDefault, Signature, InnerClasses, EnclosingMethod
+# DeviceInfo 通过 Class.forName 访问的是 android.os.* 平台类，
+# 平台类不参与混淆，无需 keep；这里显式忽略可选注解依赖，避免 R8 报缺失类
+-dontwarn org.jetbrains.annotations.**
+-dontwarn javax.annotation.**
 
-# Protobuf-lite
--keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+# JNI 按「类名 + 方法名」查符号，混淆后 Java_com_nekosu_manager_neko_* 就对不上了。
+-keep class me.aqnya.nekosu.neko.NekoNative { *; }
+
+# init_boot 安装器走 libjni.so（neko/jni），符号名固定为
+# Java_me_nekosu_aqnya_core_Ncore_*，类名/方法名不能混淆。
+-keep class me.aqnya.nekosu.core.Ncore { *; }
+-keep class me.aqnya.nekosu.core.NcoreLoader { *; }
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}

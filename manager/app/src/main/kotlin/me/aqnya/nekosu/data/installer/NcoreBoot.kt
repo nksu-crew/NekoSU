@@ -1,0 +1,76 @@
+package me.aqnya.nekosu.data.installer
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import me.aqnya.nekosu.data.RootShell
+import java.io.File
+
+object NcoreBoot {
+    const val NCORE_DIR = "/data/adb/nksu"
+    const val BOOT_PATH = "/data/adb/ncore"
+
+    private const val TAG = "NekoSU/NcoreBoot"
+    private const val PREFS_NAME = "ncore_boot"
+    private const val KEY_INSTALLED_VERSION = "installed_version"
+    private const val NCORE_LIB_NAME = "libncore.so"
+
+    internal fun bundledNcorePath(context: Context): File =
+        File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
+
+    internal fun shouldInstall(
+        cachedVersion: Long,
+        runningVersion: Long,
+    ): Boolean = runningVersion == 0L || cachedVersion != runningVersion
+
+    internal fun installCommand(ncorePath: String): String = "${quote(ncorePath)} install"
+
+    suspend fun install(context: Context): Boolean {
+        val app = context.applicationContext
+        val ncore = bundledNcorePath(app)
+        if (!ncore.exists()) {
+            Log.w(TAG, "bundled ncore missing: ${ncore.absolutePath}")
+            return false
+        }
+
+        val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val version = appVersionCode(app)
+        val cached = prefs.getLong(KEY_INSTALLED_VERSION, -1L)
+        if (!shouldInstall(cached, version)) return true
+
+        val ok =
+            try {
+                RootShell.exec(installCommand(ncore.absolutePath)).exitCode == 0
+            } catch (e: Exception) {
+                Log.w(TAG, "ncore install failed", e)
+                false
+            }
+        if (ok && version != 0L) {
+            prefs.edit().putLong(KEY_INSTALLED_VERSION, version).apply()
+        }
+        Log.i(TAG, "ncore install cached=$cached version=$version ok=$ok")
+        return ok
+    }
+
+    internal fun quote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+    private fun appVersionCode(context: Context): Long {
+        val pm = context.packageManager
+        val info =
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(context.packageName, 0)
+                }
+            }.getOrNull() ?: return 0L
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+    }
+}

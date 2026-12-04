@@ -1,0 +1,263 @@
+package me.aqnya.nekosu.data.installer
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import android.system.Os
+import me.aqnya.nekosu.data.RootShell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.aqnya.nekosu.data.NekoStatus
+import me.aqnya.nekosu.data.NekoStatusRepository
+import me.aqnya.nekosu.neko.NekoNative
+import java.io.File
+import kotlin.random.Random
+
+object InitBootInstaller {
+    private const val INIT_LIB_NAME = "libinit.so"
+
+    private const val KO_ASSET_DIR = "ko"
+
+    private const val SOURCE_IMAGE_NAME = "init_boot.source.img"
+    private const val LOCAL_KO_NAME = "local_nksu.ko"
+
+    private const val OUTPUT_PREFIX = "nekosu_"
+    private const val OUTPUT_SUFFIX = "_init_boot.img"
+    private const val RANDOM_TOKEN_LENGTH = 8
+    private const val RANDOM_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+    private const val DD_BLOCK_SIZE = 1_048_576L
+    private const val PATH_PREFIX = "PATH=/sbin:/system/sbin:/system/bin:/system/xbin; export PATH; "
+
+    private val ANDROID_TAG = Regex("-android(\\d+)")
+
+    fun installDir(context: Context): File = File(context.filesDir, "initboot-install").apply { mkdirs() }
+
+    fun initPath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, INIT_LIB_NAME)
+
+    fun koCandidates(context: Context): List<String> =
+        (context.assets.list(KO_ASSET_DIR) ?: emptyArray())
+            .filter { it.endsWith("_nksu.ko") }
+            .sorted()
+
+    fun kernelRelease(): String? =
+        runCatching { Os.uname().release }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    private fun kernelVersion(): String? {
+        val release = kernelRelease() ?: return null
+        val parts = release.split('.', limit = 3)
+        val major = parts.getOrNull(0)?.takeWhile(Char::isDigit)?.toIntOrNull() ?: return null
+        val minor = parts.getOrNull(1)?.takeWhile(Char::isDigit)?.toIntOrNull() ?: return null
+        return "$major.$minor"
+    }
+
+    fun currentKmi(): String? {
+        val release = kernelRelease() ?: return null
+        val android = ANDROID_TAG.find(release)?.groupValues?.getOrNull(1) ?: return null
+        val version = kernelVersion() ?: return null
+        return "android$android-$version"
+    }
+
+    private fun kmiOf(koName: String): String = koName.removeSuffix("_nksu.ko")
+
+    private fun matchKo(
+        candidates: List<String>,
+        kmi: String?,
+    ): String? {
+        if (candidates.isEmpty()) return null
+        if (kmi != null) {
+            candidates.firstOrNull { kmiOf(it) == kmi }?.let { return it }
+        }
+        val version = kernelVersion()
+        if (version != null) {
+            candidates.firstOrNull { kmiOf(it).endsWith("-$version") }?.let { return it }
+        }
+        return candidates.first()
+    }
+
+    fun autoKo(context: Context): String? = matchKo(koCandidates(context), currentKmi())
+
+    fun newOutputImageName(): String = "$OUTPUT_PREFIX${randomToken()}$OUTPUT_SUFFIX"
+
+    suspend fun installImage(
+        context: Context,
+        imageUri: Uri,
+        koName: String?,
+        koUri: Uri?,
+        onOutput: (String) -> Unit,
+    ): String =
+        withContext(Dispatchers.IO) {
+            val dir = installDir(context)
+            val staged = stageImage(context, imageUri)
+            val output = File(dir, newOutputImageName())
+            var koFile: File? = null
+            try {
+                val init = requireInit(context)
+                koFile = requireKo(context, koName, koUri)
+                onOutput("Patching init_boot image…")
+
+                output.delete()
+                val error =
+                    NekoNative.patchInitBoot(
+                        imagePath = staged.absolutePath,
+                        modulePath = koFile.absolutePath,
+                        initPath = init.absolutePath,
+                        outputPath = output.absolutePath,
+                    )
+                if (!error.isNullOrBlank()) throw IllegalStateException(error)
+                if (!output.isFile || output.length() == 0L) {
+                    throw IllegalStateException("the patcher produced no output image")
+                }
+
+                onOutput("Exporting ${output.name}…")
+                val exported = exportToDownload(context, output)
+                onOutput("Exported to ${exported.absolutePath}")
+                output.delete()
+                exported.absolutePath
+            } finally {
+                staged.delete()
+                output.delete()
+                koFile?.delete()
+            }
+        }
+
+    fun hasRoot(): Boolean {
+    val status = NekoStatusRepository.state.value
+    return status.phase == NekoStatus.Phase.Active
+    }
+
+    private suspend fun findViaShell(
+        partition: String,
+        slot: String,
+        allowSlotless: Boolean,
+    ): String? {
+        val candidates =
+            buildList {
+                for (base in listOf("/dev/block/by-name", "/dev/block/bootdevice/by-name")) {
+                    add("$base/$partition$slot")
+                    if (allowSlotless) add("$base/$partition")
+                }
+            }
+        val script =
+            "for f in ${candidates.joinToString(" ")}; do " +
+                "[ -e \"\$f\" ] && { echo \"\$f\"; exit 0; }; done; exit 1"
+        val result = RootShell.exec(sh(script), 20L)
+        return result.output.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+    }
+
+    suspend fun partitionSize(partition: String): Long? =
+        runCatching {
+            val result = RootShell.exec(sh("blockdev --getsize64 ${quote(partition)} 2>/dev/null"), 20L)
+            if (result.exitCode == 0) result.output.trim().toLongOrNull() else null
+        }.getOrNull()
+
+    private fun requireInit(context: Context): File {
+        val init = initPath(context)
+        if (!init.isFile) throw IllegalStateException("bundled init wrapper is missing: ${init.absolutePath}")
+        return init
+    }
+
+    private fun stageImage(
+        context: Context,
+        uri: Uri,
+    ): File {
+        val out = File(installDir(context), "init_boot.target.img")
+        out.delete()
+        val copied =
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    out.outputStream().use { output -> input.copyTo(output) }
+                } != null
+            }.getOrElse { e ->
+                out.delete()
+                throw IllegalStateException("could not read the selected image: ${e.message}", e)
+            }
+        if (!copied || out.length() == 0L) {
+            out.delete()
+            throw IllegalStateException("could not read the selected image")
+        }
+        return out
+    }
+
+    private fun requireKo(
+        context: Context,
+        koName: String?,
+        koUri: Uri?,
+    ): File {
+        val dir = installDir(context)
+        if (koUri != null) {
+            val out = File(dir, LOCAL_KO_NAME).apply { delete() }
+            context.contentResolver.openInputStream(koUri)?.use { input ->
+                out.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("could not read the selected kernel module")
+            if (out.length() == 0L) {
+                out.delete()
+                throw IllegalStateException("the selected kernel module is empty")
+            }
+            return out
+        }
+
+        val name =
+            koName ?: throw IllegalStateException(
+                "no kernel module was selected; pick a local .ko or install a build with bundled modules",
+            )
+        val out = File(dir, name).apply { delete() }
+        val asset = "$KO_ASSET_DIR/$name"
+        runCatching {
+            context.assets.open(asset).use { input ->
+                out.outputStream().use { output -> input.copyTo(output) }
+            }
+        }.getOrElse { e ->
+            out.delete()
+            throw IllegalStateException("could not read bundled module $asset: ${e.message}", e)
+        }
+        if (out.length() == 0L) {
+            out.delete()
+            throw IllegalStateException("bundled module $asset is empty")
+        }
+        return out
+    }
+
+    private fun exportToDownload(
+        context: Context,
+        source: File,
+    ): File {
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val values =
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, source.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        val uri =
+            resolver.insert(collection, values)
+                ?: throw IllegalStateException("could not create a Download entry")
+        try {
+            resolver.openOutputStream(uri)?.use { out ->
+                source.inputStream().use { input -> input.copyTo(out) }
+            } ?: throw IllegalStateException("could not open the Download entry")
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        values.clear()
+        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        return File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            source.name,
+        )
+    }
+
+    private fun randomToken(): String =
+        (1..RANDOM_TOKEN_LENGTH)
+            .map { RANDOM_ALPHABET[Random.nextInt(RANDOM_ALPHABET.length)] }
+            .joinToString("")
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    private fun sh(command: String): String = PATH_PREFIX + command
+}

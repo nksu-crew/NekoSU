@@ -9,21 +9,26 @@ cd manager
 
 The wrapper must run from `manager/`; it is the Gradle root.
 
-The Rust binaries are built for `aarch64-linux-android`. The Android linker,
-`CC`/`AR` and bindgen sysroot must already be configured in the environment;
-see [neko/README.md](neko/README.md) for the expected variables and the
-reusable AAR flow.
+The Rust userspace binaries (`libncore.so`, `libboot.so`, `libjni.so`,
+`libstore.so`) are built by the standalone
+[neko.yml](../.github/workflows/neko.yml) workflow for `aarch64-linux-android`.
+CI downloads its `neko-arm64` artifact and stages the `.so` files into
+`manager/app/src/main/jniLibs/arm64-v8a` before Gradle runs.
 
-To reuse a previously built native AAR and skip the Rust build:
+For a local build, download the `neko-arm64` artifact from a neko.yml run (or
+run that workflow manually) and place its four `.so` files into
+`manager/app/src/main/jniLibs/arm64-v8a`. Then:
 
 ```sh
 cd manager
-./gradlew :neko:assembleRelease
-./gradlew :app:assembleRelease \
-  -PnekoAar=neko/build/outputs/aar/neko-release.aar
+./gradlew assembleRelease
 ```
 
-The `nekoAar` path is resolved from the repository root.
+Gradle no longer builds an AAR or invokes cargo; the app's CMake step builds
+`libneko.so` and `libinit.so` and links the staged `libstore.so`. `libjni.so`
+records a `DT_NEEDED` entry for `libboot.so`, so both must be staged together
+in `jniLibs/arm64-v8a`. The Android linker, NDK and CMake must be available as
+usual.
 
 ### Kernel module
 
