@@ -202,10 +202,6 @@ static long ioc_feature_set(void __user *data, unsigned int size)
 	return nksu_feature_set(id, value);
 }
 
-/*
- * Volume-key safe mode (kernel/boot/safe_mode.c).  The flag is reported as the
- * ioctl return value (1/0); a disarm is a side effect of any call.
- */
 static long ioc_get_safemode(void)
 {
 	return nksu_safe_mode_requested() ? 1 : 0;
@@ -251,7 +247,7 @@ static long ioc_add_try_umount(const void __user *data, unsigned int size)
 	return nksu_umount_add(path, MNT_DETACH);
 }
 
-static long ioc_disarm_safemode(void)
+static long ioc_milestone(void)
 {
 	nksu_safe_mode_disable();
 	nksu_daemon_fd_exit();
@@ -298,8 +294,8 @@ static long fmac_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		return ioc_feature_set((void __user *)data, ioc.size);
 	case IOC_GET_SAFEMODE:
 		return ioc_get_safemode();
-	case IOC_DISARM_SAFEMODE:
-		return ioc_disarm_safemode();
+	case IOC_MILESTONE:
+		return ioc_milestone();
 	case IOC_SET_INIT_PGRP:
 		return ioc_set_init_pgrp();
 	case IOC_ADD_TRY_UMOUNT:

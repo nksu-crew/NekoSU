@@ -24,7 +24,7 @@ pub fn set_sepolicy(payload: &[u8]) -> Result<i32> {
 }
 
 pub fn report_boot_complete() -> Result<()> {
-    ioctl::call(fmac_flag_IOC_DISARM_SAFEMODE, &mut [])?;
+    ioctl::call(fmac_flag_IOC_MILESTONE, &mut [])?;
     Ok(())
 }
 
