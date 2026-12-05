@@ -35,56 +35,23 @@
 #define IOC_CMD _IOWR(IOC_MAGIC, IOC_CMD_NR, struct fmac_ioc)
 
 enum fmac_flag {
-	IOC_GET_SHM = 0, /* data 为空，返回 shm fd */
-	IOC_BIND_EVT = 1, /* data[4]   = int efd */
-	IOC_CHK_WRITE = 2, /* data[4]   = int changed (out) */
-	/*
-	 * 3..8 were IOC_ADD_UID, IOC_DEL_UID, IOC_HAS_UID, IOC_SET_CAP,
-	 * IOC_GET_CAP and IOC_DEL_CAP.  The profile table is now driven only by
-	 * IOC_SET_PROFILE (upsert the whole entry) and IOC_REMOVE_PROFILE
-	 * (delete by uid), so the per-field uid/capability ioctls are retired.
-	 */
-	IOC_SEL_ADD_RULE = 9, /* data[264] = src[64] tgt[64] cls[64] perm[64] effect[4] invert[4] */
-	IOC_SET_PROFILE = 10, /* data[84]  = uid[4] caps[8] domain[64] namespace[4] root_uid[4] */
-	/* 11 was IOC_LIST_MODULES; module enumeration now lives in ncore (userspace). */
-	IOC_SET_SEPOLICY = 12, /* data = KernelSU-format sepolicy batch, size = 长度 */
-	/*
-     * data[<= NKSU_PROFILE_TEXT_MAX] (out) = the profile table as text, one
-     * `<uid> <caps_hex> <ns> <domain>` line per entry.  Returns the number of
-     * bytes written, or -ENOSPC when the buffer is too small.  Backs the
-     * manager's JNI listProfiles() so it never has to persist the profiles.
-     */
+	IOC_GET_SHM = 0,
+	IOC_BIND_EVT = 1,
+	IOC_CHK_WRITE = 2,
+	IOC_SEL_ADD_RULE = 9,
+	IOC_SET_PROFILE = 10,
+	IOC_SET_SEPOLICY = 12,
 	IOC_GET_PROFILES = 13,
-	/*
-     * data[<= 64] (out) = the kernel module's version string (NKSU_VERSION),
-     * NUL-terminated.  The manager compares it with its own copy so it never
-     * runs a userspace ncore that does not match the flashed LKM.
-     */
 	IOC_GET_VERSION = 14,
-	/*
-     * Kernel feature toggles (see kernel/manager/feature.h).  LIST serialises
-     * the registered features as "<id> <name> <value>\n" lines; GET/SET act on
-     * a single feature id.  Backs the manager's JNI feature query/toggle.
-     */
-	IOC_FEATURE_LIST = 15, /* data[<= NKSU_FEATURE_TEXT_MAX] out = feature table */
-	IOC_FEATURE_GET = 16, /* data[12] = uint32_t id (in) | uint64_t value (out) */
-	IOC_FEATURE_SET = 17, /* data[12] = uint32_t id | uint64_t value */
-	IOC_GET_SAFEMODE = 18, /* data 为空，返回 1=已请求安全模式 / 0=未请求 */
-	IOC_MILESTONE = 19, /* data 为空，关闭安全模式观察器 */
-	IOC_SET_INIT_PGRP = 20, /* data 为空，把调用者进程组切到 init（root） */
-	IOC_ADD_TRY_UMOUNT = 21, /* data = 挂载点路径（含 NUL），flags 固定 MNT_DETACH */
-	IOC_WIPE_UMOUNT = 22, /* data 为空，清空 umount 列表 */
-	/*
-	 * data[4] = uint32_t manager uid.  The kernel verifies the caller's
-	 * executable against the pinned ncore signing key before granting this
-	 * UID the default profile; only a signed ncore can set it.
-	 */
+	IOC_FEATURE_LIST = 15,
+	IOC_FEATURE_GET = 16,
+	IOC_FEATURE_SET = 17,
+	IOC_GET_SAFEMODE = 18,
+	IOC_MILESTONE = 19,
+	IOC_SET_INIT_PGRP = 20,
+	IOC_ADD_TRY_UMOUNT = 21,
+	IOC_WIPE_UMOUNT = 22,
 	IOC_SET_MANAGER_UID = 24,
-	/*
-	 * data[4] = uint32_t uid.  Delete the profile for uid; -ENOENT when the
-	 * uid has no profile.  The manager persists/erases its copy through the
-	 * JNI bridge.
-	 */
 	IOC_REMOVE_PROFILE = 25,
 };
 
