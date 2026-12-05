@@ -25,7 +25,7 @@ use std::ptr::null_mut;
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 
 /// Allocate a root-shell pty when the caller's output is a terminal.
 ///
@@ -125,12 +125,7 @@ struct Tty {
     error: bool,
 }
 
-fn relay(
-    master: RawFd,
-    tty: Tty,
-    child: libc::pid_t,
-    saved: Option<(c_int, libc::termios)>,
-) -> ! {
+fn relay(master: RawFd, tty: Tty, child: libc::pid_t, saved: Option<(c_int, libc::termios)>) -> ! {
     let watch_fd = if tty.output { 1 } else { 2 };
     copy_winsize(watch_fd, master);
     watch_sigwinch(master, watch_fd);
@@ -243,13 +238,8 @@ fn pump(from: RawFd, to: RawFd) {
         while written < count {
             // SAFETY: the source slice is within the initialized part of
             // buffer; `to` is a valid fd.
-            let result = unsafe {
-                libc::write(
-                    to,
-                    buffer[written..].as_ptr().cast(),
-                    count - written,
-                )
-            };
+            let result =
+                unsafe { libc::write(to, buffer[written..].as_ptr().cast(), count - written) };
             if result <= 0 {
                 if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
                     continue;

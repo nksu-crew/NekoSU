@@ -59,6 +59,16 @@ pub fn remove_profile(uid: u32) -> Result<()> {
     Ok(())
 }
 
+fn write_cstr<const N: usize>(dst: &mut [libc::c_char; N], s: &str) {
+    dst.fill(0);
+    let bytes = s.as_bytes();
+    let max_len = N.saturating_sub(1);
+    let copy_len = bytes.len().min(max_len);
+    for (d, &b) in dst[..copy_len].iter_mut().zip(&bytes[..copy_len]) {
+        *d = b as libc::c_char;
+    }
+}
+
 pub fn add_selinux_rule(
     src: &str,
     tgt: &str,
@@ -67,20 +77,21 @@ pub fn add_selinux_rule(
     effect: i32,
     invert: bool,
 ) -> Result<()> {
-    let mut data = [0u8; FMAC_DATA_SELRULE as usize];
-    put_cstr(&mut data[FMAC_OFF_UID as usize..FMAC_OFF_TGT as usize], src);
-    put_cstr(&mut data[FMAC_OFF_TGT as usize..FMAC_OFF_CLS as usize], tgt);
-    put_cstr(
-        &mut data[FMAC_OFF_CLS as usize..FMAC_OFF_PERM as usize],
-        cls,
-    );
-    put_cstr(
-        &mut data[FMAC_OFF_PERM as usize..FMAC_OFF_EFFECT as usize],
-        perm,
-    );
-    put_u32(&mut data, FMAC_OFF_EFFECT as usize, effect as u32);
-    put_u32(&mut data, FMAC_OFF_INVERT as usize, invert as u32);
-    ioctl::call(fmac_flag_IOC_SEL_ADD_RULE, &mut data)?;
+    let mut rule = nksu_selrule {
+        src: [0; 64],
+        tgt: [0; 64],
+        cls: [0; 64],
+        perm: [0; 64],
+        effect,
+        invert: i32::from(invert),
+    };
+
+    write_cstr(&mut rule.src, src);
+    write_cstr(&mut rule.tgt, tgt);
+    write_cstr(&mut rule.cls, cls);
+    write_cstr(&mut rule.perm, perm);
+
+    ioctl::call_struct(fmac_flag_IOC_SEL_ADD_RULE, &mut rule)?;
     Ok(())
 }
 

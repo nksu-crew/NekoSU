@@ -38,3 +38,17 @@ pub fn call_in(flag: u32, data: &[u8]) -> Result<i32> {
     let mut buffer = make_buffer(flag, data)?;
     invoke(fd, flag, &mut buffer)
 }
+
+pub fn call_struct<T: Copy>(flag: u32, val: &mut T) -> Result<i32> {
+    let slice = unsafe {
+        std::slice::from_raw_parts_mut((val as *mut T).cast::<u8>(), std::mem::size_of::<T>())
+    };
+    call(flag, slice)
+}
+
+pub fn call_struct_in<T: Copy>(flag: u32, val: &T) -> Result<i32> {
+    let slice = unsafe {
+        std::slice::from_raw_parts((val as *const T).cast::<u8>(), std::mem::size_of::<T>())
+    };
+    call_in(flag, slice)
+}

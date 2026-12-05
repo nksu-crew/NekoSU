@@ -34,7 +34,6 @@
 #define IOC_CMD_NR 0
 #define IOC_CMD _IOWR(IOC_MAGIC, IOC_CMD_NR, struct fmac_ioc)
 
-/* 操作类型 */
 enum fmac_flag {
 	IOC_GET_SHM = 0, /* data 为空，返回 shm fd */
 	IOC_BIND_EVT = 1, /* data[4]   = int efd */
@@ -124,12 +123,16 @@ struct fmac_ioc {
 #define FMAC_OFF_DOMAIN 12
 #define FMAC_OFF_NS 76
 #define FMAC_OFF_ROOT_UID 80
-#define FMAC_OFF_TGT 64
-#define FMAC_OFF_CLS 128
-#define FMAC_OFF_PERM 192
-#define FMAC_OFF_EFFECT 256
-#define FMAC_OFF_INVERT 260
 #define FMAC_OFF_FEATURE_VALUE 4
+
+struct nksu_selrule {
+	char src[64];
+	char tgt[64];
+	char cls[64];
+	char perm[64];
+	int effect;
+	int invert;
+};
 
 /*
  * The flag payloads are a wire contract shared between kernel and userspace,
@@ -146,12 +149,6 @@ NKSU_STATIC_ASSERT(FMAC_OFF_DOMAIN == FMAC_OFF_CAPS + sizeof(__u64), "caps/domai
 NKSU_STATIC_ASSERT(FMAC_OFF_NS == FMAC_OFF_DOMAIN + 64, "domain/ns layout");
 NKSU_STATIC_ASSERT(FMAC_OFF_ROOT_UID == FMAC_OFF_NS + sizeof(int), "ns/root_uid layout");
 NKSU_STATIC_ASSERT(FMAC_DATA_PROFILE == FMAC_OFF_ROOT_UID + sizeof(__u32), "profile payload size");
-NKSU_STATIC_ASSERT(FMAC_OFF_TGT == FMAC_OFF_UID + 64, "rule src/tgt layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_CLS == FMAC_OFF_TGT + 64, "rule tgt/cls layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_PERM == FMAC_OFF_CLS + 64, "rule cls/perm layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_EFFECT == FMAC_OFF_PERM + 64, "rule perm/effect layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_INVERT == FMAC_OFF_EFFECT + sizeof(int), "rule effect/invert layout");
-NKSU_STATIC_ASSERT(FMAC_DATA_SELRULE == FMAC_OFF_INVERT + sizeof(int), "selrule payload size");
 NKSU_STATIC_ASSERT(FMAC_OFF_FEATURE_VALUE == FMAC_DATA_UID, "feature id/value layout");
 NKSU_STATIC_ASSERT(FMAC_DATA_FEATURE == FMAC_OFF_FEATURE_VALUE + sizeof(__u64),
 		   "feature payload size");

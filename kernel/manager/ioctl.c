@@ -53,27 +53,22 @@ static long ioc_chk_write(void __user *data, unsigned int size)
 
 static long ioc_sel_add_rule(const void __user *data, unsigned int size)
 {
-	char src[64], tgt[64], cls[64], perm[64];
-	int effect, invert;
+	struct nksu_selrule arg;
 
-	if (size < FMAC_DATA_SELRULE)
+	if (!data || size < sizeof(arg))
 		return -EINVAL;
 
-	if (copy_from_user(src, data + FMAC_OFF_UID, sizeof(src)) ||
-	    copy_from_user(tgt, data + FMAC_OFF_TGT, sizeof(tgt)) ||
-	    copy_from_user(cls, data + FMAC_OFF_CLS, sizeof(cls)) ||
-	    copy_from_user(perm, data + FMAC_OFF_PERM, sizeof(perm)) ||
-	    copy_from_user(&effect, data + FMAC_OFF_EFFECT, sizeof(effect)) ||
-	    copy_from_user(&invert, data + FMAC_OFF_INVERT, sizeof(invert)))
+	if (copy_from_user(&arg, data, sizeof(arg)))
 		return -EFAULT;
 
-	src[63] = '\0';
-	tgt[63] = '\0';
-	cls[63] = '\0';
-	perm[63] = '\0';
+	arg.src[sizeof(arg.src) - 1] = '\0';
+	arg.tgt[sizeof(arg.tgt) - 1] = '\0';
+	arg.cls[sizeof(arg.cls) - 1] = '\0';
+	arg.perm[sizeof(arg.perm) - 1] = '\0';
 
-	return sepolicy_add_rule(src[0] ? src : NULL, tgt[0] ? tgt : NULL, cls[0] ? cls : NULL,
-				 perm[0] ? perm : NULL, effect, (bool)invert);
+	return sepolicy_add_rule(arg.src[0] ? arg.src : NULL, arg.tgt[0] ? arg.tgt : NULL,
+				 arg.cls[0] ? arg.cls : NULL, arg.perm[0] ? arg.perm : NULL,
+				 arg.effect, (bool)arg.invert);
 }
 
 static long ioc_set_profile(const void __user *data, unsigned int size)
