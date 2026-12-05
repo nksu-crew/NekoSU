@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/*
- * FMAC - File Monitoring and Access Control Kernel Module
- * Copyright (C) 2025 Aqnya
- */
 
 #include "klog.h"
 #include <linux/init.h>
