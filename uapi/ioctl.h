@@ -62,14 +62,8 @@ struct fmac_ioc {
 	__u32 flag;
 	__u32 size;
 	__u8 data[];
-};
+} __attribute__((packed));
 
-/* 各 flag 的 data 布局 */
-#define FMAC_DATA_UID 4
-#define FMAC_DATA_EFD 4
-#define FMAC_DATA_CHKWRITE 4
-#define FMAC_DATA_SELRULE 264
-#define FMAC_DATA_PROFILE 84
 #define FMAC_DATA_FEATURE 12
 
 /*
@@ -106,10 +100,6 @@ struct nksu_selrule {
  */
 NKSU_STATIC_ASSERT(sizeof(struct fmac_ioc) == 2 * sizeof(__u32),
 		   "fmac_ioc header must be two u32s");
-NKSU_STATIC_ASSERT(FMAC_DATA_UID == sizeof(__u32), "IOC uid is a u32");
-NKSU_STATIC_ASSERT(FMAC_DATA_EFD == sizeof(int), "IOC eventfd is an int");
-NKSU_STATIC_ASSERT(FMAC_DATA_CHKWRITE == sizeof(int), "IOC chkwrite is an int");
-NKSU_STATIC_ASSERT(FMAC_OFF_FEATURE_VALUE == FMAC_DATA_UID, "feature id/value layout");
 NKSU_STATIC_ASSERT(FMAC_DATA_FEATURE == FMAC_OFF_FEATURE_VALUE + sizeof(__u64),
 		   "feature payload size");
 

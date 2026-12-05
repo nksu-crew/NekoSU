@@ -76,7 +76,7 @@ static long ioc_set_profile(const void __user *data, unsigned int size)
 	struct nksu_profile profile;
 	int ret;
 
-	if (size < FMAC_DATA_PROFILE)
+	if (size < sizeof(profile))
 		return -EINVAL;
 
 	if (copy_from_user(&profile, data, sizeof(profile)))
