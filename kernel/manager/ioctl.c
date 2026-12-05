@@ -73,26 +73,20 @@ static long ioc_sel_add_rule(const void __user *data, unsigned int size)
 
 static long ioc_set_profile(const void __user *data, unsigned int size)
 {
-	unsigned int uid;
-	unsigned int root_uid;
-	u64 caps;
-	char domain[64];
-	int namespace;
+	struct nksu_profile profile;
 	int ret;
 
 	if (size < FMAC_DATA_PROFILE)
 		return -EINVAL;
 
-	if (copy_from_user(&uid, data + FMAC_OFF_UID, sizeof(uid)) ||
-	    copy_from_user(&caps, data + FMAC_OFF_CAPS, sizeof(caps)) ||
-	    copy_from_user(domain, data + FMAC_OFF_DOMAIN, sizeof(domain)) ||
-	    copy_from_user(&namespace, data + FMAC_OFF_NS, sizeof(namespace)) ||
-	    copy_from_user(&root_uid, data + FMAC_OFF_ROOT_UID, sizeof(root_uid)))
+	if (copy_from_user(&profile, data, sizeof(profile)))
 		return -EFAULT;
 
-	domain[63] = '\0';
+	profile.domain[63] = '\0';
 
-	ret = nksu_profile_set((uid_t)uid, (uid_t)root_uid, u64_to_cap(caps), domain, namespace);
+	ret = nksu_profile_set((uid_t)profile.uid, (uid_t)profile.root_uid,
+			       u64_to_cap(profile.caps), profile.domain,
+			       (int)profile.ns);
 	if (!ret)
 		nksu_path_sync_all();
 	return ret;

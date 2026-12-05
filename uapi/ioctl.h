@@ -118,12 +118,15 @@ struct fmac_ioc {
 #define NKSU_PRCTL_GET_SHM_FD 201
 #define NKSU_PRCTL_GET_CTL_FD 203
 
-#define FMAC_OFF_UID 0
-#define FMAC_OFF_CAPS 4
-#define FMAC_OFF_DOMAIN 12
-#define FMAC_OFF_NS 76
-#define FMAC_OFF_ROOT_UID 80
 #define FMAC_OFF_FEATURE_VALUE 4
+
+struct nksu_profile {
+	__u32 uid;
+	__u64 caps;
+	char domain[64];
+	__u32 ns;
+	__u32 root_uid;
+} __attribute__((packed));
 
 struct nksu_selrule {
 	char src[64];
@@ -132,7 +135,7 @@ struct nksu_selrule {
 	char perm[64];
 	int effect;
 	int invert;
-};
+} __attribute__((packed));
 
 /*
  * The flag payloads are a wire contract shared between kernel and userspace,
@@ -144,11 +147,6 @@ NKSU_STATIC_ASSERT(sizeof(struct fmac_ioc) == 2 * sizeof(__u32),
 NKSU_STATIC_ASSERT(FMAC_DATA_UID == sizeof(__u32), "IOC uid is a u32");
 NKSU_STATIC_ASSERT(FMAC_DATA_EFD == sizeof(int), "IOC eventfd is an int");
 NKSU_STATIC_ASSERT(FMAC_DATA_CHKWRITE == sizeof(int), "IOC chkwrite is an int");
-NKSU_STATIC_ASSERT(FMAC_OFF_CAPS == FMAC_OFF_UID + FMAC_DATA_UID, "uid/caps layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_DOMAIN == FMAC_OFF_CAPS + sizeof(__u64), "caps/domain layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_NS == FMAC_OFF_DOMAIN + 64, "domain/ns layout");
-NKSU_STATIC_ASSERT(FMAC_OFF_ROOT_UID == FMAC_OFF_NS + sizeof(int), "ns/root_uid layout");
-NKSU_STATIC_ASSERT(FMAC_DATA_PROFILE == FMAC_OFF_ROOT_UID + sizeof(__u32), "profile payload size");
 NKSU_STATIC_ASSERT(FMAC_OFF_FEATURE_VALUE == FMAC_DATA_UID, "feature id/value layout");
 NKSU_STATIC_ASSERT(FMAC_DATA_FEATURE == FMAC_OFF_FEATURE_VALUE + sizeof(__u64),
 		   "feature payload size");

@@ -40,16 +40,22 @@ pub fn check_kernel_safemode() -> Result<bool> {
 }
 
 pub fn set_profile(profile: &ProfileEntry) -> Result<()> {
-    let mut data = [0u8; FMAC_DATA_PROFILE as usize];
-    put_u32(&mut data, FMAC_OFF_UID as usize, profile.uid);
-    put_u64(&mut data, FMAC_OFF_CAPS as usize, profile.caps);
-    put_cstr(
-        &mut data[FMAC_OFF_DOMAIN as usize..FMAC_OFF_NS as usize],
-        &profile.domain,
-    );
-    put_u32(&mut data, FMAC_OFF_NS as usize, profile.ns as u32);
-    put_u32(&mut data, FMAC_OFF_ROOT_UID as usize, profile.root_uid);
-    ioctl::call(fmac_flag_IOC_SET_PROFILE, &mut data)?;
+    let mut req = nksu_profile {
+        uid: profile.uid,
+        caps: profile.caps,
+        domain: [0; 64],
+        ns: profile.ns as u32,
+        root_uid: profile.root_uid,
+    };
+
+    let src = profile.domain.as_bytes();
+    let n = core::cmp::min(src.len(), 63);
+    for i in 0..n {
+        req.domain[i] = src[i] as libc::c_char;
+    }
+    req.domain[n] = 0;
+
+    ioctl::call_struct(fmac_flag_IOC_SET_PROFILE, &mut req)?;
     Ok(())
 }
 
@@ -57,16 +63,6 @@ pub fn remove_profile(uid: u32) -> Result<()> {
     let mut data = uid.to_ne_bytes();
     ioctl::call(fmac_flag_IOC_REMOVE_PROFILE, &mut data)?;
     Ok(())
-}
-
-fn write_cstr<const N: usize>(dst: &mut [libc::c_char; N], s: &str) {
-    dst.fill(0);
-    let bytes = s.as_bytes();
-    let max_len = N.saturating_sub(1);
-    let copy_len = bytes.len().min(max_len);
-    for (d, &b) in dst[..copy_len].iter_mut().zip(&bytes[..copy_len]) {
-        *d = b as libc::c_char;
-    }
 }
 
 pub fn add_selinux_rule(
@@ -86,10 +82,10 @@ pub fn add_selinux_rule(
         invert: i32::from(invert),
     };
 
-    write_cstr(&mut rule.src, src);
-    write_cstr(&mut rule.tgt, tgt);
-    write_cstr(&mut rule.cls, cls);
-    write_cstr(&mut rule.perm, perm);
+    put_cstr(&mut rule.src, src);
+    put_cstr(&mut rule.tgt, tgt);
+    put_cstr(&mut rule.cls, cls);
+    put_cstr(&mut rule.perm, perm);
 
     ioctl::call_struct(fmac_flag_IOC_SEL_ADD_RULE, &mut rule)?;
     Ok(())
