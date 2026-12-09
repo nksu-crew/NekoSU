@@ -41,9 +41,8 @@ import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.ui.RootTabKey
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
-import me.aqnya.nekosu.ui.mochi.MochiCredit
-import me.aqnya.nekosu.ui.mochi.rememberKsuTone
+import me.aqnya.nekosu.ui.mochi.TileColors
+import me.aqnya.nekosu.ui.mochi.rememberTileTone
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.MochiCounterText
@@ -115,10 +114,10 @@ private fun ActiveCard(
     val interaction = remember { MutableInteractionSource() }
     val tone =
         when (status.phase) {
-            NekoStatus.Phase.Active -> rememberKsuTone(KsuTileColors.Green)
-            NekoStatus.Phase.Detached -> rememberKsuTone(KsuTileColors.Orange)
-            NekoStatus.Phase.Absent -> rememberKsuTone(KsuTileColors.Gray)
-            NekoStatus.Phase.Checking -> rememberKsuTone(KsuTileColors.Gray)
+            NekoStatus.Phase.Active -> rememberTileTone(TileColors.Green)
+            NekoStatus.Phase.Detached -> rememberTileTone(TileColors.Orange)
+            NekoStatus.Phase.Absent -> rememberTileTone(TileColors.Gray)
+            NekoStatus.Phase.Checking -> rememberTileTone(TileColors.Gray)
         }
     val accent = tone.content
     val neutralBg = scheme.onSurface.copy(alpha = 0.06f)

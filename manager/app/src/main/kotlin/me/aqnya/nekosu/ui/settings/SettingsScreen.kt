@@ -15,14 +15,13 @@ import me.aqnya.nekosu.data.LanguageSettings
 import me.aqnya.nekosu.data.LogAction
 import me.aqnya.nekosu.data.LogExportCoordinator
 import me.aqnya.nekosu.data.LogExportState
-import me.aqnya.nekosu.ui.mochi.KsuSwitchRow
-import me.aqnya.nekosu.ui.mochi.KsuTile
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
-import me.aqnya.nekosu.ui.mochi.MochiCredit
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -67,7 +66,7 @@ fun SettingsScreen(
                             Toast.makeText(context, R.string.language_restart_required, Toast.LENGTH_SHORT).show()
                         }
                     },
-                    leading = { KsuTile("language", KsuTileColors.Teal) },
+                    leading = { Tile("language", TileColors.Teal) },
                 )
             }
         }
@@ -76,17 +75,15 @@ fun SettingsScreen(
                 MochiListRow(
                     stringResource(R.string.settings_theme),
                     subtitle = stringResource(R.string.settings_theme_summary),
-                    leading = { KsuTile("color-palette", KsuTileColors.Indigo) },
+                    leading = { Tile("color-palette", TileColors.Indigo) },
                     chevron = true,
                     onClick = onOpenTheme,
                 )
-                KsuSwitchRow(
+                MochiListRow(
                     stringResource(R.string.settings_tab_badges),
-                    appearance.tabBadge,
-                    { appearance.updateTabBadge(it) },
-                    icon = "notifications",
-                    color = KsuTileColors.Orange,
                     subtitle = stringResource(R.string.settings_tab_badges_summary),
+                    leading = { Tile("notifications", TileColors.Orange) },
+                    trailing = { MochiSwitch(appearance.tabBadge, onCheckedChange = { appearance.updateTabBadge(it) }) },
                 )
             }
         }
@@ -102,19 +99,19 @@ fun SettingsScreen(
                 MochiListRow(
                     stringResource(R.string.save_log),
                     subtitle = stringResource(R.string.save_log_summary),
-                    leading = { KsuTile("save") },
+                    leading = { Tile("save") },
                     onClick = { LogExportCoordinator.start(context, LogAction.Save) },
                 )
                 MochiListRow(
                     stringResource(R.string.send_log),
                     subtitle = stringResource(R.string.send_log_summary),
-                    leading = { KsuTile("share") },
+                    leading = { Tile("share") },
                     onClick = { LogExportCoordinator.start(context, LogAction.Share) },
                 )
                 MochiListRow(
                     stringResource(R.string.about),
                     subtitle = stringResource(R.string.settings_about_summary),
-                    leading = { KsuTile("information-circle", KsuTileColors.Blue) },
+                    leading = { Tile("information-circle", TileColors.Blue) },
                     chevron = true,
                     onClick = onOpenAbout,
                 )
@@ -142,7 +139,7 @@ fun SettingsScreen(
             onDismissRequest = { LogExportCoordinator.cancelPartial() },
             title = stringResource(R.string.log_no_root_title),
             message = stringResource(R.string.log_no_root_message, log.missing),
-            icon = { KsuTile("shield", KsuTileColors.Gray) },
+            icon = { Tile("shield", TileColors.Gray) },
             actions =
                 persistentListOf(
                     MochiDialogAction(

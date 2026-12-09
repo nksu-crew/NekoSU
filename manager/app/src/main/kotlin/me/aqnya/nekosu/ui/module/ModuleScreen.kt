@@ -48,7 +48,7 @@ import me.aqnya.nekosu.data.ModuleUpdate
 import me.aqnya.nekosu.data.ModuleUpdateInfo
 import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
-import me.aqnya.nekosu.ui.webui.webUiIntent
+import me.aqnya.nekosu.ui.webui.WebUIActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -305,7 +305,7 @@ fun ModuleScreen(
                         },
                         onOpenWebUi = {
                             hideKeyboard()
-                            context.startActivity(webUiIntent(context, module.id))
+                            context.startActivity(WebUIActivity.intent(context, module.id))
                         },
                         onUpdate = {
                             updates[module.id]?.let { beginUpdateConfirm(module, it) }

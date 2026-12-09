@@ -42,8 +42,3 @@ class WebUIActivity : ComponentActivity() {
                 .setData(Uri.parse("nksu://webui?id=$moduleId"))
     }
 }
-
-fun webUiIntent(
-    context: Context,
-    moduleId: String,
-): Intent = WebUIActivity.intent(context, moduleId)

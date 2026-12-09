@@ -33,9 +33,8 @@ import me.aqnya.nekosu.data.isValidSelinuxContext
 import me.aqnya.nekosu.ui.rememberHideKeyboard
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.ui.mochi.AppIcon
-import me.aqnya.nekosu.ui.mochi.KsuTile
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
-import me.aqnya.nekosu.ui.mochi.MochiFootnote
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -85,16 +84,18 @@ fun AppProfileScreen(
                         MochiListRow(
                             member.label,
                             subtitle = member.packageName,
-                            leading = { AppIcon(member.packageName, member.label, KsuTileColors.Blue, 28.dp) },
+                            leading = { AppIcon(member.packageName, member.label, TileColors.Blue, 28.dp) },
                             leadingSize = 28.dp,
                         )
                     }
                 }
             }
             item(key = "shared-hint") {
-                MochiFootnote(
+                Text(
                     stringResource(R.string.profile_shared_hint, group.uid),
                     modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -170,7 +171,7 @@ fun AppProfileScreen(
                 MochiListSection {
                     MochiListRow(
                         stringResource(R.string.profile_reset),
-                        leading = { KsuTile("refresh", KsuTileColors.Red) },
+                        leading = { Tile("refresh", TileColors.Red) },
                         destructive = true,
                         onClick = { SuProfileStore.reset(group.uid) },
                     )
@@ -188,7 +189,7 @@ private fun ProfileHeader(group: AppGroup) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AppIcon(app.packageName, app.label, KsuTileColors.Blue, 64.dp)
+        AppIcon(app.packageName, app.label, TileColors.Blue, 64.dp)
         Text(
             group.title,
             style = MochiTheme.textStyles.navTitle.copy(textAlign = TextAlign.Center),

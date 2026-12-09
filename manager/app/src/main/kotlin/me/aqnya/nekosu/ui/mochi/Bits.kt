@@ -2,12 +2,7 @@ package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,14 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import me.aqnya.nekosu.data.AppIcons
-import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 
-object KsuTileColors {
+object TileColors {
     val Gray = Color(0xFF8E8E93)
     val Blue = Color(0xFF0A84FF)
     val Green = Color(0xFF30B158)
@@ -45,7 +38,7 @@ object KsuTileColors {
     val Teal = Color(0xFF30B0C7)
 }
 
-class KsuTone(
+class TileTone(
     val container: Color,
     val content: Color,
 )
@@ -55,19 +48,19 @@ private fun mochiTileTone(
     primary: Color,
     error: Color,
     dark: Boolean,
-): KsuTone {
+): TileTone {
     val base =
         FloatArray(3).also {
-            ColorUtils.colorToHSL((if (category == KsuTileColors.Red) error else primary).toArgb(), it)
+            ColorUtils.colorToHSL((if (category == TileColors.Red) error else primary).toArgb(), it)
         }
     val (shift, sat) =
         when (category) {
-            KsuTileColors.Blue -> 0f to 1f
-            KsuTileColors.Indigo -> 26f to 0.9f
-            KsuTileColors.Teal -> -26f to 0.9f
-            KsuTileColors.Green -> -48f to 0.8f
-            KsuTileColors.Orange -> 48f to 0.85f
-            KsuTileColors.Red -> 0f to 1f
+            TileColors.Blue -> 0f to 1f
+            TileColors.Indigo -> 26f to 0.9f
+            TileColors.Teal -> -26f to 0.9f
+            TileColors.Green -> -48f to 0.8f
+            TileColors.Orange -> 48f to 0.85f
+            TileColors.Red -> 0f to 1f
             else -> 0f to 0.18f
         }
     val hue = ((base[0] + shift) % 360f + 360f) % 360f
@@ -77,14 +70,14 @@ private fun mochiTileTone(
         light: Float,
     ) = Color(ColorUtils.HSLToColor(floatArrayOf(hue, saturation.coerceIn(0f, 1f), light)))
     return if (dark) {
-        KsuTone(container = hsl(s * 0.55f, 0.26f), content = hsl(s * 1.1f, 0.80f))
+        TileTone(container = hsl(s * 0.55f, 0.26f), content = hsl(s * 1.1f, 0.80f))
     } else {
-        KsuTone(container = hsl(s * 0.9f, 0.89f), content = hsl(s * 1.15f, 0.36f))
+        TileTone(container = hsl(s * 0.9f, 0.89f), content = hsl(s * 1.15f, 0.36f))
     }
 }
 
 @Composable
-fun rememberKsuTone(category: Color = KsuTileColors.Blue): KsuTone {
+fun rememberTileTone(category: Color = TileColors.Blue): TileTone {
     val scheme = MochiTheme.colorScheme
     return remember(category, scheme.primary, scheme.error, scheme.isDark) {
         mochiTileTone(category, scheme.primary, scheme.error, scheme.isDark)
@@ -94,12 +87,12 @@ fun rememberKsuTone(category: Color = KsuTileColors.Blue): KsuTone {
 private val MochiTileShape = MochiRoundedRectangle(9.5.dp)
 
 @Composable
-fun KsuTile(
+fun Tile(
     icon: String,
-    color: Color = KsuTileColors.Gray,
+    color: Color = TileColors.Gray,
     enabled: Boolean = true,
 ) {
-    val tone = rememberKsuTone(color)
+    val tone = rememberTileTone(color)
     Box(
         Modifier
             .size(28.dp)
@@ -112,25 +105,6 @@ fun KsuTile(
             size = 16.dp,
         )
     }
-}
-
-@Composable
-fun KsuSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    icon: String? = null,
-    color: Color = KsuTileColors.Gray,
-    subtitle: String? = null,
-    enabled: Boolean = true,
-) {
-    MochiListRow(
-        title,
-        subtitle = subtitle,
-        enabled = enabled,
-        leading = icon?.let { { KsuTile(it, color, enabled) } },
-        trailing = { MochiSwitch(checked, onCheckedChange, enabled = enabled) },
-    )
 }
 
 @Composable
@@ -189,37 +163,5 @@ fun AppIconBadge(
     }
 }
 
-@Composable
-fun MochiCredit(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MochiIonicon("sparkles", tint = MochiTheme.colorScheme.onSurfaceVariant, size = 14.dp)
-        Text(
-            text,
-            style = MochiTheme.textStyles.footnote,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 fun shortKernelVersion(full: String): String =
     Regex("""^\d+\.\d+(\.\d+)?(-android\d+-\d+)?""").find(full)?.value?.takeIf { it.isNotEmpty() } ?: full
-
-@Composable
-fun MochiFootnote(
-    text: String,
-    color: Color = MochiTheme.colorScheme.onSurfaceVariant,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Text(text, style = MochiTheme.textStyles.footnote, color = color)
-    }
-}

@@ -10,11 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.KernelFeature
-import me.aqnya.nekosu.ui.mochi.KsuSwitchRow
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListRow
 
 @Composable
 fun KernelFeatureSection() {
@@ -30,21 +32,25 @@ fun KernelFeatureSection() {
     if (features.isEmpty()) return
 
     features.forEach { feature ->
-        KsuSwitchRow(
+        MochiListRow(
             feature.label(),
-            feature.enabled,
-            onCheckedChange = { checked ->
-                scope.launch {
-                    busy = true
-                    val ok = withContext(Dispatchers.IO) { KernelFeature.set(feature.id, checked) }
-                    busy = false
-                    if (ok) reload()
-                }
-            },
-            icon = feature.icon(),
-            color = KsuTileColors.Green,
             subtitle = feature.summary(),
             enabled = !busy,
+            leading = { Tile(feature.icon(), TileColors.Green, !busy) },
+            trailing = {
+                MochiSwitch(
+                    feature.enabled,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            busy = true
+                            val ok = withContext(Dispatchers.IO) { KernelFeature.set(feature.id, checked) }
+                            busy = false
+                            if (ok) reload()
+                        }
+                    },
+                    enabled = !busy,
+                )
+            },
         )
     }
 }

@@ -11,9 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.ui.mochi.KsuTile
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
-import me.aqnya.nekosu.ui.mochi.MochiCredit
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
@@ -41,12 +40,12 @@ fun AboutScreen(
                 MochiListRow(
                     stringResource(R.string.home_manager_version),
                     value = versionName ?: unknown,
-                    leading = { KsuTile("information-circle", KsuTileColors.Blue) },
+                    leading = { Tile("information-circle", TileColors.Blue) },
                 )
                 MochiListRow(
                     stringResource(R.string.about_license),
                     value = stringResource(R.string.about_license_value),
-                    leading = { KsuTile("document-text", KsuTileColors.Gray) },
+                    leading = { Tile("document-text", TileColors.Gray) },
                 )
             }
         }
@@ -56,14 +55,14 @@ fun AboutScreen(
                 MochiListRow(
                     stringResource(R.string.about_repository),
                     subtitle = stringResource(R.string.about_repository_summary),
-                    leading = { KsuTile("code-slash", KsuTileColors.Indigo) },
+                    leading = { Tile("code-slash", TileColors.Indigo) },
                     chevron = true,
                     onClick = { openUrl(context, REPOSITORY_URL) },
                 )
                 MochiListRow(
                     stringResource(R.string.about_open_source),
                     subtitle = stringResource(R.string.about_open_source_summary),
-                    leading = { KsuTile("sparkles", KsuTileColors.Green) },
+                    leading = { Tile("sparkles", TileColors.Green) },
                     chevron = true,
                     onClick = onOpenOpenSource,
                 )

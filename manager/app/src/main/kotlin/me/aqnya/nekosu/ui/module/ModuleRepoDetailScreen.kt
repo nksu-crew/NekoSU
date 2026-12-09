@@ -35,10 +35,9 @@ import me.aqnya.nekosu.data.registry.RegistryIntegrityException
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.data.registry.RepoModuleDetail
 import me.aqnya.nekosu.data.registry.RepoRelease
-import me.aqnya.nekosu.ui.mochi.KsuTile
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
-import me.aqnya.nekosu.ui.mochi.MochiFootnote
 import me.aqnya.nekosu.ui.mochi.RepoIcon
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
@@ -254,7 +253,7 @@ fun ModuleRepoDetailScreen(
                         MochiListRow(
                             stringResource(R.string.repo_homepage),
                             subtitle = hostOf(url),
-                            leading = { KsuTile("link", KsuTileColors.Indigo) },
+                            leading = { Tile("link", TileColors.Indigo) },
                             chevron = true,
                             onClick = { open(url) },
                         )
@@ -263,7 +262,7 @@ fun ModuleRepoDetailScreen(
                         MochiListRow(
                             stringResource(R.string.repo_source),
                             subtitle = current.sourceName ?: hostOf(url),
-                            leading = { KsuTile("code-slash", KsuTileColors.Gray) },
+                            leading = { Tile("code-slash", TileColors.Gray) },
                             chevron = true,
                             onClick = { open(url) },
                         )
@@ -272,7 +271,7 @@ fun ModuleRepoDetailScreen(
                         MochiListRow(
                             stringResource(R.string.repo_support),
                             subtitle = hostOf(url),
-                            leading = { KsuTile("help-buoy", KsuTileColors.Green) },
+                            leading = { Tile("help-buoy", TileColors.Green) },
                             chevron = true,
                             onClick = { open(url) },
                         )
@@ -320,17 +319,21 @@ fun ModuleRepoDetailScreen(
 
         if (error != null && current == null) {
             item(key = "error") {
-                MochiFootnote(
+                Text(
                     stringResource(R.string.repo_detail_load_failed),
                     modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
         item(key = "integrity") {
-            MochiFootnote(
+            Text(
                 stringResource(R.string.repo_integrity),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                style = MochiTheme.textStyles.footnote,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -485,7 +488,7 @@ private fun InfoRow(
     MochiListRow(
         title,
         subtitle = value,
-        leading = { KsuTile(icon, KsuTileColors.Gray) },
+        leading = { Tile(icon, TileColors.Gray) },
     )
 }
 

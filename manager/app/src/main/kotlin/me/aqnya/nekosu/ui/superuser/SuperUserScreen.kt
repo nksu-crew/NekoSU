@@ -39,7 +39,7 @@ import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.groupApps
 import me.aqnya.nekosu.ui.mochi.AppIcon
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -307,7 +307,7 @@ private fun AppRow(
     val root = showRoot && profile?.allowSu == true
     val customTag = showCustom && profile?.isCustom == true
     val hasTags = root || customTag || group.userId != 0
-    val accent = if (profile?.allowSu == true) KsuTileColors.Green else KsuTileColors.Blue
+    val accent = if (profile?.allowSu == true) TileColors.Green else TileColors.Blue
     val sharedSummary = stringResource(R.string.group_contains_apps, group.apps.size)
     val subtitle =
         when {

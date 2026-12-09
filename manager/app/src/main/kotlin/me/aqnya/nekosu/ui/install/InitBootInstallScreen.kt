@@ -25,8 +25,8 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.data.installer.InitBootInstaller
 import me.aqnya.nekosu.ui.log.LogScreen
-import me.aqnya.nekosu.ui.mochi.KsuTile
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -128,7 +128,7 @@ fun InitBootInstallScreen(
                 MochiListRow(
                     stringResource(R.string.installer_module),
                     value = localKoName ?: koName ?: stringResource(R.string.installer_module_missing),
-                    leading = { KsuTile("cube", KsuTileColors.Indigo) },
+                    leading = { Tile("cube", TileColors.Indigo) },
                     chevron = true,
                     onClick = { pickKo.launch(arrayOf("*/*")) },
                 )
@@ -138,7 +138,7 @@ fun InitBootInstallScreen(
                         options = persistentListOf(*kmiNames.toTypedArray()),
                         selectedIndex = selectedKmiIndex,
                         onSelect = { selectedKmiIndex = it },
-                        leading = { KsuTile("chevron-expand", KsuTileColors.Teal) },
+                        leading = { Tile("chevron-expand", TileColors.Teal) },
                     )
                 }
             }
@@ -150,7 +150,7 @@ fun InitBootInstallScreen(
                     stringResource(R.string.installer_image),
                     value = imageName ?: stringResource(R.string.installer_image_none),
                     subtitle = stringResource(R.string.installer_fastboot),
-                    leading = { KsuTile("document-attach", KsuTileColors.Green) },
+                    leading = { Tile("document-attach", TileColors.Green) },
                     chevron = true,
                     onClick = { pickImage.launch(arrayOf("*/*")) },
                 )

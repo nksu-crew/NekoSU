@@ -25,7 +25,6 @@ import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoCatalog
 import me.aqnya.nekosu.data.registry.RepoModule
-import me.aqnya.nekosu.ui.mochi.MochiFootnote
 import me.aqnya.nekosu.ui.mochi.RepoIcon
 import me.aqnya.nekosu.ui.superuser.runRefresh
 import kotlinx.collections.immutable.toImmutableList
@@ -194,9 +193,11 @@ fun ModuleRepoScreen(
             else -> {
                 if (current.stale) {
                     item(key = "stale") {
-                        MochiFootnote(
+                        Text(
                             stringResource(R.string.repo_stale),
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            style = MochiTheme.textStyles.footnote,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

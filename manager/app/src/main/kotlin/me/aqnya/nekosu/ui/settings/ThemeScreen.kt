@@ -13,9 +13,8 @@ import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.GlassStyle
-import me.aqnya.nekosu.ui.mochi.KsuTile
-import me.aqnya.nekosu.ui.mochi.KsuTileColors
-import me.aqnya.nekosu.ui.mochi.MochiFootnote
+import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
@@ -54,7 +53,7 @@ fun ThemeScreen(
                 MochiListRow(
                     stringResource(R.string.theme_glass),
                     subtitle = stringResource(R.string.theme_glass_summary),
-                    leading = { KsuTile("water", KsuTileColors.Blue) },
+                    leading = { Tile("water", TileColors.Blue) },
                     trailing = {
                         MochiSwitch(
                             appearance.glass || confirmGlass,
@@ -77,13 +76,13 @@ fun ThemeScreen(
                         options = persistentListOf(*styles.map { stringResource(it.label) }.toTypedArray()),
                         selectedIndex = styles.indexOf(appearance.glassStyle),
                         onSelect = { appearance.updateGlassStyle(styles[it]) },
-                        leading = { KsuTile("layers", KsuTileColors.Indigo) },
+                        leading = { Tile("layers", TileColors.Indigo) },
                     )
                 }
                 MochiListRow(
                     stringResource(R.string.theme_blur),
                     subtitle = stringResource(R.string.theme_blur_summary),
-                    leading = { KsuTile("aperture", KsuTileColors.Teal) },
+                    leading = { Tile("aperture", TileColors.Teal) },
                     trailing = {
                         MochiSwitch(
                             appearance.blurEffects,
