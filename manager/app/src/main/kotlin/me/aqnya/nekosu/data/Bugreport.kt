@@ -142,12 +142,8 @@ object Bugreport {
         tar -czf pstore.tar.gz -C /sys/fs/pstore . 2>/dev/null
         tar -czf diag.tar.gz -C /data/vendor/diag . --exclude=./minidump.gz 2>/dev/null
         tar -czf oplus.tar.gz -C /mnt/oplus/op2/media/log/boot_log . 2>/dev/null
-        tar -czf ksu_log.tar.gz -C /data/adb/ksu/log . 2>/dev/null
+        tar -czf nksu_log.tar.gz -C /data/adb/nksu/log . 2>/dev/null
 
-        # KernelSU state
-        (/data/adb/ksud --version 2>/dev/null || ksud --version 2>/dev/null) > ksud_version.txt
-        cat /data/adb/ksu/.allowlist > allowlist.bin 2>/dev/null
-        du -sh /data/adb/ksu/* > ksu_size.txt 2>/dev/null
         ls -alR /data/adb > adb_tree.txt 2>/dev/null
         ls -al /data/adb/modules > modules.txt 2>/dev/null
 
