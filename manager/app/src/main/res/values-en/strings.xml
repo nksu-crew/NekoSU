@@ -104,8 +104,6 @@
     <string name="capabilities_default">Defaults</string>
     <string name="profile_none">None</string>
     <string name="profile_section_module">Modules</string>
-    <string name="profile_umount_modules">Unmount modules</string>
-    <string name="profile_umount_modules_summary">Hide mounted modules from this app</string>
     <string name="profile_reset">Reset to defaults</string>
     <string name="profile_section_shared">Apps sharing this UID</string>
     <string name="profile_shared_hint">These apps share UID %1$d with the current app. KernelSU stores grants by UID, so the access and runtime identity here apply to the whole group.</string>

@@ -33,14 +33,13 @@ data class SuProfile(
     val groups: Set<Int> = setOf(GROUP_ROOT),
     val capabilities: Set<String> = DEFAULT_CAPABILITIES,
     val namespace: Int = NAMESPACE_INHERIT,
-    val umountModules: Boolean = false,
     val context: String = DEFAULT_CONTEXT,
 ) {
     val isCustom: Boolean
         get() =
             runAsUid != 0 || runAsGid != 0 || groups != setOf(GROUP_ROOT) ||
                 capabilities != DEFAULT_CAPABILITIES ||
-                namespace != NAMESPACE_INHERIT || umountModules || context != DEFAULT_CONTEXT
+                namespace != NAMESPACE_INHERIT || context != DEFAULT_CONTEXT
 
     fun reset(): SuProfile = SuProfile(packageName, appUid)
 

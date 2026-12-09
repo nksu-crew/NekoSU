@@ -165,18 +165,6 @@ fun AppProfileScreen(
             }
         }
 
-        item(key = "module") {
-            MochiListSection(header = stringResource(R.string.profile_section_module)) {
-                MochiListRow(
-                    stringResource(R.string.profile_umount_modules),
-                    subtitle = stringResource(R.string.profile_umount_modules_summary),
-                    trailing = {
-                        MochiSwitch(profile.umountModules, { update(profile.copy(umountModules = it)) })
-                    },
-                )
-            }
-        }
-
         if (profile != default) {
             item(key = "reset") {
                 MochiListSection {

@@ -283,7 +283,7 @@ fun SuperUserScreen(
                     if (others.isNotEmpty()) {
                         mochiListSection(key = "others", header = othersHeader) {
                             rows(others, key = { it.uid }) { group ->
-                                AppRow(group, profiles[group.uid], showUmount = false, onClick = { onOpenApp(group) })
+                                AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
                             }
                         }
                     }
@@ -300,15 +300,13 @@ private fun AppRow(
     profile: SuProfile?,
     showRoot: Boolean = true,
     showCustom: Boolean = true,
-    showUmount: Boolean = true,
     onClick: () -> Unit,
 ) {
     val cs = MochiTheme.colorScheme
     val app = group.primary
     val root = showRoot && profile?.allowSu == true
-    val umount = showUmount && profile?.umountModules == true
     val customTag = showCustom && profile?.isCustom == true
-    val hasTags = root || umount || customTag || group.userId != 0
+    val hasTags = root || customTag || group.userId != 0
     val accent = if (profile?.allowSu == true) KsuTileColors.Green else KsuTileColors.Blue
     val sharedSummary = stringResource(R.string.group_contains_apps, group.apps.size)
     val subtitle =
@@ -330,9 +328,6 @@ private fun AppRow(
                     maxItemsInEachRow = 2,
                 ) {
                     if (root) MochiListStatusChip("ROOT")
-                    if (umount) {
-                        MochiListStatusChip("UMOUNT", containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer)
-                    }
                     if (customTag) {
                         MochiListStatusChip("CUSTOM", containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer)
                     }
