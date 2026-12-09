@@ -12,4 +12,3 @@ val primaryDark = Color(0xFF87CFF9)
 val primaryContainerDark = Color(0xFF005C7D)
 val secondaryDark = Color(0xFFB0CADC)
 val tertiaryDark = Color(0xFFE6B5F8)
-

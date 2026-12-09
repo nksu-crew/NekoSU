@@ -1,7 +1,5 @@
 package me.aqnya.nekosu.data
 
-import me.aqnya.nekosu.data.registry.InstallOutcome
-import me.aqnya.nekosu.data.registry.ModuleInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.aqnya.nekosu.data.registry.InstallOutcome
+import me.aqnya.nekosu.data.registry.ModuleInstaller
 import java.io.File
 
 data class InstallState(

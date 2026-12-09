@@ -5,16 +5,8 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
-// The Gradle root is manager/, so repository-level inputs (git metadata, uapi
-// headers, signing material) resolve one level up.
 val repoRoot = rootDir.parentFile
 
-/*
- * Native inputs come from the standalone neko.yml workflow: its artifact is
- * staged into app/src/main/jniLibs/arm64-v8a (libncore.so, libjni.so,
- * libstore.so) before Gradle runs. CMake builds libneko.so and libinit.so and
- * links the staged libstore.so.
- */
 fun gitCommitCount(): Int =
     ProcessBuilder("git", "rev-list", "--count", "HEAD")
         .directory(repoRoot)
@@ -123,9 +115,6 @@ if (requireReleaseSigning && !hasReleaseSigning) {
 }
 
 android {
-    // The Kotlin source package (and the JNI symbol names in
-    // app/src/main/cpp/neko_jni.cpp) is me.aqnya.nekosu, while the installed
-    // package id remains rotatable through managerId.
     namespace = "me.aqnya.nekosu"
     compileSdk {
         version =
@@ -210,51 +199,23 @@ android {
 
     packaging {
         jniLibs {
-            // libncore.so is a PIE executable wearing a .so name: the kernel
-            // reads it by path and it must exist as a real file, so legacy
-            // packaging (extractNativeLibs) is required.
             useLegacyPackaging = true
-            // Cargo already strips the Rust binaries; keep AGP from touching them.
-            // libinit.so is a pre-stripped static executable that the patcher
-            // injects into the ramdisk, not a real shared library.
             keepDebugSymbols += "**/libncore.so"
             keepDebugSymbols += "**/libinit.so"
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
-            // kotlinx-coroutines debug probe: only useful under a debugger.
             excludes += "DebugProbesKt.bin"
         }
     }
 }
 
-// Robolectric render tests load mochi-compose's com.kyant:capsule, which is
-// Java 21 bytecode. The Android sources still compile for Java 21; the tests
-// only need a JDK 21+ runtime. CI points NEKOSU_TEST_JAVA_HOME at its JDK 21
-// installation; locally fall back to the usual fixed path.
-tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    val candidate =
-        System.getenv("NEKOSU_TEST_JAVA_HOME")
-            ?.takeIf { it.isNotBlank() }
-            ?: "/opt/jdk-21.0.13.1+2"
-    val java = file("$candidate/bin/java")
-    if (java.exists()) executable = java.absolutePath
-    // The 150+ Robolectric cases (including native render tests) OOM at 2g;
-    // fork periodically so classloaders and Skia natives do not accumulate.
-    maxHeapSize = "4g"
-    forkEvery = 8
-}
-
 dependencies {
-    // libncore.so, libjni.so and libstore.so are prebuilt by neko.yml and
-    // packaged from app/src/main/jniLibs; libneko.so and libinit.so are built
-    // by CMake.
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
-    // Module WebUI: WebViewAssetLoader mounts a module's webroot as an https site.
     implementation(libs.androidx.webkit)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -262,12 +223,8 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
 
-    // mochi compose
     implementation(libs.mochi.compose)
     implementation(libs.mochi.icons)
-
-    // mochi's MochiNavHost is self-contained; it does not link androidx
-    // navigation3, so the app does not pull that stack in.
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

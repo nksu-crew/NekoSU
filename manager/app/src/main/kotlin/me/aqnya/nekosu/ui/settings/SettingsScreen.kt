@@ -4,10 +4,13 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppLanguage
 import me.aqnya.nekosu.data.AppearanceSettings
@@ -15,9 +18,10 @@ import me.aqnya.nekosu.data.LanguageSettings
 import me.aqnya.nekosu.data.LogAction
 import me.aqnya.nekosu.data.LogExportCoordinator
 import me.aqnya.nekosu.data.LogExportState
+import me.aqnya.nekosu.data.NekoStatus
+import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
-import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -26,10 +30,6 @@ import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
-import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 
 @Composable
 fun SettingsScreen(
@@ -88,11 +88,11 @@ fun SettingsScreen(
             }
         }
         if (status.phase == NekoStatus.Phase.Active) {
-        item(key = "features") {
-            MochiListSection {
-                KernelFeatureSection()
+            item(key = "features") {
+                MochiListSection {
+                    KernelFeatureSection()
+                }
             }
-           }
         }
         item(key = "about") {
             MochiListSection {

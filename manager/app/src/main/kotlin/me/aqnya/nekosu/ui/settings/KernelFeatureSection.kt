@@ -8,13 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.KernelFeature
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.list.MochiListRow
 

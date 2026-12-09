@@ -19,7 +19,10 @@ data class StagedModule(
 object LocalModuleImport {
     private const val MAX_BYTES = 512L * 1024 * 1024
 
-    suspend fun stageAll(context: Context, uris: List<Uri>): List<StagedModule> =
+    suspend fun stageAll(
+        context: Context,
+        uris: List<Uri>,
+    ): List<StagedModule> =
         withContext(Dispatchers.IO) {
             require(uris.isNotEmpty()) { "No file selected" }
             val app = context.applicationContext
@@ -46,7 +49,11 @@ object LocalModuleImport {
             }
         }
 
-    private fun copy(resolver: ContentResolver, uri: Uri, target: File): Long {
+    private fun copy(
+        resolver: ContentResolver,
+        uri: Uri,
+        target: File,
+    ): Long {
         val input = resolver.openInputStream(uri) ?: throw IOException("Could not read the selected file")
         input.use { source ->
             target.outputStream().use { output ->
@@ -88,7 +95,10 @@ object LocalModuleImport {
 
     private val MODULE_ID = Regex("^[a-zA-Z][a-zA-Z0-9._-]+$")
 
-    private fun displayName(resolver: ContentResolver, uri: Uri): String? =
+    private fun displayName(
+        resolver: ContentResolver,
+        uri: Uri,
+    ): String? =
         runCatching {
             resolver
                 .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

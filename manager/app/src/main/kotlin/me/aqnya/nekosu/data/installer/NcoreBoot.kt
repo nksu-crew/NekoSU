@@ -16,8 +16,7 @@ object NcoreBoot {
     private const val KEY_INSTALLED_VERSION = "installed_version"
     private const val NCORE_LIB_NAME = "libncore.so"
 
-    internal fun bundledNcorePath(context: Context): File =
-        File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
+    internal fun bundledNcorePath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
 
     internal fun shouldInstall(
         cachedVersion: Long,

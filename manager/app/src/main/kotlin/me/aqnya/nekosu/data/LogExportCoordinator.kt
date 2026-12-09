@@ -7,12 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
-import me.aqnya.nekosu.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import me.aqnya.nekosu.R
 import java.io.File
 
 private const val TAG = "NekoSU/LogExport"
@@ -21,6 +21,7 @@ enum class LogAction { Save, Share }
 
 sealed interface LogExportState {
     data object Idle : LogExportState
+
     data object Collecting : LogExportState
 
     data object Saving : LogExportState
@@ -148,9 +149,11 @@ object LogExportCoordinator {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                    app.startActivity(Intent.createChooser(send, app.getString(R.string.send_log)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    })
+                    app.startActivity(
+                        Intent.createChooser(send, app.getString(R.string.send_log)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
+                    )
                     state = LogExportState.Idle
                 } catch (e: Throwable) {
                     Log.e(TAG, "share failed", e)

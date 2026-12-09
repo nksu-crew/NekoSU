@@ -20,22 +20,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoCatalog
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.mochi.RepoIcon
+import me.aqnya.nekosu.ui.rememberHideKeyboard
 import me.aqnya.nekosu.ui.superuser.runRefresh
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
-import me.aqnya.nekosu.ui.rememberHideKeyboard
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
@@ -59,17 +59,21 @@ enum class RepoSort(
 
     fun sort(modules: List<RepoModule>): List<RepoModule> =
         when (this) {
-            UPDATED -> modules.sortedByDescending { it.releaseEpochMillis }
+            UPDATED -> {
+                modules.sortedByDescending { it.releaseEpochMillis }
+            }
+
             NAME -> {
                 val collator = Collator.getInstance(Locale.CHINA)
                 modules.sortedWith { a, b -> collator.compare(a.name, b.name) }
             }
 
-            STARS ->
+            STARS -> {
                 modules.sortedWith(
                     compareByDescending<RepoModule> { it.stars ?: -1 }
                         .thenByDescending { it.releaseEpochMillis },
                 )
+            }
         }
 }
 
@@ -158,36 +162,40 @@ fun ModuleRepoScreen(
     ) {
         val current = catalog
         when {
-            current == null && loading -> item(key = "loading") {
-                Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            current == null && loading -> {
+                item(key = "loading") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                    }
                 }
             }
 
-            current == null -> item(key = "failed") {
-                val noPermission = error is SecurityException
-                MochiEmptyState(
-                    title = stringResource(R.string.repo_load_failed),
-                    message =
-                        stringResource(
-                            if (noPermission) {
-                                R.string.repo_load_failed_permission
-                            } else {
-                                R.string.repo_load_failed_hint
-                            },
-                        ),
-                    icon = { MochiIonicon("cloud-offline", size = 44.dp) },
-                    action = {
-                        if (!noPermission) {
-                            MochiButton(
-                                onClick = { reloadKey++ },
-                                style = MochiButtonStyle.Tonal,
-                            ) {
-                                Text(stringResource(R.string.repo_retry))
+            current == null -> {
+                item(key = "failed") {
+                    val noPermission = error is SecurityException
+                    MochiEmptyState(
+                        title = stringResource(R.string.repo_load_failed),
+                        message =
+                            stringResource(
+                                if (noPermission) {
+                                    R.string.repo_load_failed_permission
+                                } else {
+                                    R.string.repo_load_failed_hint
+                                },
+                            ),
+                        icon = { MochiIonicon("cloud-offline", size = 44.dp) },
+                        action = {
+                            if (!noPermission) {
+                                MochiButton(
+                                    onClick = { reloadKey++ },
+                                    style = MochiButtonStyle.Tonal,
+                                ) {
+                                    Text(stringResource(R.string.repo_retry))
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
 
             else -> {

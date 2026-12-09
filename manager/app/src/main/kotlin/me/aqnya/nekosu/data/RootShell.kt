@@ -1,12 +1,12 @@
 package me.aqnya.nekosu.data
 
 import android.util.Log
-import me.aqnya.nekosu.neko.NekoKernel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import me.aqnya.nekosu.neko.NekoKernel
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit

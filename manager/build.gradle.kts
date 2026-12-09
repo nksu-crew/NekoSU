@@ -21,17 +21,20 @@ tasks.register("formatRust") {
     group = "formatting"
     description = "Format every Rust crate with rustfmt"
     doLast {
-        providers.exec {
-            workingDir = repoRoot.resolve("neko")
-            commandLine(
-                "cargo",
-                "fmt",
-                "--package",
-                "ncore",
-                "--package",
-                "jni",
-            )
-        }.result.get().assertNormalExitValue()
+        providers
+            .exec {
+                workingDir = repoRoot.resolve("neko")
+                commandLine(
+                    "cargo",
+                    "fmt",
+                    "--package",
+                    "ncore",
+                    "--package",
+                    "jni",
+                )
+            }.result
+            .get()
+            .assertNormalExitValue()
     }
 }
 
@@ -39,23 +42,26 @@ tasks.register("formatKernel") {
     group = "formatting"
     description = "Format tracked C/C++ sources and headers with clang-format"
     doLast {
-        providers.exec {
-            // git ls-files must run from the repository root, not manager/.
-            workingDir = repoRoot
-            commandLine(
-                "bash",
-                "-lc",
-                """
-                set -euo pipefail
-                command -v clang-format >/dev/null || {
-                    echo 'clang-format is required for formatKernel' >&2
-                    exit 1
-                }
-                git ls-files -z -- '*.c' '*.h' '*.cc' '*.cpp' '*.hpp' |
-                    xargs -0 -r clang-format -i
-                """.trimIndent(),
-            )
-        }.result.get().assertNormalExitValue()
+        providers
+            .exec {
+                // git ls-files must run from the repository root, not manager/.
+                workingDir = repoRoot
+                commandLine(
+                    "bash",
+                    "-lc",
+                    """
+                    set -euo pipefail
+                    command -v clang-format >/dev/null || {
+                        echo 'clang-format is required for formatKernel' >&2
+                        exit 1
+                    }
+                    git ls-files -z -- '*.c' '*.h' '*.cc' '*.cpp' '*.hpp' |
+                        xargs -0 -r clang-format -i
+                    """.trimIndent(),
+                )
+            }.result
+            .get()
+            .assertNormalExitValue()
     }
 }
 

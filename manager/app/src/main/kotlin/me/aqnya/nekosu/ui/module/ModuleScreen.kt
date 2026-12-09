@@ -39,6 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.LocalModuleImport
 import me.aqnya.nekosu.data.ModuleEntry
@@ -48,12 +53,8 @@ import me.aqnya.nekosu.data.ModuleUpdate
 import me.aqnya.nekosu.data.ModuleUpdateInfo
 import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
+import me.aqnya.nekosu.ui.rememberHideKeyboard
 import me.aqnya.nekosu.ui.webui.WebUIActivity
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiBarGroupItem
@@ -65,7 +66,6 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
-import me.aqnya.nekosu.ui.rememberHideKeyboard
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
@@ -201,8 +201,7 @@ fun ModuleScreen(
                     it.name.contains(query, ignoreCase = true) ||
                     it.id.contains(query, ignoreCase = true) ||
                     it.description.contains(query, ignoreCase = true)
-            }
-            .sortedWith(
+            }.sortedWith(
                 when {
                     actionFirst -> compareByDescending<ModuleEntry> { it.hasAction }.thenByDescending { it.id }
                     enabledFirst -> compareByDescending<ModuleEntry> { it.enabled && !it.remove }
@@ -262,65 +261,71 @@ fun ModuleScreen(
         onRefresh = { loadModules() },
     ) {
         when {
-            loading && modules.isEmpty() -> item(key = "loading") {
-                Column(
-                    Modifier.fillMaxWidth().padding(top = 60.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    androidx.compose.material3.CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.width(28.dp))
+            loading && modules.isEmpty() -> {
+                item(key = "loading") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 60.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.width(28.dp))
+                    }
                 }
             }
 
-            visible.isEmpty() -> item(key = "empty") {
-                MochiEmptyState(
-                    stringResource(
-                        when {
-                            searching -> R.string.mochi_no_results
-                            failed -> R.string.module_load_failed
-                            else -> R.string.module_empty
-                        },
-                    ),
-                    icon = {
-                        MochiIonicon(
+            visible.isEmpty() -> {
+                item(key = "empty") {
+                    MochiEmptyState(
+                        stringResource(
                             when {
-                                searching -> "search"
-                                failed -> "alert-circle"
-                                else -> "extension-puzzle"
+                                searching -> R.string.mochi_no_results
+                                failed -> R.string.module_load_failed
+                                else -> R.string.module_empty
                             },
-                            size = 44.dp,
-                        )
-                    },
-                )
-            }
-
-            else -> visible.forEach { module ->
-                item(key = module.id) {
-                    ModuleCard(
-                        module = module,
-                        updateAvailable = updates[module.id] != null,
-                        onToggle = {
-                            scope.launch {
-                                if (ModuleStore.setEnabled(module.id, !module.enabled)) refreshKey++
-                            }
-                        },
-                        onOpenWebUi = {
-                            hideKeyboard()
-                            context.startActivity(WebUIActivity.intent(context, module.id))
-                        },
-                        onUpdate = {
-                            updates[module.id]?.let { beginUpdateConfirm(module, it) }
-                        },
-                        onUninstall = {
-                            scope.launch {
-                                if (ModuleStore.uninstall(module.id)) refreshKey++
-                            }
-                        },
-                        onUndoUninstall = {
-                            scope.launch {
-                                if (ModuleStore.undoUninstall(module.id)) refreshKey++
-                            }
+                        ),
+                        icon = {
+                            MochiIonicon(
+                                when {
+                                    searching -> "search"
+                                    failed -> "alert-circle"
+                                    else -> "extension-puzzle"
+                                },
+                                size = 44.dp,
+                            )
                         },
                     )
+                }
+            }
+
+            else -> {
+                visible.forEach { module ->
+                    item(key = module.id) {
+                        ModuleCard(
+                            module = module,
+                            updateAvailable = updates[module.id] != null,
+                            onToggle = {
+                                scope.launch {
+                                    if (ModuleStore.setEnabled(module.id, !module.enabled)) refreshKey++
+                                }
+                            },
+                            onOpenWebUi = {
+                                hideKeyboard()
+                                context.startActivity(WebUIActivity.intent(context, module.id))
+                            },
+                            onUpdate = {
+                                updates[module.id]?.let { beginUpdateConfirm(module, it) }
+                            },
+                            onUninstall = {
+                                scope.launch {
+                                    if (ModuleStore.uninstall(module.id)) refreshKey++
+                                }
+                            },
+                            onUndoUninstall = {
+                                scope.launch {
+                                    if (ModuleStore.undoUninstall(module.id)) refreshKey++
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -367,9 +372,11 @@ private fun UpdateDialogs(
 ) {
     val icon: @Composable () -> Unit = { MochiIonicon("cloud-download", size = 44.dp) }
     when (phase) {
-        UpdatePhase.Idle -> Unit
+        UpdatePhase.Idle -> {
+            Unit
+        }
 
-        is UpdatePhase.Confirm ->
+        is UpdatePhase.Confirm -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = onDismiss,
@@ -386,8 +393,9 @@ private fun UpdateDialogs(
                         ),
                     ),
             )
+        }
 
-        is UpdatePhase.Downloading ->
+        is UpdatePhase.Downloading -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = onCancelBusy,
@@ -396,8 +404,9 @@ private fun UpdateDialogs(
                 icon = icon,
                 actions = persistentListOf(),
             )
+        }
 
-        is UpdatePhase.Failed ->
+        is UpdatePhase.Failed -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = onDismiss,
@@ -409,6 +418,7 @@ private fun UpdateDialogs(
                         MochiDialogAction(stringResource(android.R.string.ok), MochiDialogActionRole.Primary, onClick = onDismiss),
                     ),
             )
+        }
     }
 }
 
@@ -420,9 +430,11 @@ private fun ImportDialogs(
 ) {
     val icon: @Composable () -> Unit = { MochiIonicon("extension-puzzle", size = 44.dp) }
     when (phase) {
-        ImportPhase.Idle -> Unit
+        ImportPhase.Idle -> {
+            Unit
+        }
 
-        is ImportPhase.Confirm ->
+        is ImportPhase.Confirm -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = onDismiss,
@@ -443,8 +455,9 @@ private fun ImportDialogs(
                         ),
                     ),
             )
+        }
 
-        is ImportPhase.Failed ->
+        is ImportPhase.Failed -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = onDismiss,
@@ -456,6 +469,7 @@ private fun ImportDialogs(
                         MochiDialogAction(stringResource(android.R.string.ok), MochiDialogActionRole.Primary, onClick = onDismiss),
                     ),
             )
+        }
     }
 }
 

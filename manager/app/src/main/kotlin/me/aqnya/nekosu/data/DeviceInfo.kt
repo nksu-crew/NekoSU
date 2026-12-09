@@ -6,12 +6,12 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.system.Os
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 data class DeviceInfo(
     val model: String,
@@ -62,27 +62,45 @@ object DeviceInfoRepository : PreloadRepository(tag = "NekoSU/DeviceInfo", timeo
         )
 
     suspend fun load(context: Context): DeviceInfo =
-    withContext(Dispatchers.IO) {
-        current() ?: loadNow(context).also { cached = it }
-    }
+        withContext(Dispatchers.IO) {
+            current() ?: loadNow(context).also { cached = it }
+        }
 
     fun resolveDeviceName(): String {
         val marketName =
             when (Build.MANUFACTURER.orEmpty().lowercase(Locale.ROOT)) {
-                "samsung", "samsung electronics" -> samsungProductName()
-                "xiaomi", "redmi", "poco" ->
+                "samsung", "samsung electronics" -> {
+                    samsungProductName()
+                }
+
+                "xiaomi", "redmi", "poco" -> {
                     listOf(
                         "ro.product.marketname",
                         "ro.product.odm.marketname",
                         "ro.product.vendor.marketname",
                         "ro.product.system.marketname",
                     ).firstNotNullOfOrNull { prop(it).validName() }
+                }
 
-                "oppo", "oneplus", "realme", "oplus" -> prop("ro.vendor.oplus.market.name").validName()
-                "vivo", "iqoo" -> prop("ro.vivo.market.name").validName()
-                "honor", "huawei" -> prop("ro.config.marketing_name").validName()
-                "zte", "nubia" -> prop("ro.vendor.product.ztename").validName()
-                else -> null
+                "oppo", "oneplus", "realme", "oplus" -> {
+                    prop("ro.vendor.oplus.market.name").validName()
+                }
+
+                "vivo", "iqoo" -> {
+                    prop("ro.vivo.market.name").validName()
+                }
+
+                "honor", "huawei" -> {
+                    prop("ro.config.marketing_name").validName()
+                }
+
+                "zte", "nubia" -> {
+                    prop("ro.vendor.product.ztename").validName()
+                }
+
+                else -> {
+                    null
+                }
             }
         if (marketName != null) return marketName
 
@@ -176,8 +194,7 @@ object DeviceInfoRepository : PreloadRepository(tag = "NekoSU/DeviceInfo", timeo
         return if (File("/sys/fs/selinux").exists()) "Unknown" else "Disabled"
     }
 
-    private fun readSeccompStatus(): Int =
-        runCatching { Os.prctl(PR_GET_SECCOMP, 0, 0, 0, 0) }.getOrDefault(-1)
+    private fun readSeccompStatus(): Int = runCatching { Os.prctl(PR_GET_SECCOMP, 0, 0, 0, 0) }.getOrDefault(-1)
 
     private fun kernelVersion(): String =
         runCatching { Os.uname().release }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -204,7 +221,8 @@ object DeviceInfoRepository : PreloadRepository(tag = "NekoSU/DeviceInfo", timeo
         @SuppressLint("PrivateApi")
         private fun byReflection(key: String): String? =
             runCatching {
-                Class.forName("android.os.SystemProperties")
+                Class
+                    .forName("android.os.SystemProperties")
                     .getMethod("get", String::class.java)
                     .invoke(null, key) as? String
             }.getOrNull()?.trim()?.takeIf(String::isNotEmpty)
@@ -225,7 +243,11 @@ object DeviceInfoRepository : PreloadRepository(tag = "NekoSU/DeviceInfo", timeo
     private fun prop(key: String): String = Props.get(key)
 }
 
-private class ShellResult(val code: Int, val stdout: String, val stderr: String)
+private class ShellResult(
+    val code: Int,
+    val stdout: String,
+    val stderr: String,
+)
 
 @SuppressLint("PrivateApi")
 private fun exec(command: String): ShellResult? =

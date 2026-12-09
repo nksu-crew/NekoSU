@@ -132,7 +132,8 @@ class RegistryClient(
             val cached = cache.read("detail-${module.id}") ?: return null
             val cachedBuild = cached.substringBefore('\n')
             if (buildId != null && cachedBuild != buildId) return null
-            RegistryParser.parseDetail(cached.substringAfter('\n'), baseUrl, module, siteLocale())
+            RegistryParser
+                .parseDetail(cached.substringAfter('\n'), baseUrl, module, siteLocale())
                 .copy(fromCache = true)
         }.getOrNull()
 
@@ -149,14 +150,15 @@ class HttpRegistryFetcher(
     private val userAgent: String = "NekoSU-Manager",
 ) : RegistryFetcher {
     override fun fetch(url: String): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/json, text/html;q=0.8, */*;q=0.5")
-            setRequestProperty("User-Agent", userAgent)
-        }
+        val connection =
+            (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/json, text/html;q=0.8, */*;q=0.5")
+                setRequestProperty("User-Agent", userAgent)
+            }
         try {
             val code = connection.responseCode
             if (code !in 200..299) throw IOException("HTTP $code for $url")

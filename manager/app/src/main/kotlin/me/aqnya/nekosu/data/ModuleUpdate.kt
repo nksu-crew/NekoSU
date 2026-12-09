@@ -62,11 +62,21 @@ object ModuleUpdate {
         currentVersionCode: Long,
     ): CheckResult =
         when {
-            info == null -> CheckResult.Failed("Could not parse updateJson")
-            info.zipUrl.isBlank() -> CheckResult.Failed("updateJson has no zipUrl")
-            currentVersionCode > 0 && info.versionCode <= currentVersionCode ->
+            info == null -> {
+                CheckResult.Failed("Could not parse updateJson")
+            }
+
+            info.zipUrl.isBlank() -> {
+                CheckResult.Failed("updateJson has no zipUrl")
+            }
+
+            currentVersionCode > 0 && info.versionCode <= currentVersionCode -> {
                 CheckResult.UpToDate(info.version)
-            else -> CheckResult.Available(info)
+            }
+
+            else -> {
+                CheckResult.Available(info)
+            }
         }
 
     sealed interface CheckResult {
@@ -154,18 +164,19 @@ object ModuleUpdate {
             try {
                 val code = connection.responseCode
                 if (code !in 200..299) throw IOException("HTTP $code")
-                val text = connection.inputStream.use { input ->
-                    val out = java.io.ByteArrayOutputStream()
-                    val chunk = ByteArray(8 * 1024)
-                    var total = 0
-                    while (total < MAX_MANIFEST_BYTES) {
-                        val read = input.read(chunk, 0, minOf(chunk.size, (MAX_MANIFEST_BYTES - total).toInt()))
-                        if (read < 0) break
-                        out.write(chunk, 0, read)
-                        total += read
+                val text =
+                    connection.inputStream.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(8 * 1024)
+                        var total = 0
+                        while (total < MAX_MANIFEST_BYTES) {
+                            val read = input.read(chunk, 0, minOf(chunk.size, (MAX_MANIFEST_BYTES - total).toInt()))
+                            if (read < 0) break
+                            out.write(chunk, 0, read)
+                            total += read
+                        }
+                        String(out.toByteArray(), Charsets.UTF_8)
                     }
-                    String(out.toByteArray(), Charsets.UTF_8)
-                }
                 parseManifest(text)
             } finally {
                 connection.disconnect()

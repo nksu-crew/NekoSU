@@ -6,14 +6,14 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.runBlocking
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.neko.NekoKernel
 
@@ -157,7 +157,7 @@ object SuProfileStore : PreloadRepository(tag = TAG, timeoutMs = 3_000L) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val kernelLock = Mutex()
-    
+
     override suspend fun onPreload(appContext: Context) {
         refreshFromKernel(appContext)
     }

@@ -7,12 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.StateFlow
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppearanceSettings
@@ -33,8 +35,6 @@ import me.aqnya.nekosu.ui.settings.OpenSourceScreen
 import me.aqnya.nekosu.ui.settings.SettingsScreen
 import me.aqnya.nekosu.ui.settings.ThemeScreen
 import me.aqnya.nekosu.ui.superuser.SuperUserScreen
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.StateFlow
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.icons.MochiIonicon
@@ -130,7 +130,7 @@ fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                 }
             }
 
-            RouteModuleRepo ->
+            RouteModuleRepo -> {
                 ModuleRepoScreen(
                     onBack = { navigator.pop() },
                     onOpenModule = { module ->
@@ -138,6 +138,7 @@ fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                         navigator.push(RouteModuleDetail)
                     },
                 )
+            }
 
             RouteModuleDetail -> {
                 val module = openedRepoModule
@@ -152,27 +153,35 @@ fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                 }
             }
 
-            RouteModuleInstall ->
+            RouteModuleInstall -> {
                 ModuleInstallScreen(
                     onExit = {
                         moduleReloadKey++
                         navigator.pop()
                     },
                 )
+            }
 
-            RouteInstall -> InitBootInstallScreen(onBack = { navigator.pop() })
+            RouteInstall -> {
+                InitBootInstallScreen(onBack = { navigator.pop() })
+            }
 
-            RouteTheme -> ThemeScreen(onBack = { navigator.pop() })
+            RouteTheme -> {
+                ThemeScreen(onBack = { navigator.pop() })
+            }
 
-            RouteAbout ->
+            RouteAbout -> {
                 AboutScreen(
                     onBack = { navigator.pop() },
                     onOpenOpenSource = { navigator.push(RouteOpenSource) },
                 )
+            }
 
-            RouteOpenSource -> OpenSourceScreen(onBack = { navigator.pop() })
+            RouteOpenSource -> {
+                OpenSourceScreen(onBack = { navigator.pop() })
+            }
 
-            else ->
+            else -> {
                 MainTabs(
                     phase = status.phase,
                     grantedCount = profiles.values.count { it.allowSu },
@@ -189,6 +198,7 @@ fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                     onOpenTheme = { navigator.push(RouteTheme) },
                     onOpenAbout = { navigator.push(RouteAbout) },
                 )
+            }
         }
     }
 }
@@ -236,7 +246,7 @@ private fun MainTabs(
         behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
     ) { index ->
         when (tabs.getOrNull(index)?.key) {
-            RootTabKey.Home ->
+            RootTabKey.Home -> {
                 HomeScreen(
                     functionalTabs = functionalTabs,
                     onOpenInstaller = onOpenInstaller,
@@ -248,15 +258,24 @@ private fun MainTabs(
                         }
                     },
                 )
-            RootTabKey.SuperUser -> SuperUserScreen(onOpenApp = onOpenGroup)
-            RootTabKey.Module ->
+            }
+
+            RootTabKey.SuperUser -> {
+                SuperUserScreen(onOpenApp = onOpenGroup)
+            }
+
+            RootTabKey.Module -> {
                 ModuleScreen(
                     onOpenRepo = onOpenRepo,
                     onOpenInstall = onOpenInstall,
                     reloadKey = moduleReloadKey,
                     modifier = Modifier,
                 )
-            else -> SettingsScreen(onOpenTheme = onOpenTheme, onOpenAbout = onOpenAbout)
+            }
+
+            else -> {
+                SettingsScreen(onOpenTheme = onOpenTheme, onOpenAbout = onOpenAbout)
+            }
         }
     }
 }

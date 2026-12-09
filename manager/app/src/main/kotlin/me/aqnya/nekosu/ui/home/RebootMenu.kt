@@ -14,11 +14,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.Reboot
 import me.aqnya.nekosu.data.RebootTarget
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiBarIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.icons.MochiIonicon

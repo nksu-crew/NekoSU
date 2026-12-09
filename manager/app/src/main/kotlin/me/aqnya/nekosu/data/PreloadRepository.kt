@@ -15,7 +15,10 @@ abstract class PreloadRepository(
     @Volatile
     private var preloaded = false
 
-    fun preload(context: Context, force: Boolean = false) {
+    fun preload(
+        context: Context,
+        force: Boolean = false,
+    ) {
         if (!force && preloaded) return
         val appContext = context.applicationContext
         runBlocking {

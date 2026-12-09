@@ -82,12 +82,12 @@ object Bugreport {
             BugreportResult(target, rooted, missing)
         }
 
-    internal fun bugreportName(now: Date): String =
-        "NekoSU_bugreport_${SimpleDateFormat("yyyy-MM-dd_HH_mm", Locale.US).format(now)}.tar.gz"
+    internal fun bugreportName(now: Date): String = "NekoSU_bugreport_${SimpleDateFormat("yyyy-MM-dd_HH_mm", Locale.US).format(now)}.tar.gz"
 
     internal fun pruneEmpty(dir: File): List<String> {
         val missing =
-            dir.listFiles()
+            dir
+                .listFiles()
                 .orEmpty()
                 .filter { it.isFile && it.length() == 0L && it.name != "collect.sh" }
                 .map { it.name }
@@ -99,7 +99,9 @@ object Bugreport {
                     appendLine("Not collected (zero-byte outputs were removed):")
                     missing.forEach { appendLine("- $it") }
                     appendLine()
-                    appendLine("Without root, privileged paths such as dmesg, /data/adb, tombstones, and dropbox are missing; this is expected.")
+                    appendLine(
+                        "Without root, privileged paths such as dmesg, /data/adb, tombstones, and dropbox are missing; this is expected.",
+                    )
                     appendLine("Some vendor ROMs also restrict logcat to this app's own records.")
                 },
             )
@@ -180,7 +182,12 @@ object Bugreport {
     private fun managerVersion(context: Context): String =
         runCatching {
             val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
-            "${pkg.versionName} (${if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode})"
+            "${pkg.versionName} (${if (Build.VERSION.SDK_INT >= 28) {
+                pkg.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pkg.versionCode
+            }})"
         }.getOrDefault("Unknown")
 
     private fun quote(raw: String): String = "'" + raw.replace("'", "'\\''") + "'"

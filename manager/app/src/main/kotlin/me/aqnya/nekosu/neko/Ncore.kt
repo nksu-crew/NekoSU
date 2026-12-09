@@ -12,8 +12,7 @@ object Ncore {
         timeoutSeconds: Long = 120L,
     ): RootShellResult = RootShell.exec("$BOOT_PATH $args", timeoutSeconds)
 
-    suspend fun moduleInstall(zip: File): RootShellResult =
-        exec("module install ${quote(zip.absolutePath)}", timeoutSeconds = 180L)
+    suspend fun moduleInstall(zip: File): RootShellResult = exec("module install ${quote(zip.absolutePath)}", timeoutSeconds = 180L)
 
     suspend fun moduleInstallStreaming(
         zip: File,
@@ -30,8 +29,7 @@ object Ncore {
 
     suspend fun moduleUninstall(id: String): RootShellResult = exec("module uninstall ${quote(id)}", 90L)
 
-    suspend fun moduleUndoUninstall(id: String): RootShellResult =
-        exec("module undo-uninstall ${quote(id)}", 90L)
+    suspend fun moduleUndoUninstall(id: String): RootShellResult = exec("module undo-uninstall ${quote(id)}", 90L)
 
     suspend fun moduleEnable(id: String): RootShellResult = exec("module enable ${quote(id)}", 90L)
 

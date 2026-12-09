@@ -56,7 +56,8 @@ class LanguageSettings private constructor(
 
         internal fun stored(context: Context): AppLanguage =
             AppLanguage.from(
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                context
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     .getString(KEY_LANGUAGE, null),
             )
 

@@ -31,8 +31,9 @@ internal object WebShell {
     }
 
     fun execSplit(cmd: String): Output {
-        val process = start(listOf("-c", withPath(cmd)), mergeStderr = false)
-            ?: return Output(-1, "", "root shell unavailable")
+        val process =
+            start(listOf("-c", withPath(cmd)), mergeStderr = false)
+                ?: return Output(-1, "", "root shell unavailable")
         return runCatching {
             val stdout = StringBuilder()
             val stderr = StringBuilder()
@@ -54,11 +55,12 @@ internal object WebShell {
         onStdout: (String) -> Unit,
         onStderr: (String) -> Unit,
     ): Int {
-        val process = start(listOf("-c", withPath(cmd)), mergeStderr = false)
-            ?: run {
-                onStderr("root shell unavailable")
-                return -1
-            }
+        val process =
+            start(listOf("-c", withPath(cmd)), mergeStderr = false)
+                ?: run {
+                    onStderr("root shell unavailable")
+                    return -1
+                }
         return runCatching {
             val outThread = drain(process.inputStream, onStdout)
             val errThread = drain(process.errorStream, onStderr)

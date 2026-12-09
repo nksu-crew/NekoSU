@@ -30,7 +30,8 @@ fun pickPrimary(apps: List<InstalledApp>): InstalledApp {
         return labeled.minWith(compareBy({ it.packageName.length }, { it.packageName }))
     }
     val bySuid =
-        apps.filter { it.sharedUserId?.startsWith("android.uid.") == true }
+        apps
+            .filter { it.sharedUserId?.startsWith("android.uid.") == true }
             .groupBy { it.sharedUserId.orEmpty() }
     if (bySuid.isEmpty()) return apps.first()
     val suid = bySuid.keys.min()

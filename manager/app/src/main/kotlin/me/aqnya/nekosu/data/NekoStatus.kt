@@ -2,7 +2,6 @@ package me.aqnya.nekosu.data
 
 import android.content.Context
 import android.util.Log
-import me.aqnya.nekosu.neko.NekoKernel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import me.aqnya.nekosu.neko.NekoKernel
 
 enum class NcoreImage {
     Present,

@@ -29,7 +29,9 @@ class ModulePathHandler(
                 return css(insetsProvider().css)
             }
 
-            "internal/colors.css" -> return css(colorsProvider())
+            "internal/colors.css" -> {
+                return css(colorsProvider())
+            }
         }
 
         val root = webRoot.toPath().normalize()

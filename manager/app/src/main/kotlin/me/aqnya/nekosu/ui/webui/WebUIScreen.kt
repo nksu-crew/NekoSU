@@ -345,7 +345,7 @@ private fun JsDialogHost(
     val confirm = stringResource(android.R.string.ok)
     val cancel = stringResource(android.R.string.cancel)
     when (dialog) {
-        is JsDialog.Alert ->
+        is JsDialog.Alert -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = {
@@ -361,8 +361,9 @@ private fun JsDialogHost(
                         },
                     ),
             )
+        }
 
-        is JsDialog.Confirm ->
+        is JsDialog.Confirm -> {
             MochiDialog(
                 visible = true,
                 onDismissRequest = {
@@ -382,6 +383,7 @@ private fun JsDialogHost(
                         },
                     ),
             )
+        }
 
         is JsDialog.Prompt -> {
             var value by remember(dialog) { mutableStateOf(dialog.defaultValue) }

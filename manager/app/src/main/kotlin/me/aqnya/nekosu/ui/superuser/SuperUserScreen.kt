@@ -5,9 +5,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppListAccess
@@ -40,17 +44,13 @@ import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.groupApps
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.TileColors
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import me.aqnya.nekosu.ui.rememberHideKeyboard
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiItem
-import me.aqnya.nekosu.ui.rememberHideKeyboard
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
@@ -148,7 +148,8 @@ fun SuperUserScreen(
                     it.packageName.contains(query, ignoreCase = true)
             }
             val base =
-                apps.orEmpty()
+                apps
+                    .orEmpty()
                     .filter { showSystem || !it.isSystem }
                     .filter { !searching || matched(it) }
             val rank: (InstalledApp) -> Int = { app ->
@@ -211,22 +212,23 @@ fun SuperUserScreen(
                 ) { MochiIonicon("filter") }
             }
         },
-        searchBar = if (apps != null && AppListAccess.looksRestricted(apps.orEmpty())) {
-            null
-        } else {
-            {
-                MochiSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    onSearch = { hideKeyboard() },
-                    placeholder = stringResource(R.string.mochi_search_apps),
-                    onCancel = {
-                        query = ""
-                        hideKeyboard()
-                    },
-                )
-            }
-        },
+        searchBar =
+            if (apps != null && AppListAccess.looksRestricted(apps.orEmpty())) {
+                null
+            } else {
+                {
+                    MochiSearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        onSearch = { hideKeyboard() },
+                        placeholder = stringResource(R.string.mochi_search_apps),
+                        onCancel = {
+                            query = ""
+                            hideKeyboard()
+                        },
+                    )
+                }
+            },
         onRefresh = { runRefresh { loadApps(showLoading = false) } },
     ) {
         if (apps == null) {
@@ -252,16 +254,20 @@ fun SuperUserScreen(
             val customUids = custom.mapTo(HashSet()) { it.uid }
             val others = filtered.filter { it.uid !in rootedUids && it.uid !in customUids }
             when {
-                filtered.isEmpty() -> item(key = "empty") {
-                    MochiEmptyState(
-                        stringResource(R.string.mochi_no_results),
-                        icon = { MochiIonicon("search", size = 44.dp) },
-                    )
+                filtered.isEmpty() -> {
+                    item(key = "empty") {
+                        MochiEmptyState(
+                            stringResource(R.string.mochi_no_results),
+                            icon = { MochiIonicon("search", size = 44.dp) },
+                        )
+                    }
                 }
 
-                searching -> mochiListSection(key = "results") {
-                    rows(filtered, key = { it.uid }) { group ->
-                        AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
+                searching -> {
+                    mochiListSection(key = "results") {
+                        rows(filtered, key = { it.uid }) { group ->
+                            AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
+                        }
                     }
                 }
 
@@ -320,25 +326,30 @@ private fun AppRow(
         subtitle = subtitle,
         leading = { AppIcon(app.packageName, app.label, accent, AppIconSize) },
         leadingSize = AppIconSize,
-        trailing = if (hasTags) {
-            {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    maxItemsInEachRow = 2,
-                ) {
-                    if (root) MochiListStatusChip("ROOT")
-                    if (customTag) {
-                        MochiListStatusChip("CUSTOM", containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer)
-                    }
-                    if (group.userId != 0) {
-                        MochiListStatusChip("USER ${group.userId}", containerColor = cs.surfaceVariant, contentColor = cs.onSurfaceVariant)
+        trailing =
+            if (hasTags) {
+                {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        maxItemsInEachRow = 2,
+                    ) {
+                        if (root) MochiListStatusChip("ROOT")
+                        if (customTag) {
+                            MochiListStatusChip("CUSTOM", containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer)
+                        }
+                        if (group.userId != 0) {
+                            MochiListStatusChip(
+                                "USER ${group.userId}",
+                                containerColor = cs.surfaceVariant,
+                                contentColor = cs.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
-            }
-        } else {
-            null
-        },
+            } else {
+                null
+            },
         chevron = true,
         onClick = onClick,
     )

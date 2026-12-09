@@ -21,13 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.data.installer.InitBootInstaller
 import me.aqnya.nekosu.ui.log.LogScreen
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
-import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.Text
@@ -79,7 +79,8 @@ fun InitBootInstallScreen(
         currentKmi = kmi
         koCandidates = candidates
         val defaultIndex =
-            candidates.indexOfFirst { it.removeSuffix("_nksu.ko") == kmi }
+            candidates
+                .indexOfFirst { it.removeSuffix("_nksu.ko") == kmi }
                 .takeIf { it >= 0 }
                 ?: candidates.indexOf(autoKo).takeIf { it >= 0 }
                 ?: 0

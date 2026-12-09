@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +81,7 @@ fun HomeScreen(
         modifier = modifier,
         actions = {
             if (status.phase == NekoStatus.Phase.Active) {
-            RebootMenu()
+                RebootMenu()
             }
         },
     ) {
@@ -132,8 +132,7 @@ private fun ActiveCard(
                 } else {
                     Modifier
                 },
-            )
-            .padding(horizontal = 18.dp, vertical = 18.dp),
+            ).padding(horizontal = 18.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -142,11 +141,21 @@ private fun ActiveCard(
             contentAlignment = Alignment.Center,
         ) {
             when (status.phase) {
-                NekoStatus.Phase.Checking ->
+                NekoStatus.Phase.Checking -> {
                     CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp), color = accent)
-                NekoStatus.Phase.Active -> MochiIonicon("checkmark", tint = accent, size = 26.dp)
-                NekoStatus.Phase.Detached -> MochiIonicon("alert-circle", tint = accent, size = 26.dp)
-                NekoStatus.Phase.Absent -> MochiIonicon("close-circle", tint = accent, size = 26.dp)
+                }
+
+                NekoStatus.Phase.Active -> {
+                    MochiIonicon("checkmark", tint = accent, size = 26.dp)
+                }
+
+                NekoStatus.Phase.Detached -> {
+                    MochiIonicon("alert-circle", tint = accent, size = 26.dp)
+                }
+
+                NekoStatus.Phase.Absent -> {
+                    MochiIonicon("close-circle", tint = accent, size = 26.dp)
+                }
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -171,9 +180,14 @@ private fun ActiveCard(
                         MochiListStatusChip("LKM", containerColor = neutralBg, contentColor = scheme.onSurfaceVariant)
                         MochiListStatusChip("ncore", containerColor = neutralBg, contentColor = scheme.onSurfaceVariant)
                     }
-                    NekoStatus.Phase.Detached ->
+
+                    NekoStatus.Phase.Detached -> {
                         MochiListStatusChip("ncore", containerColor = neutralBg, contentColor = scheme.onSurfaceVariant)
-                    else -> Unit
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
             }
         }
@@ -247,7 +261,13 @@ private fun StatTile(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MochiIonicon(icon, tint = scheme.onSurfaceVariant, size = 16.dp)
-            Text(title, style = MochiTheme.textStyles.subhead, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                title,
+                style = MochiTheme.textStyles.subhead,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         val label = count?.toString() ?: "—"
         MochiCounterText(
@@ -267,19 +287,21 @@ private class InfoCell(
 
 @Composable
 private fun SystemInfoSection(info: DeviceInfo) {
-    val selinux = when (info.selinuxStatus) {
-        "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
-        "Permissive" -> stringResource(R.string.selinux_status_permissive)
-        "Disabled" -> stringResource(R.string.selinux_status_disabled)
-        else -> stringResource(R.string.selinux_status_unknown)
-    }
-    val seccomp = when (info.seccompStatus) {
-        -1 -> stringResource(R.string.seccomp_status_not_supported)
-        0 -> stringResource(R.string.seccomp_status_disabled)
-        1 -> stringResource(R.string.seccomp_status_strict)
-        2 -> stringResource(R.string.seccomp_status_filter)
-        else -> stringResource(R.string.seccomp_status_unknown)
-    }
+    val selinux =
+        when (info.selinuxStatus) {
+            "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
+            "Permissive" -> stringResource(R.string.selinux_status_permissive)
+            "Disabled" -> stringResource(R.string.selinux_status_disabled)
+            else -> stringResource(R.string.selinux_status_unknown)
+        }
+    val seccomp =
+        when (info.seccompStatus) {
+            -1 -> stringResource(R.string.seccomp_status_not_supported)
+            0 -> stringResource(R.string.seccomp_status_disabled)
+            1 -> stringResource(R.string.seccomp_status_strict)
+            2 -> stringResource(R.string.seccomp_status_filter)
+            else -> stringResource(R.string.seccomp_status_unknown)
+        }
     Column {
         MochiListSectionHeader(stringResource(R.string.mochi_home_details))
         val line = MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f)
@@ -321,14 +343,26 @@ private fun InfoPair(
 ) {
     Row(Modifier.height(IntrinsicSize.Min)) {
         InfoCellView(left, Modifier.weight(1f))
-        Box(Modifier.padding(vertical = 10.dp).width(0.5.dp).fillMaxHeight().background(line))
+        Box(
+            Modifier
+                .padding(vertical = 10.dp)
+                .width(0.5.dp)
+                .fillMaxHeight()
+                .background(line),
+        )
         InfoCellView(right, Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun InfoDivider(line: Color) {
-    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(0.5.dp).background(line))
+    Box(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .height(0.5.dp)
+            .background(line),
+    )
 }
 
 @Composable
@@ -343,7 +377,13 @@ private fun InfoCellView(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             MochiIonicon(cell.icon, tint = scheme.onSurfaceVariant, size = 14.dp)
-            Text(cell.label, style = MochiTheme.textStyles.footnote, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                cell.label,
+                style = MochiTheme.textStyles.footnote,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Text(cell.value, style = MochiTheme.textStyles.body, color = scheme.onSurface)
     }
@@ -394,6 +434,12 @@ private fun SupportTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(summary, style = MochiTheme.textStyles.footnote, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            summary,
+            style = MochiTheme.textStyles.footnote,
+            color = scheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

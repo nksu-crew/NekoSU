@@ -109,12 +109,13 @@ object RepoIcons {
         url: String,
         target: File,
     ) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "NekoSU-Manager")
-        }
+        val connection =
+            (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "NekoSU-Manager")
+            }
         try {
             if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
             val temp = File(target.absolutePath + ".part")

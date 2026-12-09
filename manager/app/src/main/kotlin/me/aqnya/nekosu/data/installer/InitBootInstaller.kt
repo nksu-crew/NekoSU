@@ -6,11 +6,11 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.system.Os
-import me.aqnya.nekosu.data.RootShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
+import me.aqnya.nekosu.data.RootShell
 import me.aqnya.nekosu.neko.NekoNative
 import java.io.File
 import kotlin.random.Random
@@ -42,8 +42,7 @@ object InitBootInstaller {
             .filter { it.endsWith("_nksu.ko") }
             .sorted()
 
-    fun kernelRelease(): String? =
-        runCatching { Os.uname().release }.getOrNull()?.takeIf { it.isNotBlank() }
+    fun kernelRelease(): String? = runCatching { Os.uname().release }.getOrNull()?.takeIf { it.isNotBlank() }
 
     private fun kernelVersion(): String? {
         val release = kernelRelease() ?: return null
@@ -124,8 +123,8 @@ object InitBootInstaller {
         }
 
     fun hasRoot(): Boolean {
-    val status = NekoStatusRepository.state.value
-    return status.phase == NekoStatus.Phase.Active
+        val status = NekoStatusRepository.state.value
+        return status.phase == NekoStatus.Phase.Active
     }
 
     private suspend fun findViaShell(
@@ -144,7 +143,10 @@ object InitBootInstaller {
             "for f in ${candidates.joinToString(" ")}; do " +
                 "[ -e \"\$f\" ] && { echo \"\$f\"; exit 0; }; done; exit 1"
         val result = RootShell.exec(sh(script), 20L)
-        return result.output.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        return result.output
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
     }
 
     suspend fun partitionSize(partition: String): Long? =

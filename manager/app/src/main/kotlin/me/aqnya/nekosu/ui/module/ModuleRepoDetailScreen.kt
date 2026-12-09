@@ -25,6 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.ModuleInstallSession
 import me.aqnya.nekosu.data.StagedModule
@@ -38,10 +42,6 @@ import me.aqnya.nekosu.data.registry.RepoRelease
 import me.aqnya.nekosu.ui.mochi.RepoIcon
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiButton
@@ -444,9 +444,13 @@ private fun InstallBlock(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when (phase) {
-                            is InstallPhase.Downloading ->
+                            is InstallPhase.Downloading -> {
                                 stringResource(R.string.repo_downloading, (phase.progress * 100).toInt())
-                            else -> stringResource(R.string.repo_install_now)
+                            }
+
+                            else -> {
+                                stringResource(R.string.repo_install_now)
+                            }
                         },
                     )
                 }
@@ -492,8 +496,7 @@ private fun InfoRow(
     )
 }
 
-private fun hostOf(url: String): String =
-    runCatching { Uri.parse(url).host ?: url }.getOrDefault(url)
+private fun hostOf(url: String): String = runCatching { Uri.parse(url).host ?: url }.getOrDefault(url)
 
 internal fun formatSize(bytes: Long): String =
     when {
@@ -509,6 +512,14 @@ internal fun formatDate(epochMillis: Long): String {
     return format.format(Date(epochMillis))
 }
 
-internal fun formatIsoDate(iso: String, fallbackEpochMillis: Long): String =
-    runCatching { formatDate(java.time.Instant.parse(iso).toEpochMilli()) }
-        .getOrElse { formatDate(fallbackEpochMillis) }
+internal fun formatIsoDate(
+    iso: String,
+    fallbackEpochMillis: Long,
+): String =
+    runCatching {
+        formatDate(
+            java.time.Instant
+                .parse(iso)
+                .toEpochMilli(),
+        )
+    }.getOrElse { formatDate(fallbackEpochMillis) }

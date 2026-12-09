@@ -21,8 +21,7 @@ object AppListAccess {
             info != null && info.packageName == PERMISSION_PROVIDER
         }.getOrDefault(false)
 
-    fun isGranted(context: Context): Boolean =
-        context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+    fun isGranted(context: Context): Boolean = context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     fun shouldAskOnce(context: Context): Boolean {
         if (!supportsRuntimeRequest(context) || isGranted(context)) return false

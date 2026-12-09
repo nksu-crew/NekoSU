@@ -10,12 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.GlassStyle
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
-import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -117,13 +117,15 @@ fun ThemeScreen(
 }
 
 internal val GlassStyle.label: Int
-    get() = when (this) {
-        GlassStyle.Regular -> R.string.theme_glass_style_regular
-        GlassStyle.Thick -> R.string.theme_glass_style_thick
-    }
+    get() =
+        when (this) {
+            GlassStyle.Regular -> R.string.theme_glass_style_regular
+            GlassStyle.Thick -> R.string.theme_glass_style_thick
+        }
 
 internal val GlassStyle.description: Int
-    get() = when (this) {
-        GlassStyle.Regular -> R.string.theme_glass_style_regular_desc
-        GlassStyle.Thick -> R.string.theme_glass_style_thick_desc
-    }
+    get() =
+        when (this) {
+            GlassStyle.Regular -> R.string.theme_glass_style_regular_desc
+            GlassStyle.Thick -> R.string.theme_glass_style_thick_desc
+        }

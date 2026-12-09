@@ -34,14 +34,15 @@ object ModuleUpdates {
         if (started) return
         started = true
         _updates.value = emptyMap()
-        job = scope.launch {
-            val modules = ModuleStore.load()
-            if (modules == null) {
-                started = false
-                return@launch
+        job =
+            scope.launch {
+                val modules = ModuleStore.load()
+                if (modules == null) {
+                    started = false
+                    return@launch
+                }
+                checkAll(modules)
             }
-            checkAll(modules)
-        }
     }
 
     private suspend fun checkAll(modules: List<ModuleEntry>) {

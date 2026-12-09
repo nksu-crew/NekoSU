@@ -2,14 +2,14 @@ package me.aqnya.nekosu.data.registry
 
 import android.content.Context
 import android.util.Log
-import me.aqnya.nekosu.data.LocalModuleImport
-import me.aqnya.nekosu.data.RootShell
-import me.aqnya.nekosu.data.StreamingShell
-import me.aqnya.nekosu.neko.Ncore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import me.aqnya.nekosu.data.LocalModuleImport
+import me.aqnya.nekosu.data.RootShell
+import me.aqnya.nekosu.data.StreamingShell
+import me.aqnya.nekosu.neko.Ncore
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -92,12 +92,13 @@ object RepoDownloads {
         expectedSize: Long,
         onProgress: (Float) -> Unit,
     ) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "NekoSU-Manager")
-        }
+        val connection =
+            (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "NekoSU-Manager")
+            }
         try {
             val code = connection.responseCode
             if (code !in 200..299) throw IOException("HTTP $code")
@@ -263,11 +264,9 @@ class ModuleRepoRepository private constructor(
         )
     }
 
-    override suspend fun catalog(): RepoCatalog =
-        withContext(Dispatchers.IO) { client.loadCatalog().catalog }
+    override suspend fun catalog(): RepoCatalog = withContext(Dispatchers.IO) { client.loadCatalog().catalog }
 
-    override suspend fun detail(module: RepoModule): RepoModuleDetail =
-        withContext(Dispatchers.IO) { client.loadDetail(module).detail }
+    override suspend fun detail(module: RepoModule): RepoModuleDetail = withContext(Dispatchers.IO) { client.loadDetail(module).detail }
 
     override suspend fun download(
         release: RepoRelease,

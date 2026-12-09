@@ -53,15 +53,18 @@ internal object RegistryParser {
     ): RepoModuleDetail {
         val root = JSONObject(text)
         requireSchema(root)
-        val releases = root.optJSONArray("releases")?.let { array ->
-            buildList {
-                for (i in 0 until array.length()) {
-                    array.optJSONObject(i)?.let { parseRelease(it) }?.let(::add)
-                }
-            }
-        }.orEmpty()
+        val releases =
+            root
+                .optJSONArray("releases")
+                ?.let { array ->
+                    buildList {
+                        for (i in 0 until array.length()) {
+                            array.optJSONObject(i)?.let { parseRelease(it) }?.let(::add)
+                        }
+                    }
+                }.orEmpty()
         val source = root.optJSONObject("source")
-        val webUrl = "${baseUrl.trimEnd('/')}/${siteLocale}/modules/${module.id}/"
+        val webUrl = "${baseUrl.trimEnd('/')}/$siteLocale/modules/${module.id}/"
         return RepoModuleDetail(
             module = module,
             license = root.optWebUrlOrText("license"),
@@ -121,7 +124,12 @@ internal object RegistryParser {
             versionCode = item.optInt("versionCode", 0),
             prerelease = item.optBoolean("prerelease", false),
             publishedAt = item.optText("publishedAt"),
-            changelog = item.optText("changelogHtml").takeIf { it.isNotBlank() }?.let(::stripHtml)?.takeIf { it.isNotBlank() },
+            changelog =
+                item
+                    .optText("changelogHtml")
+                    .takeIf { it.isNotBlank() }
+                    ?.let(::stripHtml)
+                    ?.takeIf { it.isNotBlank() },
             zipUrl = url,
             zipName = zip.optText("name").ifBlank { "module.zip" },
             zipSize = zip.optLong("size", 0L),
@@ -157,8 +165,7 @@ internal object RegistryParser {
         if (schema != SCHEMA_VERSION) throw UnsupportedSchemaException(schema)
     }
 
-    fun isValidPath(path: String): Boolean =
-        path.isNotEmpty() && PATH.matches(path) && !path.startsWith("/") && !path.contains("..")
+    fun isValidPath(path: String): Boolean = path.isNotEmpty() && PATH.matches(path) && !path.startsWith("/") && !path.contains("..")
 
     fun resolve(
         baseUrl: String,
@@ -181,7 +188,11 @@ internal object RegistryParser {
         if (!uri.scheme.equals("https", true) || !uri.host.equals("github.com", true)) return false
         if (uri.port != -1 && uri.port != 443) return false
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return false
-        val segments = uri.rawPath.orEmpty().removePrefix("/").split('/')
+        val segments =
+            uri.rawPath
+                .orEmpty()
+                .removePrefix("/")
+                .split('/')
         if (segments.size < 6) return false
         if (segments[2] != "releases" || segments[3] != "download") return false
         return segments.all { it.isNotEmpty() && it != "." && it != ".." }
@@ -206,14 +217,15 @@ internal object RegistryParser {
         var text = SCRIPT_BLOCK.replace(html, "")
         text = LINE_BREAK.replace(text, "\n")
         text = TAG_BLOCK.replace(text, "")
-        text = text
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace("&apos;", "'")
+        text =
+            text
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&apos;", "'")
         return text
             .lines()
             .joinToString("\n") { it.replace(SPACES, " ").trim() }
@@ -223,8 +235,7 @@ internal object RegistryParser {
 
     private fun JSONObject.optText(key: String): String = if (isNull(key)) "" else optString(key)
 
-    private fun JSONObject.optIntOrNull(key: String): Int? =
-        if (!has(key) || isNull(key)) null else optInt(key)
+    private fun JSONObject.optIntOrNull(key: String): Int? = if (!has(key) || isNull(key)) null else optInt(key)
 
     private fun JSONObject.optWebUrlOrText(key: String): String? {
         val raw = optText(key).trim()

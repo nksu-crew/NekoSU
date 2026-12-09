@@ -32,27 +32,26 @@ object NekoKernel {
         domain: String,
         namespace: Int,
         rootUid: Int,
-    ): Boolean {
-        return NekoNative.setProfile(uid, caps, domain, namespace, rootUid)
-    }
+    ): Boolean = NekoNative.setProfile(uid, caps, domain, namespace, rootUid)
 
     fun features(): Map<String, Long>? {
         val text = NekoNative.featureList() ?: return null
-        return text.lineSequence()
+        return text
+            .lineSequence()
             .mapNotNull { line ->
                 val parts = line.trim().split(' ')
                 if (parts.size < 3) return@mapNotNull null
                 val value = parts[2].toULongOrNull()?.toLong() ?: return@mapNotNull null
                 parts[1] to value
-            }
-            .toMap()
+            }.toMap()
     }
 }
 
 private val PROFILE_WHITESPACE = Regex("\\s+")
 
 internal fun parseAllowProfile(text: String): List<NekoKernel.Profile> =
-    text.lineSequence()
+    text
+        .lineSequence()
         .mapNotNull { raw ->
             val line = raw.trim()
             if (line.isEmpty() || line.startsWith("#")) return@mapNotNull null
@@ -70,5 +69,4 @@ internal fun parseAllowProfile(text: String): List<NekoKernel.Profile> =
                 }
             val domain = domainRaw?.takeIf { it.isNotEmpty() && it != "-" } ?: SuProfile.DEFAULT_CONTEXT
             NekoKernel.Profile(uid, caps, ns, rootUid, domain)
-        }
-        .toList()
+        }.toList()
