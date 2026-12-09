@@ -417,12 +417,6 @@ private fun CapabilitySelectRow(
             MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = emptySet() }) {
                 Text(stringResource(R.string.clear_all), style = MochiTheme.textStyles.footnote)
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                stringResource(R.string.profile_capabilities_selected, draft.size, SuCapabilities.size),
-                style = MochiTheme.textStyles.footnote,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
-            )
         }
         MochiDialogScrollContent(maxHeight = 420.dp) {
             val q = query.trim()
