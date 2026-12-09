@@ -132,16 +132,6 @@ uint64_t get_u64(const uint8_t *buf, size_t off)
 	return value;
 }
 
-void put_cstr(uint8_t *field, size_t cap, const char *value)
-{
-	if (cap == 0)
-		return;
-	const size_t len = std::strlen(value);
-	const size_t n = len < cap - 1 ? len : cap - 1;
-	std::memcpy(field, value, n);
-	field[n] = '\0';
-}
-
 std::string cstr_to_string(const uint8_t *data, size_t size)
 {
 	const size_t end = [&] {
@@ -464,9 +454,6 @@ JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativePatchInitBo
 	LOGI("patch init_boot: image=%s module=%s init=%s out=%s", image.c_str(), module.c_str(),
 	     init.c_str(), output.c_str());
 
-	// libboot.so's ABI: returns 0/-1 and writes the error string through
-	// err_out. err_out is dereferenced unconditionally on entry, so passing a
-	// null or uninitialised pointer here is undefined behaviour (SIGSEGV).
 	char *err = nullptr;
 	const int ret = nksu_boot_patch_init_boot(image.c_str(), module.c_str(), init.c_str(),
 						  output.c_str(), &err);
