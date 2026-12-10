@@ -39,26 +39,37 @@ jobs:
       DDK_RELEASE: "20260828"
       NKSU_DEBUG: ${{ inputs.debug }}
       KMI: ${{ matrix.kmi }}
+    outputs:
+      source_hash: ${{ steps.sources.outputs.hash }}
 
     steps:
     - uses: actions/checkout@v7
 
+    - name: Hash the inputs of the module build
+      id: sources
+      # Everything the build reads: kernel/UAPI sources and this workflow.
+      run: echo "hash=${SOURCE_HASH}" >> "${GITHUB_OUTPUT}"
+      env:
+        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml') }}
+
     # The whole matrix rebuilds only when kernel/UAPI sources or this workflow
     # change.  Each KMI caches its own module so app-only commits still skip
-    # every Docker build.
+    # every Docker build.  Restore and save are separate steps: a cache is only
+    # written from the default branch (see "Save ccache" below).
     - name: Restore cached ${{ matrix.kmi }} module
       id: ko-cache
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: out/${{ matrix.kmi }}_nksu.ko
-        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml') }}
+        # No restore-keys: a module built from other sources must never be reused.
+        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
 
     - name: Restore ccache
       if: steps.ko-cache.outputs.cache-hit != 'true'
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: .ccache
-        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml') }}
+        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
         restore-keys: |
           ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-
 
@@ -116,6 +127,29 @@ jobs:
       run: |
         echo "Kernel/UAPI sources are unchanged; reusing the cached $KMI module."
         ls -lh "out/${KMI}_nksu.ko"
+
+    # A cache entry belongs to the ref that created it, and only the default
+    # branch's entries are visible to other runs.  PR and tag runs restore from
+    # there and rebuild when they miss; saving from them would only leave
+    # entries behind that no later run can use.  Every kernel commit still
+    # leaves one entry per KMI behind; build.yml prunes those once the whole
+    # matrix has finished saving.
+    - name: Save ccache
+      if: steps.ko-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      # A failed save must not fail the build: the module is still uploaded below.
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: .ccache
+        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
+
+    - name: Save ${{ matrix.kmi }} module
+      if: steps.ko-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: out/${{ matrix.kmi }}_nksu.ko
+        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
 
     - name: Upload ${{ matrix.kmi }} module
       uses: actions/upload-artifact@v7

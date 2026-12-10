@@ -60,6 +60,69 @@ jobs:
     with:
       debug: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.debug != 'false' }}
 
+  # Each kernel commit leaves one "ko-<kmi>-..." and one "ccache-<kmi>-..." cache
+  # entry per KMI behind, and nothing removed them, so the repository's cache
+  # list only ever grew.  For every cache prefix keep the entry built from the
+  # current sources and the most recent one, and delete the rest.
+  prune-ko-caches:
+    name: Prune stale kernel module caches
+    needs: ko
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_HASH: ${{ needs.ko.outputs.source_hash }}
+
+    steps:
+    - name: Delete superseded ko and ccache entries
+      run: |
+        set -euo pipefail
+        gh cache list --limit 1000 --json id,key,createdAt > "$RUNNER_TEMP/caches.json"
+        python3 - <<'PY'
+        import json
+        import os
+        import re
+        import subprocess
+
+        keep_hash = os.environ.get("SOURCE_HASH", "").strip()
+        with open(os.path.join(os.environ["RUNNER_TEMP"], "caches.json"), encoding="utf-8") as handle:
+            caches = json.load(handle)
+
+        # ko-<kmi>-<ddk release>-<debug>-<source hash>, and the same for ccache-.
+        # Nothing else in the cache list matches this shape.
+        key_format = re.compile(
+            r"^(?P<prefix>(?:ko|ccache)-.+-(?:true|false))-(?P<hash>[0-9a-f]{64})$"
+        )
+
+        groups = {}
+        for cache in caches:
+            match = key_format.match(cache.get("key") or "")
+            if match:
+                groups.setdefault(match.group("prefix"), []).append((cache, match.group("hash")))
+
+        stale = []
+        for prefix, entries in sorted(groups.items()):
+            newest = max(entries, key=lambda item: item[0].get("createdAt") or "")
+            for cache, digest in entries:
+                if cache is not newest[0] and digest != keep_hash:
+                    stale.append(cache)
+
+        print(f"Cache prefixes: {len(groups)}; superseded entries: {len(stale)}")
+        for cache in stale:
+            print(f"  deleting {cache['key']}")
+
+        repository = os.environ["GITHUB_REPOSITORY"]
+        for cache in stale:
+            subprocess.run(
+                ["gh", "api", "--method", "DELETE", f"repos/{repository}/actions/caches/{cache['id']}"],
+                check=True,
+            )
+        print(f"Deleted {len(stale)} cache entries.")
+        PY
+
   # Rust userspace artifacts are built in their own workflow; build.yml stages
   # the downloaded .so files into the app's jniLibs before Gradle runs.
   neko:
@@ -124,18 +187,11 @@ jobs:
       with:
         java-version: '25'
         distribution: 'temurin'
-        cache: gradle
-        cache-dependency-path: |
-          manager/build.gradle.kts
-          manager/settings.gradle.kts
-          manager/gradle.properties
-          manager/gradle/wrapper/gradle-wrapper.properties
-          manager/gradle/libs.versions.toml
-          manager/app/build.gradle.kts
-          
+      # The Gradle User Home cache belongs to setup-gradle below.  Caching it
+      # here as well uploaded the same directories under a second key.
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@v6
-        
+
     - name: Cache Android NDK
       id: ndk-cache
       uses: actions/cache@v6
