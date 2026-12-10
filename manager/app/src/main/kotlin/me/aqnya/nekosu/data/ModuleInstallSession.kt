@@ -1,5 +1,6 @@
 package me.aqnya.nekosu.data
 
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,8 @@ data class InstallState(
 }
 
 object ModuleInstallSession {
+    private const val TAG = "NekoSU/Install"
+
     private const val MAX_LINES = 1500
 
     private const val CLEAR = "\u001b[H\u001b[J"
@@ -106,8 +109,14 @@ object ModuleInstallSession {
 
     fun reboot() {
         scope.launch {
-            runCatching { RootShell.exec("svc power reboot || reboot") }
-            Unit
+            try {
+                val result = RootShell.exec("svc power reboot || reboot")
+                Log.w(TAG, "reboot command returned exit=${result.exitCode}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "reboot failed", e)
+            }
         }
     }
 

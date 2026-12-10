@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -19,6 +20,8 @@ import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 
 private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
+
+private const val TAG = "NekoSU/About"
 
 @Composable
 fun AboutScreen(
@@ -88,7 +91,9 @@ private fun openUrl(
     context: Context,
     url: String,
 ) {
-    runCatching {
+    try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: Exception) {
+        Log.w(TAG, "cannot open $url", e)
     }
 }

@@ -91,7 +91,11 @@ internal object WebShell {
                 }
             val exited = runCatching { process.exitValue() }.getOrNull()
             if (exited != null && exited != 0) {
-                runCatching { process.destroy() }
+                try {
+                    process.destroy()
+                } catch (e: Exception) {
+                    Log.w(TAG, "destroy failed su=$su", e)
+                }
                 continue
             }
             return process
@@ -110,7 +114,7 @@ internal object WebShell {
             val sink = ByteArrayOutputStream()
             val reader =
                 Thread({
-                    runCatching {
+                    try {
                         process.inputStream.use { input ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
@@ -119,6 +123,8 @@ internal object WebShell {
                                 if (sink.size() < MAX_BYTES) sink.write(buffer, 0, count)
                             }
                         }
+                    } catch (_: Exception) {
+                        // The process ended or was killed; whatever reached the sink is still returned.
                     }
                 }, "nekosu-webui-read").apply { isDaemon = true }
             reader.start()
@@ -145,8 +151,10 @@ internal object WebShell {
         onLine: (String) -> Unit,
     ): Thread =
         Thread({
-            runCatching {
+            try {
                 input.bufferedReader().useLines { lines -> lines.forEach(onLine) }
+            } catch (_: Exception) {
+                // The stream closed under us; lines delivered so far are already reported.
             }
         }, "nekosu-webui-drain").apply { isDaemon = true }
 

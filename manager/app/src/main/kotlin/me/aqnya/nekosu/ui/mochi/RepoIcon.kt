@@ -2,6 +2,7 @@ package me.aqnya.nekosu.ui.mochi
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,8 @@ fun RepoIcon(
 }
 
 object RepoIcons {
+    private const val TAG = "NekoSU/RepoIcon"
+
     private const val TARGET_PX = 160
 
     private val memory =
@@ -85,9 +88,12 @@ object RepoIcons {
         memory.get(url)?.let { return it }
         val file = File(dir, cacheName(url))
         if (!file.isFile) {
-            runCatching {
+            try {
                 dir.mkdirs()
                 download(url, file)
+            } catch (e: Exception) {
+                // load() falls back to the placeholder letter; keep the reason in the log.
+                Log.w(TAG, "icon download failed url=$url", e)
             }
         }
         val bitmap = runCatching { decode(file) }.getOrNull() ?: return null

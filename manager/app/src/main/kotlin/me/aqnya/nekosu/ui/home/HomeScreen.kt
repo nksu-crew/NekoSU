@@ -185,9 +185,7 @@ private fun ActiveCard(
                         MochiListStatusChip("ncore", containerColor = neutralBg, contentColor = scheme.onSurfaceVariant)
                     }
 
-                    else -> {
-                        Unit
-                    }
+                    else -> {}
                 }
             }
         }

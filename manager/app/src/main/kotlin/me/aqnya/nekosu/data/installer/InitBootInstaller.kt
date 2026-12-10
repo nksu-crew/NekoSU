@@ -207,11 +207,11 @@ object InitBootInstaller {
             )
         val out = File(dir, name).apply { delete() }
         val asset = "$KO_ASSET_DIR/$name"
-        runCatching {
+        try {
             context.assets.open(asset).use { input ->
                 out.outputStream().use { output -> input.copyTo(output) }
             }
-        }.getOrElse { e ->
+        } catch (e: Exception) {
             out.delete()
             throw IllegalStateException("could not read bundled module $asset: ${e.message}", e)
         }

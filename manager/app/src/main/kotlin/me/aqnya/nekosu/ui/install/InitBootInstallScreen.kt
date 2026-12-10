@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
+
+private const val TAG = "NekoSU/InitBoot"
 
 @Composable
 fun InitBootInstallScreen(
@@ -211,8 +214,10 @@ private fun persistRead(
     context: Context,
     uri: Uri,
 ) {
-    runCatching {
+    try {
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } catch (e: Exception) {
+        Log.w(TAG, "cannot keep read access to $uri across reboots", e)
     }
 }
 

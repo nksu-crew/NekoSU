@@ -102,7 +102,13 @@ object RootShell {
             }
             Thread({
                 try {
-                    process.errorStream.use { it.readBytes() }
+                    // Read stderr to EOF and discard it, so a full pipe never blocks su.
+                    process.errorStream.use { stream ->
+                        val buffer = ByteArray(8 * 1024)
+                        while (stream.read(buffer) >= 0) {
+                            // discard
+                        }
+                    }
                 } catch (e: Throwable) {
                     Log.w(TAG, "drain stderr failed", e)
                 }

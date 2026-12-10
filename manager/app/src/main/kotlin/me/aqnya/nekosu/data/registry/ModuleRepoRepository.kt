@@ -36,7 +36,7 @@ class FileRegistryCache(
         key: String,
         value: String,
     ) {
-        runCatching {
+        try {
             val file = File(dir, key)
             val temp = File(dir, "$key.tmp")
             temp.writeText(value)
@@ -44,6 +44,9 @@ class FileRegistryCache(
                 file.writeText(value)
                 temp.delete()
             }
+        } catch (e: Exception) {
+            // A stale cache costs one refetch, so the failure is logged rather than propagated.
+            Log.w(TAG, "cache write failed key=$key", e)
         }
     }
 }

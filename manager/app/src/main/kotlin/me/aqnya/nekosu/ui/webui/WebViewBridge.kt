@@ -4,12 +4,15 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.pm.PackageInfoCompat
 import org.json.JSONArray
 import org.json.JSONObject
+
+private const val TAG = "NekoSU/WebUI/Bridge"
 
 class WebViewBridge(
     private val context: Context,
@@ -72,11 +75,14 @@ class WebViewBridge(
         val sb = StringBuilder()
         applyOptions(sb, options)
         sb.append(command)
-        runCatching {
+        try {
             val array = JSONArray(args)
             for (i in 0 until array.length()) {
                 sb.append(' ').append(array.getString(i))
             }
+        } catch (e: Exception) {
+            // Arguments that do not parse are dropped; the command still runs without them.
+            Log.w(TAG, "spawn: dropping malformed args for $command", e)
         }
         val full = sb.toString()
 
@@ -190,7 +196,7 @@ class WebViewBridge(
     fun getPackagesInfo(packageNamesJson: String): String {
         val pm = context.packageManager
         val out = JSONArray()
-        runCatching {
+        try {
             val names = JSONArray(packageNamesJson)
             for (i in 0 until names.length()) {
                 val name = names.getString(i)
@@ -209,6 +215,8 @@ class WebViewBridge(
                 }
                 out.put(obj)
             }
+        } catch (e: Exception) {
+            Log.w(TAG, "getPackagesInfo: malformed request", e)
         }
         return out.toString()
     }

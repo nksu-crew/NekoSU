@@ -2,6 +2,7 @@ package me.aqnya.nekosu.ui.module
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +66,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private const val TAG = "NekoSU/ModuleRepoDetail"
+
 private sealed interface InstallPhase {
     data object Idle : InstallPhase
 
@@ -107,7 +110,11 @@ fun ModuleRepoDetailScreen(
 
     fun open(url: String?) {
         if (url.isNullOrBlank()) return
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot open $url", e)
+        }
     }
 
     fun install(release: RepoRelease) {

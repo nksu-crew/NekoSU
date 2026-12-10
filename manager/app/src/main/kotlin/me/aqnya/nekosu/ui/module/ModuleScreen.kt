@@ -372,9 +372,7 @@ private fun UpdateDialogs(
 ) {
     val icon: @Composable () -> Unit = { MochiIonicon("cloud-download", size = 44.dp) }
     when (phase) {
-        UpdatePhase.Idle -> {
-            Unit
-        }
+        UpdatePhase.Idle -> {}
 
         is UpdatePhase.Confirm -> {
             MochiDialog(
@@ -430,9 +428,7 @@ private fun ImportDialogs(
 ) {
     val icon: @Composable () -> Unit = { MochiIonicon("extension-puzzle", size = 44.dp) }
     when (phase) {
-        ImportPhase.Idle -> {
-            Unit
-        }
+        ImportPhase.Idle -> {}
 
         is ImportPhase.Confirm -> {
             MochiDialog(

@@ -56,7 +56,11 @@ object LogExport {
             Log.d(TAG, "write done bytes=$written cleared=$cleared uri=$uri")
         } catch (e: Throwable) {
             Log.e(TAG, "write to downloads failed uri=$uri", e)
-            runCatching { resolver.delete(uri, null, null) }
+            try {
+                resolver.delete(uri, null, null)
+            } catch (cleanup: Throwable) {
+                Log.w(TAG, "cleanup delete failed uri=$uri", cleanup)
+            }
             throw e
         }
         return "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER/$displayName"
