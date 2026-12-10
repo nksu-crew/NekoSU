@@ -30,6 +30,5 @@
 #include "spawn/spawn.h"
 
 #include "privilege/profile.h"
-#include "fd/fd.h"
 
 #endif /* _LINUX_FMAC_H */

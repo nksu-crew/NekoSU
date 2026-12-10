@@ -25,32 +25,6 @@
 #include "symbol/symbol_compat.h"
 #include "manager.h"
 
-static long ioc_get_shm(void)
-{
-	return fmac_anonfd_get();
-}
-
-static long ioc_bind_evt(const void __user *data, unsigned int size)
-{
-	int efd;
-
-	if (size < sizeof(efd))
-		return -EINVAL;
-	if (copy_from_user(&efd, data, sizeof(efd)))
-		return -EFAULT;
-
-	return nksu_bind_eventfd(efd);
-}
-
-static long ioc_chk_write(void __user *data, unsigned int size)
-{
-	int changed = check_mmap_write() ? 1 : 0;
-
-	if (size < sizeof(changed))
-		return -EINVAL;
-	return copy_to_user(data, &changed, sizeof(changed)) ? -EFAULT : 0;
-}
-
 static long ioc_sel_add_rule(const void __user *data, unsigned int size)
 {
 	struct nksu_selrule arg;
@@ -268,12 +242,6 @@ static long fmac_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	data = (const char __user *)arg + sizeof(ioc);
 
 	switch (ioc.flag) {
-	case IOC_GET_SHM:
-		return ioc_get_shm();
-	case IOC_BIND_EVT:
-		return ioc_bind_evt(data, ioc.size);
-	case IOC_CHK_WRITE:
-		return ioc_chk_write((void __user *)data, ioc.size);
 	case IOC_SEL_ADD_RULE:
 		return ioc_sel_add_rule(data, ioc.size);
 	case IOC_SET_PROFILE:

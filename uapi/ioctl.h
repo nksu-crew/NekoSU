@@ -35,9 +35,6 @@
 #define IOC_CMD _IOWR(IOC_MAGIC, IOC_CMD_NR, struct fmac_ioc)
 
 enum fmac_flag {
-	IOC_GET_SHM = 0,
-	IOC_BIND_EVT = 1,
-	IOC_CHK_WRITE = 2,
 	IOC_SEL_ADD_RULE = 9,
 	IOC_SET_PROFILE = 10,
 	IOC_SET_SEPOLICY = 12,
@@ -67,11 +64,10 @@ struct fmac_ioc {
 #define FMAC_DATA_FEATURE 12
 
 /*
- * prctl opcodes.  201 and 203 are gated to the manager (is_manager-gated).
+ * prctl opcodes.  203 is gated to the manager (is_manager-gated).
  * ncore does not use a prctl: the sched_process_exec tracepoint marks it and
  * attaches the control fd through task_work (see kernel/manager/daemon.c).
  */
-#define NKSU_PRCTL_GET_SHM_FD 201
 #define NKSU_PRCTL_GET_CTL_FD 203
 
 #define FMAC_OFF_FEATURE_VALUE 4

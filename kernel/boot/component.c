@@ -17,7 +17,6 @@
 #include "component.h"
 #include "safe_mode.h"
 
-#include "fd/fd.h"
 #include "hook/handle.h"
 #include "hook/hook.h"
 #include "manager/ioctl.h"
@@ -44,7 +43,6 @@ static const struct nksu_component nksu_components[] = {
 	NKSU_SELINUX_COMPONENT("SELinux hook", init_selinux_hook, selinux_exit),
 
 	/* FEATURE: everything that needs the policy, /data and the zygote. */
-	NKSU_FEATURE_COMPONENT("anonymous fd", fmac_anonfd_init, fmac_anonfd_exit),
 	NKSU_FEATURE_COMPONENT("uid profile", nksu_profile_init, nksu_profile_exit),
 	NKSU_FEATURE_COMPONENT("tracepoint hook", load_tracepoint_hook, unload_tracepoint_hook),
 	NKSU_FEATURE_COMPONENT("ncore bootstrap", ncore_boot_init, ncore_boot_exit),

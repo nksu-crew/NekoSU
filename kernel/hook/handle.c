@@ -31,7 +31,6 @@
 
 #include "hook/hook.h"
 #include "manager/manager.h"
-#include "fd/fd.h"
 #include "privilege/privilege.h"
 #include "selinux/selinux.h"
 #include "manager/ioctl.h"
@@ -55,11 +54,6 @@ long handle_prctl_hooks(struct pt_regs *regs)
 	}
 
 	switch (option) {
-	case NKSU_PRCTL_GET_SHM_FD:
-		if (fmac_anonfd_get() < 0)
-			pr_err_ratelimited("cannot attach shared-memory fd\n");
-		return 1;
-
 	case NKSU_PRCTL_GET_CTL_FD:
 		if (fmac_ctlfd_get() < 0)
 			pr_err_ratelimited("cannot attach control fd\n");
