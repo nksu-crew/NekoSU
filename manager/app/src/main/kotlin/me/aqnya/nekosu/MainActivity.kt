@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.aqnya.nekosu.data.DeviceInfoRepository
+import me.aqnya.nekosu.data.InstalledAppsRepository
 import me.aqnya.nekosu.data.LanguageSettings
 import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.ProfileTrimmer
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
         SuProfileStore.preload(applicationContext)
 
         lifecycleScope.launch(Dispatchers.IO) {
+            InstalledAppsRepository.preload(this@MainActivity)
             NcoreBoot.install(applicationContext)
             ProfileTrimmer.trim(applicationContext)
         }

@@ -31,9 +31,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppListAccess
@@ -79,7 +76,7 @@ fun SuperUserScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
+    val apps by InstalledAppsRepository.apps.collectAsState()
     var reloadKey by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var sortType by rememberSaveable { mutableStateOf(SortType.NAME) }
@@ -88,22 +85,7 @@ fun SuperUserScreen(
     var menu by remember { mutableStateOf(false) }
     val hideKeyboard = rememberHideKeyboard()
 
-    val loadMutex = remember { Mutex() }
-
-    suspend fun loadApps(showLoading: Boolean) {
-        if (showLoading) apps = null
-        val loaded =
-            try {
-                loadMutex.withLock { InstalledAppsRepository.load(context) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                apps.orEmpty()
-            }
-        apps = loaded
-    }
-
-    LaunchedEffect(reloadKey) { loadApps(showLoading = apps == null) }
+    LaunchedEffect(reloadKey) { InstalledAppsRepository.refresh(context) }
     LaunchedEffect(Unit) {
         SuProfileStore.refreshFromKernel(context)
     }
@@ -229,7 +211,7 @@ fun SuperUserScreen(
                     )
                 }
             },
-        onRefresh = { runRefresh { loadApps(showLoading = false) } },
+        onRefresh = { runRefresh { InstalledAppsRepository.refresh(context) } },
     ) {
         if (apps == null) {
             item(key = "loading") {

@@ -9,10 +9,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.util.Locale
@@ -31,7 +37,39 @@ data class InstalledApp(
 )
 
 object InstalledAppsRepository {
-    suspend fun load(context: Context): List<InstalledApp> =
+    private const val TAG = "NekoSU/InstalledApps"
+
+    private val _apps = MutableStateFlow<List<InstalledApp>?>(null)
+
+    val apps: StateFlow<List<InstalledApp>?> = _apps
+
+    private val loadLock = Mutex()
+
+    suspend fun preload(context: Context) {
+        if (_apps.value != null) return
+        if (AppListAccess.supportsRuntimeRequest(context) && !AppListAccess.isGranted(context)) return
+        refresh(context)
+    }
+
+    suspend fun refresh(context: Context): List<InstalledApp> =
+        loadLock.withLock {
+            val loaded =
+                try {
+                    query(context)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    Log.w(TAG, "load installed apps failed", e)
+                    null
+                }
+            when {
+                loaded != null -> _apps.value = loaded
+                _apps.value == null -> _apps.value = emptyList()
+            }
+            loaded ?: _apps.value.orEmpty()
+        }
+
+    private suspend fun query(context: Context): List<InstalledApp> =
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val self = context.packageName
