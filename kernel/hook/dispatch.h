@@ -23,7 +23,8 @@ void nksu_unhook_syscall(int nr);
 long nksu_call_orig(int nr, struct pt_regs *regs);
 
 /*
- * Bypass the profile gate while the temporary boot-stage watcher is
- * installed: init/zygote are not in the profile, but must still be seen.
+ * Bypass the profile gate in the steady-state dispatcher.  Kept for
+ * completeness; the boot-stage watcher no longer routes through the dispatcher
+ * (it kprobes exec directly), so this is currently only cleared, never set.
  */
 void nksu_dispatch_set_unconditional(bool on);

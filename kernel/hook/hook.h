@@ -8,8 +8,9 @@ struct pt_regs;
 
 /*
  * A syscall number -> handler pair.  handle.c builds the steady-state dispatch
- * table from NKSU_SYSCALL_HANDLERS(); hook_init.c has its own list for the
- * first-stage bootstrap watcher (see boot/hook_init.c).
+ * table from NKSU_SYSCALL_HANDLERS().  (The first-stage bootstrap watcher no
+ * longer uses this: it kprobes the exec syscalls directly -- see
+ * boot/hook_init.c.)
  */
 struct syscall_hook {
 	int nr;

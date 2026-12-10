@@ -13,9 +13,11 @@
  *   syscall_slot_unhook()    put one replaced slot back
  *
  * Each caller owns the slots it hooks and restores them itself; there is no
- * group restore.  The temporary boot watcher removes its redirects (and asks
- * init_rc.c to remove its read/fstat proxies) explicitly when it is dropped at
- * the zygote stage -- see boot/hook_init.c.
+ * group restore.  The boot exec watcher no longer touches this table (it uses
+ * kprobes, see boot/hook_init.c); the surviving boot-time users are the
+ * steady-state syscall hook and init_rc.c's read/fstat proxies, which remove
+ * themselves explicitly when the temporary watcher is dropped at the zygote
+ * stage.
  */
 extern syscall_fn_t *syscall_table;
 

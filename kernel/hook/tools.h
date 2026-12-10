@@ -18,6 +18,19 @@ static inline bool argv_eq(const char *buf, int n, size_t buflen, const char *ta
 
 int get_argvx(struct pt_regs *regs, unsigned int argno, unsigned int idx, char *buf, size_t len);
 
+/*
+ * Non-sleeping counterparts used from atomic (kprobe) context.  They read the
+ * same registers but copy with pagefaults disabled, so a not-present user page
+ * returns -EFAULT instead of faulting and scheduling.
+ */
+int get_argvx_nofault(struct pt_regs *regs, unsigned int argno, unsigned int idx, char *buf,
+		      size_t len);
+int get_path_arg_nofault(struct pt_regs *regs, unsigned int argno, char *buf, size_t len);
+
+/* Copy to/from user memory without sleeping (kprobe-safe).  0 on success. */
+long nksu_copy_from_user_nofault(void *dst, const void __user *src, size_t n);
+long nksu_strncpy_from_user_nofault(char *dst, const void __user *src, long count);
+
 /* Read or replace one syscall argument register (execve filename, ...). */
 unsigned long get_syscall_arg(struct pt_regs *regs, unsigned int argno);
 void set_syscall_arg(struct pt_regs *regs, unsigned int argno, unsigned long value);
