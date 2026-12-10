@@ -15,11 +15,13 @@
 #include <linux/sched.h>
 #include <linux/kconfig.h>
 #include <linux/kprobes.h>
+#include <asm/processor.h> /* task_pt_regs() */
 #include "hook/syscall.h"
 #include "hook/dispatch.h"
 #include "hook/hook.h"
 #include "hook/tools.h"
 #include "selinux/selinux.h"
+#include "symbol/symbol.h"
 #include "nksu.h"
 #include "boot/init_rc.h"
 #include "component.h"
@@ -35,23 +37,21 @@
  *
  * The watcher must be live from the first-stage (vendor_boot) load, before any
  * managed thread or TIF_SYSCALL_TRACEPOINT flag exists, so it cannot use
- * handle.c's sys_enter tracepoint.  It uses kprobes exclusively:
+ * handle.c's sys_enter tracepoint.  It kprobes the exec syscall entry:
  *
- *   >= 4.17  probe the per-arch syscall wrapper (__arm64_sys_execve & friends);
- *            the wrapper receives the syscall pt_regs as its only argument.
- *   <  4.17  probe the native sys_execve/sys_execveat entry; its registers are
- *            already the syscall arguments (4.17 introduced the wrappers).
+ *   - the per-arch syscall wrapper (__arm64_sys_execve & friends) when the
+ *     kernel has one.  It receives the syscall pt_regs as its only argument.
+ *   - otherwise sys_execve itself.  Whether its registers are already the
+ *     syscall arguments or hold that pt_regs pointer is decided per call in
+ *     nksu_exec_regs(), not from LINUX_VERSION_CODE: the entry convention
+ *     differs across releases that share a version range, and getting it
+ *     wrong would silently disable stage detection on a whole kernel.
  *
  * Neither path touches sys_call_table, so nothing depends on a kernel's table
  * layout, and neither needs a per-task flag, so the watcher is live from the
  * first stage.  Kprobes are mandatory: a kernel without them fails the load
  * rather than silently losing boot-stage tracking.
  */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
-#define NKSU_EXEC_USE_WRAPPER 1
-#else
-#define NKSU_EXEC_USE_WRAPPER 0
-#endif
 
 enum init_boot_stage {
 	INIT_FIRST_STAGE,
@@ -402,36 +402,40 @@ static void watch_exec(struct pt_regs *regs, unsigned int argv_argno)
  */
 #if IS_ENABLED(CONFIG_KPROBES)
 
-#if NKSU_EXEC_USE_WRAPPER
 #if defined(__aarch64__)
-#define NKSU_EXECVE_SYMBOL "__arm64_sys_execve"
-#define NKSU_EXECVEAT_SYMBOL "__arm64_sys_execveat"
-#elif defined(__x86_64__)
-#define NKSU_EXECVE_SYMBOL "__x64_sys_execve"
-#define NKSU_EXECVEAT_SYMBOL "__x64_sys_execveat"
-#else
-#error "unsupported arch"
-#endif
-#else /* native entry (pre-4.17): table holds the plain sys_* functions */
 #define NKSU_EXECVE_SYMBOL "sys_execve"
 #define NKSU_EXECVEAT_SYMBOL "sys_execveat"
+#define NKSU_EXECVE_WRAPPER_SYMBOL "__arm64_sys_execve"
+#define NKSU_EXECVEAT_WRAPPER_SYMBOL "__arm64_sys_execveat"
+#elif defined(__x86_64__)
+#define NKSU_EXECVE_SYMBOL "sys_execve"
+#define NKSU_EXECVEAT_SYMBOL "sys_execveat"
+#define NKSU_EXECVE_WRAPPER_SYMBOL "__x64_sys_execve"
+#define NKSU_EXECVEAT_WRAPPER_SYMBOL "__x64_sys_execveat"
+#else
+#error "unsupported arch"
 #endif
 
 static typeof(register_kprobe) *nksu_register_kprobe;
 static typeof(unregister_kprobe) *nksu_unregister_kprobe;
+/* set when the probes sit on the pt_regs-taking wrappers */
+static bool nksu_exec_entry_ptregs;
 
 /*
- * Registers holding the syscall arguments.  >= 4.17 wrappers take the syscall
- * pt_regs as their first (and only) argument; native entries use the CPU
- * registers directly, which the kprobe already hands us.
+ * Registers holding the syscall arguments.  For the wrappers the probed
+ * function's first argument is the syscall pt_regs.  For sys_execve itself it
+ * depends on the release: a native entry has the arguments in its own
+ * registers, while the pt_regs-based ones pass the task's syscall pt_regs.
+ * That pointer is the frame at the top of the current kernel stack, which no
+ * user-space filename argument can ever equal, so compare against it.
  */
 static struct pt_regs *nksu_exec_regs(struct pt_regs *regs)
 {
-#if NKSU_EXEC_USE_WRAPPER
-	return (struct pt_regs *)get_syscall_arg(regs, 0);
-#else
+	unsigned long arg0 = get_syscall_arg(regs, 0);
+
+	if (READ_ONCE(nksu_exec_entry_ptregs) || arg0 == (unsigned long)task_pt_regs(current))
+		return (struct pt_regs *)arg0;
 	return regs;
-#endif
 }
 
 static int __nocfi nksu_execve_pre(struct kprobe *p, struct pt_regs *regs)
@@ -482,6 +486,20 @@ int __nocfi load_temp_syscall(void)
 		return -ENOENT;
 	}
 
+	/*
+	 * Prefer the syscall wrappers.  Their names are only a hint for the
+	 * patcher's pre-flight check: a kernel without them is not an error,
+	 * the probes then go on sys_execve instead.
+	 */
+	if (NKSU_KSYM_TRY_LOOKUP(NKSU_EXECVE_WRAPPER_SYMBOL)) {
+		nksu_kp_execve.symbol_name = NKSU_EXECVE_WRAPPER_SYMBOL;
+		nksu_kp_execveat.symbol_name = NKSU_EXECVEAT_WRAPPER_SYMBOL;
+		WRITE_ONCE(nksu_exec_entry_ptregs, true);
+	} else {
+		pr_info("no %s, probing %s\n", NKSU_EXECVE_WRAPPER_SYMBOL,
+			NKSU_EXECVE_SYMBOL);
+	}
+
 	/* A probe that once failed registration keeps a stale .addr. */
 	nksu_kp_execve.addr = NULL;
 	ret = nksu_register_kprobe(&nksu_kp_execve);
@@ -504,7 +522,7 @@ int __nocfi load_temp_syscall(void)
 		execveat_probe_armed = true;
 
 	temp_syscall_loaded = true;
-	pr_info("boot exec watcher armed (kprobe %s)\n", NKSU_EXECVE_SYMBOL);
+	pr_info("boot exec watcher armed (kprobe %s)\n", nksu_kp_execve.symbol_name);
 	return 0;
 }
 

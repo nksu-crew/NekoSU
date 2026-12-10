@@ -27,7 +27,12 @@ int get_argvx_nofault(struct pt_regs *regs, unsigned int argno, unsigned int idx
 		      size_t len);
 int get_path_arg_nofault(struct pt_regs *regs, unsigned int argno, char *buf, size_t len);
 
-/* Copy to/from user memory without sleeping (kprobe-safe).  0 on success. */
+/*
+ * Copy from user memory without sleeping (kprobe-safe).  Both reject kernel
+ * addresses and return -EFAULT on a fault.  nksu_copy_from_user_nofault()
+ * returns 0 on success; nksu_strncpy_from_user_nofault() always NUL-terminates
+ * dst and returns the length copied (at most count - 1).
+ */
 long nksu_copy_from_user_nofault(void *dst, const void __user *src, size_t n);
 long nksu_strncpy_from_user_nofault(char *dst, const void __user *src, long count);
 

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <linux/kernel.h>
-#include <linux/version.h>
 #include <linux/sched.h>
 #include <linux/uaccess.h>
-#include <linux/mm.h>
 #include <linux/errno.h>
 #include <asm/ptrace.h>
 #include "klog.h"
@@ -168,10 +166,17 @@ int get_argc(struct pt_regs *regs, unsigned int argno)
  * through the nofault primitives below.  They are built from the arch inline
  * __copy_*_inatomic()/__get_user() under pagefault_disable(), so they need no
  * exported helper symbols and are safe on GKI KMI kernels.
+ *
+ * The copies are preceded by access_ok(): the inatomic primitives alone do
+ * not reject kernel addresses, and these run on pointers taken straight from
+ * a user-controlled syscall argument.
  */
 long nksu_copy_from_user_nofault(void *dst, const void __user *src, size_t n)
 {
 	unsigned long left;
+
+	if (!access_ok(src, n))
+		return -EFAULT;
 
 	pagefault_disable();
 	left = __copy_from_user_inatomic(dst, src, n);
@@ -186,6 +191,8 @@ long nksu_strncpy_from_user_nofault(char *dst, const void __user *src, long coun
 
 	if (!dst || !src || count <= 0)
 		return -EINVAL;
+	if (!access_ok(src, count))
+		return -EFAULT;
 
 	pagefault_disable();
 	for (i = 0; i < count - 1; i++) {

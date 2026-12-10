@@ -1,7 +1,7 @@
 #ifndef NKSU_UTILS_H
 #define NKSU_UTILS_H
 
-#include <linux/version.h>
+#include <linux/kernel.h>
 #include <linux/ptrace.h>
 #include <linux/string.h>
 #include <linux/uaccess.h>
@@ -31,6 +31,8 @@ static inline void __user *nksu_user_stack_buffer_nofault(const void *data, size
 {
 	char __user *p = (char __user *)current_user_stack_pointer() - len;
 
+	if (!access_ok(p, len))
+		return NULL;
 	pagefault_disable();
 	if (__copy_to_user_inatomic(p, data, len)) {
 		pagefault_enable();
