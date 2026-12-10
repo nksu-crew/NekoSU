@@ -14,19 +14,4 @@ config NKSU_DEBUG
 	help
 	  Enable nekosu debug mode.
 
-config NKSU_SYSCALL
-	bool "use syscall hook"
-	depends on NKSU
-	default n
-	help
-	  Enable nekosu syscall hook.
-
-	  This path rewrites sys_call_table entries with a pt_regs dispatcher
-	  and requires Linux >= 4.17.  On 4.9 leave it disabled; the default
-	  tracepoint dispatcher is used instead.
-
-	  This only selects the steady-state syscall hook.  The first-stage
-	  boot exec watcher always uses kprobes and does not depend on this
-	  option.
-
 endmenu

@@ -2,7 +2,7 @@
 
 nksu-y += core.o
 nksu-y += boot/component.o boot/hook_init.o boot/init_rc.o boot/safe_mode.o
-nksu-y += hook/handle.o hook/syscall.o hook/dispatch.o hook/get_arg.o hook/patch.o hook/lsm_hook.o
+nksu-y += hook/handle.o hook/syscall.o hook/get_arg.o hook/patch.o hook/lsm_hook.o
 nksu-y += manager/manager.o manager/ioctl.o manager/feature.o manager/daemon.o manager/umount.o
 nksu-y += signing/signature.o 
 nksu-y += privilege/privilege.o privilege/profile.o privilege/ns.o
@@ -11,10 +11,6 @@ nksu-y += symbol/symbol.o symbol/symbol_compat.o
 nksu-y += fd/anonfd.o fd/eventfd.o fd/shm_hash.o
 nksu-y += selinux/rule.o selinux/rule_file.o selinux/selinux.o selinux/policy.o selinux/hide.o selinux/engine.o
 nksu-y += btf/btf_parser.o btf/layout_resolve.o
-
-ifeq ($(CONFIG_NKSU_SYSCALL),y)
-	ccflags-y += -DCONFIG_NKSU_SYSCALL=1
-endif
 
 obj-$(CONFIG_NKSU) += nksu.o
 
@@ -51,10 +47,6 @@ ifeq ($(CONFIG_LTO_CLANG),y)
     CFLAGS_fd/anonfd.o := -flto=thin
     CFLAGS_fd/eventfd.o := -flto=thin
     CFLAGS_fd/shm_hash.o := -flto=thin
-    ifeq ($(CONFIG_NKSU_SYSCALL),y)
-        CFLAGS_hook/syscall.o := -flto=thin -O3
-        CFLAGS_hook/dispatch.o := -flto=thin -O3
-    endif
 endif
 
 ccflags-y += -I$(srctree)/security/selinux

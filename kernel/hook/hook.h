@@ -4,19 +4,6 @@
 
 #include "boot/init_rc.h"
 
-struct pt_regs;
-
-/*
- * A syscall number -> handler pair.  handle.c builds the steady-state dispatch
- * table from NKSU_SYSCALL_HANDLERS().  (The first-stage bootstrap watcher no
- * longer uses this: it kprobes the exec syscalls directly -- see
- * boot/hook_init.c.)
- */
-struct syscall_hook {
-	int nr;
-	long (*handler)(struct pt_regs *);
-};
-
 #define SU_PATH "/system/bin/su"
 #define SU_PATH_LEN (sizeof(SU_PATH))
 
@@ -36,8 +23,5 @@ static inline bool path_is_su(const char *p)
 {
 	return memcmp(p, SU_PATH, SU_PATH_LEN) == 0;
 }
-
-int init_syscall_hook(void);
-void exit_syscall_hook(void);
 
 #endif

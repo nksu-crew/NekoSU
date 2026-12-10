@@ -16,8 +16,6 @@
 #include <linux/kconfig.h>
 #include <linux/kprobes.h>
 #include <asm/processor.h> /* task_pt_regs() */
-#include "hook/syscall.h"
-#include "hook/dispatch.h"
 #include "hook/hook.h"
 #include "hook/tools.h"
 #include "selinux/selinux.h"
@@ -628,8 +626,8 @@ static int init_thread_fn(void *data)
 		if (READ_ONCE(zygote_seen)) {
 			/*
 			 * Drop the temporary boot watcher first: the steady-state
-			 * syscall hooks (and the daemon fd grant) must not race
-			 * the kprobes' teardown.
+			 * tracepoint hooks (and the daemon fd grant) must not
+			 * race the kprobes' teardown.
 			 */
 			unload_temp_syscall();
 

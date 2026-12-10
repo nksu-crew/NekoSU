@@ -97,9 +97,9 @@ static inline void *nksu_kvcalloc(size_t n, size_t size, gfp_t flags)
 /*
  * syscall_fn_t (the pt_regs-based syscall table entry type) only exists from
  * 4.17, when the generic syscall wrappers were introduced.  4.9 arm64 still
- * stores the plain sys_* functions in sys_call_table; the syscall-table hook
- * path is therefore not used there (the tracepoint dispatcher is), but the
- * typedef is needed for the shared declarations.
+ * stores the plain sys_* functions in sys_call_table, which boot/init_rc.c
+ * hooks with their native signatures (syscall_slot_hook_native()); the
+ * typedef is still needed for the shared declarations.
  */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
 typedef long (*syscall_fn_t)(const struct pt_regs *regs);

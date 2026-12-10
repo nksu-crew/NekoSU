@@ -18,9 +18,8 @@ void nksu_path_exit(void);
 void nksu_path_install_task(struct task_struct *task);
 void nksu_path_sync_all(void);
 
-#ifndef CONFIG_NKSU_SYSCALL
+/* Steady-state hooks: the sys_enter / sched_process_fork tracepoints. */
 int load_tracepoint_hook(void);
 void unload_tracepoint_hook(void);
-#endif
 
 #endif /* HANDLE_H */

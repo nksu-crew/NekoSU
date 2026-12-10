@@ -6,18 +6,17 @@
 #include "kernel_compat.h"
 
 /*
- * Kernel-side syscall-table edits.  Two things:
+ * Kernel-side syscall-table edits, used only by boot/init_rc.c for its
+ * read/fstat proxies:
  *
  *   syscall_table_resolve()  find sys_call_table
  *   syscall_slot_hook()      replace one slot, handing back the old handler
  *   syscall_slot_unhook()    put one replaced slot back
  *
  * Each caller owns the slots it hooks and restores them itself; there is no
- * group restore.  The boot exec watcher no longer touches this table (it uses
- * kprobes, see boot/hook_init.c); the surviving boot-time users are the
- * steady-state syscall hook and init_rc.c's read/fstat proxies, which remove
- * themselves explicitly when the temporary watcher is dropped at the zygote
- * stage.
+ * group restore.  The exec watchers do not touch this table: the boot-stage
+ * one uses kprobes (boot/hook_init.c) and the steady-state one is driven by
+ * the sys_enter tracepoint (hook/handle.c).
  */
 extern syscall_fn_t *syscall_table;
 

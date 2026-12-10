@@ -32,9 +32,4 @@
 #include "privilege/profile.h"
 #include "fd/fd.h"
 
-#ifdef CONFIG_NKSU_SYSCALL
-#include "hook/dispatch.h"
-#include "hook/syscall.h"
-#endif
-
 #endif /* _LINUX_FMAC_H */

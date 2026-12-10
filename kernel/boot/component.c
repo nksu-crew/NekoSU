@@ -46,14 +46,9 @@ static const struct nksu_component nksu_components[] = {
 	/* FEATURE: everything that needs the policy, /data and the zygote. */
 	NKSU_FEATURE_COMPONENT("anonymous fd", fmac_anonfd_init, fmac_anonfd_exit),
 	NKSU_FEATURE_COMPONENT("uid profile", nksu_profile_init, nksu_profile_exit),
-#ifndef CONFIG_NKSU_SYSCALL
 	NKSU_FEATURE_COMPONENT("tracepoint hook", load_tracepoint_hook, unload_tracepoint_hook),
-#endif
 	NKSU_FEATURE_COMPONENT("ncore bootstrap", ncore_boot_init, ncore_boot_exit),
 	NKSU_FEATURE_COMPONENT("SELinux hide", nksu_selinux_hide_init, nksu_selinux_hide_exit),
-#ifdef CONFIG_NKSU_SYSCALL
-	NKSU_FEATURE_COMPONENT("syscall hook", init_syscall_hook, exit_syscall_hook),
-#endif
 };
 
 static unsigned long nksu_ready;

@@ -677,8 +677,8 @@ long hook__NR_execveat(struct pt_regs *regs)
  * syscall runs; the caller is root by then, so the original call succeeds
  * instead of failing with EPERM.
  *
- * Unauthorized processes never reach here: both dispatchers gate on a
- * managed UID (see probe_sys_enter and nksu_dispatch_fast), and
+ * Unauthorized processes never reach here: the dispatcher gates on a
+ * managed UID (see probe_sys_enter), and
  * privilege_escalate_from_profile() re-checks the profile before touching
  * credentials.  This mirrors exactly what the su path already grants.
  */
@@ -706,8 +706,7 @@ long hook__NR_setresuid(struct pt_regs *regs)
 
 /*
  * Single source of truth for the syscalls we intercept.  The tracepoint
- * dispatcher (probe_sys_enter) expands it into a switch; the syscall-table
- * build (init_syscall_hook) expands it into the table below.
+ * dispatcher (probe_sys_enter) expands it into a switch.
  */
 #define NKSU_SYSCALL_HANDLERS(X)              \
 	X(__NR_prctl, handle_prctl_hooks)     \
@@ -716,70 +715,6 @@ long hook__NR_setresuid(struct pt_regs *regs)
 	X(__NR_setresuid, hook__NR_setresuid) \
 	X(__NR_faccessat, hook_path_at)       \
 	X(__NR_newfstatat, hook_path_at)
-
-#define NKSU_HOOK_TABLE(nr, fn) { nr, fn },
-
-static const struct syscall_hook syscall_hooks[] = { NKSU_SYSCALL_HANDLERS(NKSU_HOOK_TABLE) };
-
-#ifdef CONFIG_NKSU_SYSCALL
-
-int init_syscall_hook(void)
-{
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
-	/*
-	 * 4.9's sys_call_table holds native sys_* functions, not the pt_regs
-	 * dispatcher this path installs.  Refuse instead of corrupting every
-	 * syscall; the tracepoint dispatcher (CONFIG_NKSU_SYSCALL=n) works.
-	 */
-	pr_err("syscall-table hooking needs Linux >= 4.17; use the tracepoint hook\n");
-	return -EOPNOTSUPP;
-#else
-	int ret, i;
-
-	/* Steady state is profile-gated; the temporary watcher may have left
-	 * this on. */
-	nksu_dispatch_set_unconditional(false);
-
-	for (i = 0; i < ARRAY_SIZE(syscall_hooks); i++) {
-		ret = nksu_redirect_syscall(syscall_hooks[i].nr);
-		if (ret) {
-			pr_err("can't redirect syscall %d: %d\n", syscall_hooks[i].nr, ret);
-			goto err;
-		}
-	}
-
-	for (i = 0; i < ARRAY_SIZE(syscall_hooks); i++) {
-		ret = nksu_register_handler(syscall_hooks[i].nr, syscall_hooks[i].handler);
-		if (ret) {
-			pr_err("can't register handler for syscall %d: %d\n", syscall_hooks[i].nr,
-			       ret);
-			goto err;
-		}
-	}
-
-	pr_info("loaded syscall hook\n");
-	return 0;
-
-err:
-	/* Undo a partial install. */
-	for (i = 0; i < ARRAY_SIZE(syscall_hooks); i++)
-		nksu_unhook_syscall(syscall_hooks[i].nr);
-	return ret;
-#endif
-}
-
-void exit_syscall_hook(void)
-{
-	int i;
-
-	for (i = 0; i < ARRAY_SIZE(syscall_hooks); i++)
-		nksu_unhook_syscall(syscall_hooks[i].nr);
-
-	pr_info("unloaded syscall hook\n");
-}
-#endif /* CONFIG_NKSU_SYSCALL */
-
-#ifndef CONFIG_NKSU_SYSCALL
 
 static struct tracepoint *tp_sys_enter;
 static struct tracepoint *tp_sched_fork;
@@ -872,5 +807,3 @@ void unload_tracepoint_hook(void)
 
 	pr_info("tracepoint hooks unloaded\n");
 }
-
-#endif /* !CONFIG_NKSU_SYSCALL */
