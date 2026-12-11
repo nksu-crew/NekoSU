@@ -309,4 +309,5 @@
     <string name="install_method_auto">Auto Install</string>
     <string name="install_method_manual">Manual Install</string>
     <string name="installer_method">Install Method</string>
+    <string name="start_install">start install</string>
 </resources>

@@ -198,7 +198,11 @@ fun InitBootInstallScreen(
                 style = MochiButtonStyle.Filled,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.installer_generate))
+                if (selectedInstallMethodIndex == 0) {
+                    Text(stringResource(R.string.start_install))
+                } else {
+                    Text(stringResource(R.string.installer_generate))
+                }
             }
         }
     }
