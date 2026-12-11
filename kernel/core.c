@@ -35,8 +35,8 @@ static int __init nekosu_init(void)
 
 #ifdef CONFIG_NKSU_DEBUG
 	pr_alert("The current build is in debug mode, and security may be compromised.\n");
-	pr_info("nekosu version: %s (commit %s)\n", NKSU_VERSION, NKSU_GIT_COMMIT);
 #endif
+	pr_info("nekosu version: %s (commit %s)\n", NKSU_VERSION, NKSU_GIT_COMMIT);
 
 	ret = nksu_components_init(NKSU_STAGE_CORE);
 	if (ret) {
