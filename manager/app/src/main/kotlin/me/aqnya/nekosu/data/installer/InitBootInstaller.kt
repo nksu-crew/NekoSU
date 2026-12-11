@@ -80,23 +80,127 @@ object InitBootInstaller {
 
     fun newOutputImageName(): String = "$OUTPUT_PREFIX${randomToken()}$OUTPUT_SUFFIX"
 
+    private fun getSlotSuffix(): String =
+        runCatching {
+            val clazz = Class.forName("android.os.SystemProperties")
+            val get = clazz.getMethod("get", String::class.java)
+            (get.invoke(null, "ro.boot.slot_suffix") as? String)?.trim().orEmpty()
+        }.getOrDefault("")
+
+    private const val COLLECT_TIMEOUT_SECONDS = 120L
+
+    private suspend fun writeFlashScript(
+        context: Context,
+        image: File,
+    ): File {
+        val slot = getSlotSuffix().takeIf { it == "_a" || it == "_b" } ?: ""
+
+        val partition =
+            findViaShell("init_boot", slot, allowSlotless = slot.isEmpty())
+                ?: throw IllegalStateException("init_boot partition not found (slot='$slot')")
+
+        val size = partitionSize(partition)
+        if (size != null && image.length() > size) {
+            throw IllegalStateException("image (${image.length()}B) exceeds partition ($size B)")
+        }
+
+        val script = File(installDir(context), "flash.sh")
+        script.writeText(
+            buildString {
+                appendLine("#!/system/bin/sh")
+                appendLine("set -e")
+                appendLine("dd if=${quote(image.absolutePath)} of=${quote(partition)} bs=$DD_BLOCK_SIZE")
+                appendLine("sync")
+                appendLine("echo ${quote(partition)}")
+            },
+        )
+        return script
+    }
+
+    private suspend fun dumpCurrentPartition(
+        context: Context,
+        slot: String,
+        partition: String,
+        onOutput: (String) -> Unit,
+    ): File {
+        val dir = File(context.cacheDir, "initboot-install").apply { mkdirs() }
+        val out = File(dir, "init_boot.current.img").apply { delete() }
+
+        val size = partitionSize(partition)
+        onOutput(
+            if (size != null) {
+                "Dumping $partition (${size}B)…"
+            } else {
+                "Dumping $partition…"
+            },
+        )
+
+        val script = File(dir, "dump.sh")
+        script.writeText(
+            buildString {
+                appendLine("#!/system/bin/sh")
+                appendLine("set -e")
+                if (size != null) {
+                    appendLine(
+                        "dd if=${quote(partition)} of=${quote(out.absolutePath)} " +
+                            "bs=$DD_BLOCK_SIZE count=$((($size + $DD_BLOCK_SIZE - 1) / $DD_BLOCK_SIZE))",
+                    )
+                } else {
+                    appendLine("dd if=${quote(partition)} of=${quote(out.absolutePath)} bs=$DD_BLOCK_SIZE")
+                }
+                appendLine("sync")
+                appendLine("echo ${quote(out.absolutePath)}")
+            },
+        )
+
+        val result = RootShell.exec("sh ${quote(script.absolutePath)}", COLLECT_TIMEOUT_SECONDS)
+        script.delete()
+        if (result.exitCode != 0) {
+            out.delete()
+            throw IllegalStateException(
+                "dump failed (exit ${result.exitCode}): ${result.output.trim()}",
+            )
+        }
+        if (!out.isFile || out.length() == 0L) {
+            out.delete()
+            throw IllegalStateException("dump produced no output image")
+        }
+        onOutput("Dumped ${out.length()}B to ${out.absolutePath}")
+        return out
+    }
+
     suspend fun installImage(
         context: Context,
-        imageUri: Uri,
+        imageUri: Uri?,
         koName: String?,
         koUri: Uri?,
         onOutput: (String) -> Unit,
+        auto: Boolean,
     ): String =
         withContext(Dispatchers.IO) {
             val dir = installDir(context)
-            val staged = stageImage(context, imageUri)
+            var staged: File? = null
             val output = File(dir, newOutputImageName())
             var koFile: File? = null
             try {
+                staged =
+                    if (auto) {
+                        val slot = getSlotSuffix().takeIf { it == "_a" || it == "_b" } ?: ""
+                        val partition =
+                            findViaShell("init_boot", slot, allowSlotless = slot.isEmpty())
+                                ?: throw IllegalStateException("init_boot partition not found (slot='$slot')")
+                        onOutput("Reading current init_boot partition…")
+                        dumpCurrentPartition(context, slot, partition, onOutput)
+                    } else {
+                        val uri =
+                            imageUri
+                                ?: throw IllegalStateException("no image was selected")
+                        stageImage(context, uri)
+                    }
+
                 val init = requireInit(context)
                 koFile = requireKo(context, koName, koUri)
                 onOutput("Patching init_boot image…")
-
                 output.delete()
                 val error =
                     NekoNative.patchInitBoot(
@@ -110,13 +214,34 @@ object InitBootInstaller {
                     throw IllegalStateException("the patcher produced no output image")
                 }
 
-                onOutput("Exporting ${output.name}…")
-                val exported = exportToDownload(context, output)
-                onOutput("Exported to ${exported.absolutePath}")
-                output.delete()
-                exported.absolutePath
+                if (auto) {
+                    onOutput("Flashing to partition…")
+                    val script = writeFlashScript(context, output)
+                    val result =
+                        RootShell.exec(
+                            "sh ${quote(script.absolutePath)}",
+                            COLLECT_TIMEOUT_SECONDS,
+                        )
+                    script.delete()
+                    if (result.exitCode != 0) {
+                        throw IllegalStateException(
+                            "flash failed (exit ${result.exitCode}): ${result.output.trim()}",
+                        )
+                    }
+                    onOutput("Flashed successfully")
+                    result.output
+                        .lineSequence()
+                        .map { it.trim() }
+                        .firstOrNull { it.isNotEmpty() }
+                        ?: "flashed"
+                } else {
+                    onOutput("Exporting ${output.name}…")
+                    val exported = exportToDownload(context, output)
+                    onOutput("Exported to ${exported.absolutePath}")
+                    exported.absolutePath
+                }
             } finally {
-                staged.delete()
+                staged?.delete()
                 output.delete()
                 koFile?.delete()
             }

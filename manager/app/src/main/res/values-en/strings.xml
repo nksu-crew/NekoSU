@@ -306,4 +306,7 @@
     <string name="installer_failed">Install failed</string>
     <string name="installer_result">Result: %1$s</string>
     <string name="installer_fastboot">After generating, flash the init_boot partition with fastboot.</string>
+    <string name="install_method_auto">Auto Install</string>
+    <string name="install_method_manual">Manual Install</string>
+    <string name="installer_method">Install Method</string>
 </resources>

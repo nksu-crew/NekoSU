@@ -26,12 +26,13 @@ object InitBootInstallSession {
 
     fun startImage(
         context: Context,
-        imageUri: Uri,
+        imageUri: Uri?,
         koName: String?,
         koUri: Uri?,
+        auto: Boolean,
     ) {
         start(context.applicationContext) { app, log ->
-            InitBootInstaller.installImage(app, imageUri, koName, koUri, log)
+            InitBootInstaller.installImage(app, imageUri, koName, koUri, log, auto)
         }
     }
 

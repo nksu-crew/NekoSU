@@ -23,7 +23,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import me.aqnya.nekosu.R
+import me.aqnya.nekosu.data.NekoStatus
+import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.data.installer.InitBootInstaller
 import me.aqnya.nekosu.ui.log.LogScreen
@@ -46,6 +49,12 @@ fun InitBootInstallScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val installMethodNames =
+        listOf(
+            stringResource(R.string.install_method_auto),
+            stringResource(R.string.install_method_manual),
+        )
+    val status by NekoStatusRepository.state.collectAsState()
     val context = LocalContext.current
     val session by InitBootInstallSession.state.collectAsState()
 
@@ -57,7 +66,9 @@ fun InitBootInstallScreen(
     var currentKmi by remember { mutableStateOf<String?>(null) }
     var koCandidates by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedKmiIndex by remember { mutableIntStateOf(0) }
-
+    var selectedInstallMethodIndex by remember {
+        mutableIntStateOf(if (status.phase == NekoStatus.Phase.Active) 0 else 1)
+    }
     val pickImage =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -118,7 +129,10 @@ fun InitBootInstallScreen(
                 koCandidates.firstOrNull { it.removeSuffix("_nksu.ko") == kmi }
             } ?: autoKo
         }
-    val canPatch = imageUri != null && (localKoUri != null || koName != null) && !session.running
+    val canPatch =
+        (selectedInstallMethodIndex == 0 || imageUri != null) &&
+            (localKoUri != null || koName != null) &&
+            !session.running
 
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.installer_title),
@@ -129,6 +143,14 @@ fun InitBootInstallScreen(
             MochiListSection(
                 header = stringResource(R.string.installer_section_module),
             ) {
+                if (status.phase == NekoStatus.Phase.Active) {
+                    MochiListPickerRow(
+                        stringResource(R.string.installer_method),
+                        options = installMethodNames.toPersistentList(),
+                        selectedIndex = selectedInstallMethodIndex,
+                        onSelect = { selectedInstallMethodIndex = it },
+                    )
+                }
                 MochiListRow(
                     stringResource(R.string.installer_module),
                     value = localKoName ?: koName ?: stringResource(R.string.installer_module_missing),
@@ -147,27 +169,30 @@ fun InitBootInstallScreen(
                 }
             }
         }
-
-        item(key = "image") {
-            MochiListSection(header = stringResource(R.string.installer_section_image)) {
-                MochiListRow(
-                    stringResource(R.string.installer_image),
-                    value = imageName ?: stringResource(R.string.installer_image_none),
-                    subtitle = stringResource(R.string.installer_fastboot),
-                    leading = { Tile("document-attach", TileColors.Green) },
-                    chevron = true,
-                    onClick = { pickImage.launch(arrayOf("*/*")) },
-                )
+        if (selectedInstallMethodIndex != 0) {
+            item(key = "image") {
+                MochiListSection(header = stringResource(R.string.installer_section_image)) {
+                    MochiListRow(
+                        stringResource(R.string.installer_image),
+                        value = imageName ?: stringResource(R.string.installer_image_none),
+                        subtitle = stringResource(R.string.installer_fastboot),
+                        leading = { Tile("document-attach", TileColors.Green) },
+                        chevron = true,
+                        onClick = { pickImage.launch(arrayOf("*/*")) },
+                    )
+                }
             }
         }
-
         item(key = "patch") {
             MochiButton(
                 onClick = {
-                    val uri = imageUri
-                    if (uri != null) {
-                        InitBootInstallSession.startImage(context, uri, koName, localKoUri)
-                    }
+                    InitBootInstallSession.startImage(
+                        context,
+                        imageUri,
+                        koName,
+                        localKoUri,
+                        auto = if (selectedInstallMethodIndex == 0) true else false,
+                    )
                 },
                 enabled = canPatch,
                 style = MochiButtonStyle.Filled,
