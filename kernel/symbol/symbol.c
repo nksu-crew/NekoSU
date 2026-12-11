@@ -115,14 +115,10 @@ static int ksym_resolve_lookup_name(void)
 	struct kprobe kln_kp;
 	int ret;
 
-	/* Record the bootstrap symbol for the userspace patcher's pre-flight check. */
-	NKSU_SYMBOL_EXPORT("kallsyms_lookup_name");
-
 	if (ksym_lookup_name)
 		return 0;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
-	/* Exported: use the real symbol, no kprobe needed. */
 	if (kallsyms_lookup_name) {
 		ksym_lookup_name = kallsyms_lookup_name;
 		return 0;

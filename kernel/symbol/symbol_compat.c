@@ -129,7 +129,6 @@ typeof(btf_type_skip_modifiers) *nksu_btf_type_skip_modifiers;
 
 #define NKSU_RESOLVE(ptr, sym)                              \
 	do {                                                \
-		NKSU_SYMBOL_EXPORT(sym);                    \
 		(ptr) = (typeof(ptr))nksu_ksym_lookup(sym); \
 		if (!(ptr)) {                               \
 			pr_err("unresolved %s\n", (sym));   \

@@ -24,22 +24,10 @@ const char *nksu_version(void)
 	return NKSU_VERSION;
 }
 
-/*
- * Component registration and lifecycle live in boot/component.c.  This file
- * owns only the module boundary: CORE comes up first, then either the staged
- * boot watcher (first-stage load) or the whole stack (late load).
- */
-
 static int __init nekosu_init(void)
 {
 	int ret;
 
-	/*
-	 * A built-in module runs from kernel_init (pid 1, still "swapper/0" at
-	 * that point); init's first-stage insmod also runs as pid 1 "init".
-	 * Both need the staged boot watcher.  Only a later userspace load is a
-	 * "late load" that initializes everything at once.
-	 */
 	late_load = current->pid != 1 ||
 		    (strcmp(current->comm, "init") && strcmp(current->comm, "swapper/0"));
 
@@ -50,11 +38,6 @@ static int __init nekosu_init(void)
 	pr_info("nekosu version: %s (commit %s)\n", NKSU_VERSION, NKSU_GIT_COMMIT);
 #endif
 
-	/*
-	 * Resolve the GKI/KMI-unexported symbols, stage the su redirect paths and
-	 * arm the mount feature before anything can call into userspace or load
-	 * modules.
-	 */
 	ret = nksu_components_init(NKSU_STAGE_CORE);
 	if (ret) {
 		pr_err("Failed to initialize core components: %d\n", ret);
