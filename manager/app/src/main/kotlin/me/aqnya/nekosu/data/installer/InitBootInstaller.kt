@@ -125,29 +125,14 @@ object InitBootInstaller {
     ): File {
         val dir = File(context.cacheDir, "initboot-install").apply { mkdirs() }
         val out = File(dir, "init_boot.current.img").apply { delete() }
-
-        val size = partitionSize(partition)
-        onOutput(
-            if (size != null) {
-                "Dumping $partition (${size}B)…"
-            } else {
-                "Dumping $partition…"
-            },
-        )
+        onOutput("Dumping $partition…")
 
         val script = File(dir, "dump.sh")
         script.writeText(
             buildString {
                 appendLine("#!/system/bin/sh")
                 appendLine("set -e")
-                if (size != null) {
-                    appendLine(
-                        "dd if=${quote(partition)} of=${quote(out.absolutePath)} " +
-                            "bs=$DD_BLOCK_SIZE count=$((($size + $DD_BLOCK_SIZE - 1) / $DD_BLOCK_SIZE))",
-                    )
-                } else {
-                    appendLine("dd if=${quote(partition)} of=${quote(out.absolutePath)} bs=$DD_BLOCK_SIZE")
-                }
+                appendLine("dd if=${quote(partition)} of=${quote(out.absolutePath)} bs=$DD_BLOCK_SIZE")
                 appendLine("sync")
                 appendLine("echo ${quote(out.absolutePath)}")
             },
