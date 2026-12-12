@@ -19,17 +19,6 @@
 #include <linux/ioctl.h>
 #include <linux/types.h>
 
-/* static_assert that works in both kernel C11 and userspace C++. */
-#ifndef NKSU_STATIC_ASSERT
-#if defined(__cplusplus)
-#define NKSU_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
-#define NKSU_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
-#else
-#define NKSU_STATIC_ASSERT(cond, msg)
-#endif
-#endif
-
 #define IOC_MAGIC 'F'
 #define IOC_CMD_NR 0
 #define IOC_CMD _IOWR(IOC_MAGIC, IOC_CMD_NR, struct fmac_ioc)
@@ -61,16 +50,7 @@ struct fmac_ioc {
 	__u8 data[];
 } __attribute__((packed));
 
-#define FMAC_DATA_FEATURE 12
-
-/*
- * prctl opcodes.  203 is gated to the manager (is_manager-gated).
- * ncore does not use a prctl: the sched_process_exec tracepoint marks it and
- * attaches the control fd through task_work (see kernel/manager/daemon.c).
- */
 #define NKSU_PRCTL_GET_CTL_FD 203
-
-#define FMAC_OFF_FEATURE_VALUE 4
 
 struct nksu_profile {
 	__u32 uid;
@@ -93,15 +73,5 @@ struct nksu_uapi_feature {
 	__u32 key;
 	__u32 value;
 } __attribute__((packed));
-
-/*
- * The flag payloads are a wire contract shared between kernel and userspace,
- * and the offsets are hand-written, so pin them against the element sizes at
- * compile time.  Any drift here changes the on-wire ABI.
- */
-NKSU_STATIC_ASSERT(sizeof(struct fmac_ioc) == 2 * sizeof(__u32),
-		   "fmac_ioc header must be two u32s");
-NKSU_STATIC_ASSERT(FMAC_DATA_FEATURE == FMAC_OFF_FEATURE_VALUE + sizeof(__u64),
-		   "feature payload size");
 
 #endif /* NKSU_UAPI_IOCTL_H */

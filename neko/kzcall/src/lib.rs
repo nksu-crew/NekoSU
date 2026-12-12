@@ -8,7 +8,7 @@ use anyhow::Result;
 use proto::FeatureEntry;
 use proto::ProfileEntry;
 use uapi::*;
-use utils::{cstr_lossy, get_u64, put_cstr, put_u32, put_u64};
+use utils::{cstr_lossy, put_cstr};
 
 pub fn set_manager_uid(uid: u32) -> Result<()> {
     let mut buf = uid.to_ne_bytes();
