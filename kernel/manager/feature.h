@@ -22,13 +22,13 @@
 struct nksu_feature {
 	u32 id;
 	const char *name;
-	int (*get)(u64 *value);
-	int (*set)(u64 value);
+	int (*get)(u32 *value);
+	int (*set)(u32 value);
 };
 
 int nksu_feature_register(const struct nksu_feature *feature);
-int nksu_feature_get(u32 id, u64 *value);
-int nksu_feature_set(u32 id, u64 value);
+int nksu_feature_get(u32 id, u32 *value);
+int nksu_feature_set(u32 id, u32 value);
 
 /* Render "<id> <name> <value>\n" for every feature into buf; returns the
  * number of bytes (NUL-terminated) or a negative errno. */

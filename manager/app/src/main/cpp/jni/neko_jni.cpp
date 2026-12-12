@@ -350,11 +350,11 @@ JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureList
 JNIEXPORT jlong JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureGet(JNIEnv *, jclass,
 									      jint id)
 {
-	uint8_t data[FMAC_DATA_FEATURE] = {};
-	put_u32(data, 0, static_cast<uint32_t>(id));
-	if (ioc(IOC_FEATURE_GET, data, sizeof(data)) < 0)
+    struct nksu_uapi_feature feat = {};
+	feat.key = static_cast<__u32>(id);
+	if (ioc(IOC_FEATURE_GET, &feat, sizeof(feat)) < 0)
 		return -1;
-	return static_cast<jlong>(get_u64(data, FMAC_OFF_FEATURE_VALUE));
+	return static_cast<jlong>(feat.value);
 }
 
 JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureSet(JNIEnv *, jclass,

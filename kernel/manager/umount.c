@@ -946,13 +946,13 @@ static void nksu_umount_stop(void)
 #define NKSU_UMOUNT_FEATURE_NAME "umount"
 #define NKSU_UMOUNT_DISABLED_NAME "umount_disabled"
 
-static int nksu_umount_feature_get(u64 *value)
+static int nksu_umount_feature_get(u32 *value)
 {
 	*value = READ_ONCE(nksu_umount_running) ? 1 : 0;
 	return 0;
 }
 
-static int nksu_umount_apply(u64 value)
+static int nksu_umount_apply(u32 value)
 {
 	int ret = 0;
 
@@ -972,7 +972,7 @@ static int nksu_umount_apply(u64 value)
 	return ret;
 }
 
-static int nksu_umount_feature_set(u64 value)
+static int nksu_umount_feature_set(u32 value)
 {
 	return nksu_umount_apply(value);
 }

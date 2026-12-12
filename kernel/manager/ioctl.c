@@ -142,20 +142,19 @@ static long ioc_feature_list(void __user *data, unsigned int size)
 
 static long ioc_feature_get(void __user *data, unsigned int size)
 {
-	u32 id;
-	u64 value = 0;
+	struct nksu_uapi_feature feat;
 	int ret;
 
-	if (!data || size < FMAC_DATA_FEATURE)
+	if (!data || size != sizeof(feat))
 		return -EINVAL;
-	if (copy_from_user(&id, data, sizeof(id)))
+	if (copy_from_user(&feat, data, sizeof(feat)))
 		return -EFAULT;
 
-	ret = nksu_feature_get(id, &value);
+	ret = nksu_feature_get(feat.key, &feat.value);
 	if (ret)
 		return ret;
 
-	if (copy_to_user((char __user *)data + FMAC_OFF_FEATURE_VALUE, &value, sizeof(value)))
+	if (copy_to_user((char __user *)data, &feat, sizeof(feat)))
 		return -EFAULT;
 	return 0;
 }

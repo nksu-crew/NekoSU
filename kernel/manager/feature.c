@@ -62,7 +62,7 @@ int nksu_feature_register(const struct nksu_feature *feature)
 	return 0;
 }
 
-int nksu_feature_get(u32 id, u64 *value)
+int nksu_feature_get(u32 id, u32 *value)
 {
 	const struct nksu_feature *feature;
 	int ret = -ENOENT;
@@ -77,7 +77,7 @@ int nksu_feature_get(u32 id, u64 *value)
 	return ret;
 }
 
-int nksu_feature_set(u32 id, u64 value)
+int nksu_feature_set(u32 id, u32 value)
 {
 	const struct nksu_feature *feature;
 	int ret = -ENOENT;
@@ -99,13 +99,12 @@ int nksu_feature_render(char *buf, size_t size)
 	guard(nksu_mutex)(&nksu_feature_mutex);
 	for (i = 0; i < nksu_feature_count; i++) {
 		const struct nksu_feature *feature = nksu_features[i];
-		u64 value = 0;
+		u32 value = 0;
 
 		if (feature->get)
 			feature->get(&value);
 
-		len += scnprintf(buf + len, size - len, "%u %s %llu\n", feature->id, feature->name,
-				 (unsigned long long)value);
+		len += scnprintf(buf + len, size - len, "%u %s %u\n", feature->id, feature->name, value);
 		if ((size_t)len >= size)
 			break;
 	}

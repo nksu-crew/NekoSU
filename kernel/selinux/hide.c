@@ -796,13 +796,13 @@ static int nksu_hide_disable(void)
 	return 0;
 }
 
-static int nksu_hide_feature_get(u64 *value)
+static int nksu_hide_feature_get(u32 *value)
 {
 	*value = nksu_hide_running ? 1 : 0;
 	return 0;
 }
 
-static int nksu_hide_apply(u64 value)
+static int nksu_hide_apply(u32 value)
 {
 	int ret = 0;
 
@@ -829,7 +829,7 @@ out:
 	return ret;
 }
 
-static int nksu_hide_feature_set(u64 value)
+static int nksu_hide_feature_set(u32 value)
 {
 	return nksu_hide_apply(value);
 }
