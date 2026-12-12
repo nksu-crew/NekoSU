@@ -360,7 +360,7 @@ JNIEXPORT jlong JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureGet(JN
 JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureSet(JNIEnv *, jclass,
 									     jint id, jlong value)
 {
-	struct nksu_feature feat = {};
+	struct nksu_uapi_feature feat = {};
 	feat.key = static_cast<__u32>(id);
 	feat.value = static_cast<__u32>(value);
 

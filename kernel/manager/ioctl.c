@@ -162,7 +162,7 @@ static long ioc_feature_get(void __user *data, unsigned int size)
 
 static long ioc_feature_set(void __user *data, unsigned int size)
 {
-	struct nksu_feature feat;
+	struct nksu_uapi_feature feat;
 
 	if (!data || size != sizeof(feat))
 		return -EINVAL;

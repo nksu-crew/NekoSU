@@ -110,7 +110,7 @@ pub fn feature_list() -> Option<String> {
 }
 
 pub fn feature_set(entry: &FeatureEntry) -> Result<()> {
-    let mut data = nksu_feature {
+    let mut data = nksu_uapi_feature {
         key: entry.id as u32,
         value: entry.value as u32,
     };

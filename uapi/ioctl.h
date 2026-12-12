@@ -89,7 +89,7 @@ struct nksu_selrule {
 	int invert;
 } __attribute__((packed));
 
-struct nksu_feature {
+struct nksu_uapi_feature {
 	__u32 key;
 	__u32 value;
 } __attribute__((packed));
