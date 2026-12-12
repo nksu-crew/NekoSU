@@ -89,6 +89,11 @@ struct nksu_selrule {
 	int invert;
 } __attribute__((packed));
 
+struct nksu_feature {
+	__u32 key;
+	__u32 value;
+} __attribute__((packed));
+
 /*
  * The flag payloads are a wire contract shared between kernel and userspace,
  * and the offsets are hand-written, so pin them against the element sizes at

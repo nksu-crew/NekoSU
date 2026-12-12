@@ -59,8 +59,7 @@ static long ioc_set_profile(const void __user *data, unsigned int size)
 	profile.domain[63] = '\0';
 
 	ret = nksu_profile_set((uid_t)profile.uid, (uid_t)profile.root_uid,
-			       u64_to_cap(profile.caps), profile.domain,
-			       (int)profile.ns);
+			       u64_to_cap(profile.caps), profile.domain, (int)profile.ns);
 	if (!ret)
 		nksu_path_sync_all();
 	return ret;
@@ -163,17 +162,14 @@ static long ioc_feature_get(void __user *data, unsigned int size)
 
 static long ioc_feature_set(void __user *data, unsigned int size)
 {
-	u32 id;
-	u64 value;
+	struct nksu_feature feat;
 
-	if (!data || size < FMAC_DATA_FEATURE)
+	if (!data || size != sizeof(feat))
 		return -EINVAL;
-	if (copy_from_user(&id, data, sizeof(id)) ||
-	    copy_from_user(&value, (const char __user *)data + FMAC_OFF_FEATURE_VALUE,
-			   sizeof(value)))
+	if (copy_from_user(&feat, data, sizeof(feat)))
 		return -EFAULT;
 
-	return nksu_feature_set(id, value);
+	return nksu_feature_set(feat.key, feat.value);
 }
 
 static long ioc_get_safemode(void)

@@ -110,10 +110,11 @@ pub fn feature_list() -> Option<String> {
 }
 
 pub fn feature_set(entry: &FeatureEntry) -> Result<()> {
-    let mut data = [0u8; FMAC_DATA_FEATURE as usize];
-    put_u32(&mut data, 0, entry.id as u32);
-    put_u64(&mut data, FMAC_OFF_FEATURE_VALUE as usize, entry.value);
-    ioctl::call(fmac_flag_IOC_FEATURE_SET, &mut data)?;
+    let mut data = nksu_feature {
+        key: entry.id as u32,
+        value: entry.value as u32,
+    };
+    ioctl::call_struct(fmac_flag_IOC_FEATURE_SET, &mut data)?;
     Ok(())
 }
 

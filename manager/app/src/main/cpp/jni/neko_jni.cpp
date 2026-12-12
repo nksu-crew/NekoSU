@@ -279,24 +279,24 @@ JNIEXPORT jboolean JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeAvailable(
 	return ioc(IOC_GET_VERSION, data, sizeof(data)) >= 0 ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeRemoveProfile(
-    JNIEnv *, jclass, jint uid)
+JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeRemoveProfile(JNIEnv *, jclass,
+										jint uid)
 {
-    if (uid < 0) {
-        LOGE("remove profile: negative uid %d", uid);
-        return -1;
-    }
+	if (uid < 0) {
+		LOGE("remove profile: negative uid %d", uid);
+		return -1;
+	}
 
-    uint32_t data = static_cast<uint32_t>(uid);
-    const int ret = ioc(IOC_REMOVE_PROFILE, &data, sizeof(data));
-    if (ret < 0 && ret != -ENOENT)
-        LOGE("remove profile failed uid=%d ret=%d", uid, ret);
+	uint32_t data = static_cast<uint32_t>(uid);
+	const int ret = ioc(IOC_REMOVE_PROFILE, &data, sizeof(data));
+	if (ret < 0 && ret != -ENOENT)
+		LOGE("remove profile failed uid=%d ret=%d", uid, ret);
 
-    if (!remove_persisted_profile(static_cast<uint32_t>(uid))) {
-        LOGE("remove profile persist failed uid=%d", uid);
-        return -1;
-    }
-    return 0;
+	if (!remove_persisted_profile(static_cast<uint32_t>(uid))) {
+		LOGE("remove profile persist failed uid=%d", uid);
+		return -1;
+	}
+	return 0;
 }
 
 JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeListProfiles(JNIEnv *env,
@@ -308,33 +308,34 @@ JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeListProfile
 	return new_string(env, cstr_to_string(data.data(), data.size()));
 }
 
-JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeSetProfile(
-    JNIEnv *env, jclass, jint uid, jlong caps,
-    jstring domain, jint ns, jint root_uid)
+JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeSetProfile(JNIEnv *env, jclass,
+									     jint uid, jlong caps,
+									     jstring domain,
+									     jint ns, jint root_uid)
 {
-    const ScopedUtfChars domain_chars(env, domain);
-    if (domain_chars.c_str() == nullptr)
-        return -EINVAL;
+	const ScopedUtfChars domain_chars(env, domain);
+	if (domain_chars.c_str() == nullptr)
+		return -EINVAL;
 
-    nksu_profile profile = {};
-    profile.uid      = static_cast<__u32>(uid);
-    profile.caps     = static_cast<__u64>(caps);
-    profile.ns       = static_cast<__u32>(ns);
-    profile.root_uid = static_cast<__u32>(root_uid);
+	nksu_profile profile = {};
+	profile.uid = static_cast<__u32>(uid);
+	profile.caps = static_cast<__u64>(caps);
+	profile.ns = static_cast<__u32>(ns);
+	profile.root_uid = static_cast<__u32>(root_uid);
 
-    std::strncpy(profile.domain, domain_chars.c_str(), sizeof(profile.domain) - 1);
-    profile.domain[sizeof(profile.domain) - 1] = '\0';
+	std::strncpy(profile.domain, domain_chars.c_str(), sizeof(profile.domain) - 1);
+	profile.domain[sizeof(profile.domain) - 1] = '\0';
 
-    const int ret = ioc(IOC_SET_PROFILE, &profile, sizeof(profile));
-    if (ret < 0)
-        LOGE("set profile failed uid=%d ret=%d", uid, ret);
+	const int ret = ioc(IOC_SET_PROFILE, &profile, sizeof(profile));
+	if (ret < 0)
+		LOGE("set profile failed uid=%d ret=%d", uid, ret);
 
-    if (!persist_profile(static_cast<uint32_t>(uid), static_cast<uint32_t>(root_uid),
-                         static_cast<uint64_t>(caps), ns, profile.domain)) {
-        LOGE("persist profile failed uid=%d", uid);
-        return -1;
-    }
-    return 0;
+	if (!persist_profile(static_cast<uint32_t>(uid), static_cast<uint32_t>(root_uid),
+			     static_cast<uint64_t>(caps), ns, profile.domain)) {
+		LOGE("persist profile failed uid=%d", uid);
+		return -1;
+	}
+	return 0;
 }
 
 JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureList(JNIEnv *env,
@@ -359,11 +360,11 @@ JNIEXPORT jlong JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureGet(JN
 JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureSet(JNIEnv *, jclass,
 									     jint id, jlong value)
 {
-	uint8_t data[FMAC_DATA_FEATURE] = {};
-	put_u32(data, 0, static_cast<uint32_t>(id));
-	put_u64(data, FMAC_OFF_FEATURE_VALUE, static_cast<uint64_t>(value));
+	struct nksu_feature feat = {};
+	feat.key = static_cast<__u32>(id);
+	feat.value = static_cast<__u32>(value);
 
-	const int ret = ioc(IOC_FEATURE_SET, data, sizeof(data));
+	const int ret = ioc(IOC_FEATURE_SET, &feat, sizeof(feat));
 	if (ret < 0)
 		LOGE("set feature failed id=%d ret=%d", id, ret);
 
