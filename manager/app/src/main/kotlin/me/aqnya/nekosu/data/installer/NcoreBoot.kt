@@ -15,26 +15,14 @@ object NcoreBoot {
     private const val PREFS_NAME = "ncore_boot"
     private const val KEY_INSTALLED_VERSION = "installed_version"
     private const val NCORE_LIB_NAME = "libncore.so"
-    private const val SU_ASSET_NAME = "nksu-su"
-    private const val SU_PAYLOAD_NAME = SU_ASSET_NAME
+    private const val SU_LIB_NAME = "libnksu_su.so"
+    private const val SU_PAYLOAD_NAME = "nksu-su"
     private const val SU_PAYLOAD_PATH = "$NCORE_DIR/bin/$SU_PAYLOAD_NAME"
     private const val SU_INSTALL_PATH = "/data/adb/nksu-su"
     private const val SU_CACHE_PATH = SU_PAYLOAD_PATH
 
     internal fun bundledNcorePath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
-    internal fun bundledSuPath(context: Context): File = File(context.cacheDir, SU_ASSET_NAME)
-
-    private fun extractSuAsset(context: Context, destination: File): Boolean =
-        runCatching {
-            context.assets.open(SU_ASSET_NAME).use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
-            }
-            check(destination.setExecutable(true, true)) { "cannot mark ${destination.absolutePath} executable" }
-            true
-        }.getOrElse { error ->
-            Log.w(TAG, "standalone su asset extraction failed", error)
-            false
-        }
+    internal fun bundledSuPath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, SU_LIB_NAME)
 
     internal fun shouldInstall(
         cachedVersion: Long,
@@ -52,7 +40,10 @@ object NcoreBoot {
         }
 
         val su = bundledSuPath(app)
-        if (!extractSuAsset(app, su)) return false
+        if (!su.isFile) {
+            Log.w(TAG, "bundled su library missing: ${su.absolutePath}")
+            return false
+        }
 
         val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val version = appVersionCode(app)
