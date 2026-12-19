@@ -30,6 +30,7 @@ object NcoreBoot {
                 destination.outputStream().use { output -> input.copyTo(output) }
             }
             check(destination.setExecutable(true, true)) { "cannot mark ${destination.absolutePath} executable" }
+            true
         }.getOrElse { error ->
             Log.w(TAG, "standalone su asset extraction failed", error)
             false
