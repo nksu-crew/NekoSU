@@ -179,9 +179,17 @@ jobs:
         jni="manager/app/src/main/jniLibs/arm64-v8a"
         mkdir -p "$jni"
         rm -f "$jni"/*.so
-        cp neko-prebuilt/*.so "$jni"/
+        for f in neko-prebuilt/*.so; do
+          # libnksu_su.so is a standalone executable packaged as an APK asset,
+          # not a JNI library; keep it out of jniLibs to avoid a duplicate copy.
+          if [ "$(basename "$f")" = "libnksu_su.so" ]; then
+            continue
+          fi
+          cp "$f" "$jni"/
+        done
         test -f "$jni/libncore.so"
         test -f "$jni/libstore.so"
+        test ! -e "$jni/libnksu_su.so"
         ls -lh "$jni"
 
     - name: Stage standalone su asset
