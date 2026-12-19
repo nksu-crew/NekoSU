@@ -173,9 +173,15 @@ jobs:
     - name: Build standalone C++ su
       run: |
         set -euo pipefail
-        ndk="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
-        cmake -S neko/su -B build/su \
-          -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+        ndk="$ANDROID_NDK_HOME"
+        toolchain="$ndk/build/cmake/android.toolchain.cmake"
+        test -f "$toolchain" || {
+          echo "::error::Android NDK CMake toolchain not found: $toolchain"
+          exit 1
+        }
+        cmake -S neko/su -B build/su -G Ninja \
+          -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
+          -DANDROID_NDK="$ndk" \
           -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DCMAKE_BUILD_TYPE=Release
         cmake --build build/su --parallel
 
