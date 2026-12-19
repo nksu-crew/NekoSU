@@ -5,8 +5,8 @@
  * Upstream ksud carries boot patching, LKM late-loading, sulog, feature and
  * profile commands. NekoSU keeps the boot image patchers in neko/jni (not
  * loaded by the current manager) and drives profiles/features through the
- * manager's C++ JNI bridge, so only the module runtime, su/resetprop entry
- * points and daemon install remain.
+ * manager's C++ JNI bridge, so only the module runtime, resetprop entry point
+ * and daemon install remain. The `su` executable is a separate C++ target.
  *
  * Manager recognition moved from the kernel module into `src/manager/` (a
  * user-space port of manager/abx.c + manager.c).  There is no fsnotify
@@ -21,7 +21,7 @@ use log::LevelFilter;
 use crate::{
     boot::init_event,
     defs, manager, module,
-    system::{resetprop, su, utils},
+    system::{resetprop, utils},
 };
 
 #[derive(Parser, Debug)]
@@ -131,13 +131,7 @@ pub fn run() -> Result<()> {
             .with_tag("NekoSU"),
     );
 
-    // The kernel redirects an execve() of /system/bin/su to this binary while
-    // keeping argv[0] intact.
     let arg0 = std::env::args().next().unwrap_or_default();
-    if arg0 == "su" || arg0.ends_with("/su") {
-        return su::root_shell();
-    }
-
     if arg0.ends_with("resetprop") {
         let all_args: Vec<String> = std::env::args().collect();
         resetprop::resetprop_main(&all_args);

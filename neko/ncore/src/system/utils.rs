@@ -203,6 +203,39 @@ fn link_ncore_to_bin() -> Result<()> {
     Ok(())
 }
 
+fn install_su_binary() -> Result<()> {
+    let source = Path::new("/data/adb/nksu/bin/nksu-su");
+    let target = Path::new(defs::SU_PATH);
+    ensure_dir_exists(target.parent().ok_or_else(|| anyhow::anyhow!("su path has no parent"))?)?;
+    if !source.is_file() {
+        anyhow::bail!("standalone C++ su payload is missing: {}", source.display());
+    }
+
+    let temporary = target.with_extension("tmp");
+    if let Err(error) = std::fs::copy(source, &temporary) {
+        let _ = remove_file(&temporary);
+        return Err(Error::from(error))
+            .with_context(|| format!("copy {} to {}", source.display(), temporary.display()));
+    }
+    if let Err(error) = std::fs::set_permissions(&temporary, Permissions::from_mode(0o755)) {
+        let _ = remove_file(&temporary);
+        return Err(error).with_context(|| format!("chmod {}", temporary.display()));
+    }
+    if let Err(error) = std::fs::rename(&temporary, target) {
+        let _ = remove_file(&temporary);
+        return Err(error).with_context(|| format!("install {}", target.display()));
+    }
+    if let Err(error) = restorecon::lsetfilecon(defs::SU_PATH, restorecon::KSU_CON)
+        .with_context(|| format!("label {}", target.display()))
+    {
+        let _ = remove_file(target);
+        return Err(error);
+    }
+    std::fs::remove_file(source)
+        .with_context(|| format!("remove staged su payload {}", source.display()))?;
+    Ok(())
+}
+
 pub fn install() -> Result<()> {
     ensure_dir_exists(defs::ADB_DIR)?;
     let _ = std::fs::remove_file(defs::DAEMON_PATH);
@@ -213,8 +246,9 @@ pub fn install() -> Result<()> {
         defs::DAEMON_PATH,
     )?;
     restorecon::lsetfilecon(defs::DAEMON_PATH, restorecon::KSU_CON)?;
-    // install binary assets
+    // Install runtime assets and the manager-staged standalone C++ su payload.
     assets::ensure_binaries(false).with_context(|| "Failed to extract assets")?;
+    install_su_binary()?;
 
     link_ncore_to_bin()?;
 

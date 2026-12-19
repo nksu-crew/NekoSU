@@ -15,6 +15,7 @@ mod android {
 
     pub const KSURC_PATH: &str = concatcp!(WORKING_DIR, ".ksurc");
     pub const DAEMON_PATH: &str = concatcp!(ADB_DIR, "ncore");
+    pub const SU_PATH: &str = concatcp!(ADB_DIR, "nksu-su");
 
     pub const DAEMON_LINK_PATH: &str = concatcp!(BINARY_DIR, "ncore");
 

@@ -184,6 +184,15 @@ jobs:
         test -f "$jni/libstore.so"
         ls -lh "$jni"
 
+    - name: Stage standalone su asset
+      run: |
+        set -euo pipefail
+        assets="manager/app/src/main/assets"
+        mkdir -p "$assets"
+        cp neko-prebuilt/libnksu_su.so "$assets/nksu-su"
+        chmod 644 "$assets/nksu-su"
+        test -s "$assets/nksu-su"
+
     - name: Set up JDK 25
       uses: actions/setup-java@v6
       with:

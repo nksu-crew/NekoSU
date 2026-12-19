@@ -15,8 +15,25 @@ object NcoreBoot {
     private const val PREFS_NAME = "ncore_boot"
     private const val KEY_INSTALLED_VERSION = "installed_version"
     private const val NCORE_LIB_NAME = "libncore.so"
+    private const val SU_ASSET_NAME = "nksu-su"
+    private const val SU_PAYLOAD_NAME = SU_ASSET_NAME
+    private const val SU_PAYLOAD_PATH = "$NCORE_DIR/bin/$SU_PAYLOAD_NAME"
+    private const val SU_INSTALL_PATH = "/data/adb/nksu-su"
+    private const val SU_CACHE_PATH = SU_PAYLOAD_PATH
 
     internal fun bundledNcorePath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
+    internal fun bundledSuPath(context: Context): File = File(context.cacheDir, SU_ASSET_NAME)
+
+    private fun extractSuAsset(context: Context, destination: File): Boolean =
+        runCatching {
+            context.assets.open(SU_ASSET_NAME).use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+            check(destination.setExecutable(true, true)) { "cannot mark ${destination.absolutePath} executable" }
+        }.getOrElse { error ->
+            Log.w(TAG, "standalone su asset extraction failed", error)
+            false
+        }
 
     internal fun shouldInstall(
         cachedVersion: Long,
@@ -33,16 +50,30 @@ object NcoreBoot {
             return false
         }
 
+        val su = bundledSuPath(app)
+        if (!extractSuAsset(app, su)) return false
+
         val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val version = appVersionCode(app)
         val cached = prefs.getLong(KEY_INSTALLED_VERSION, -1L)
-        if (!shouldInstall(cached, version)) return true
+        val suReady =
+            runCatching {
+                RootShell.exec("test -x ${quote(SU_INSTALL_PATH)}").exitCode == 0
+            }.getOrDefault(false)
+        if (!shouldInstall(cached, version) && suReady) return true
 
         val ok =
             try {
-                RootShell.exec(installCommand(ncore.absolutePath)).exitCode == 0
+                val stage = "mkdir -p ${quote(NCORE_DIR + "/bin")} && cp ${quote(su.absolutePath)} ${quote(SU_CACHE_PATH)} && chmod 755 ${quote(SU_CACHE_PATH)}"
+                if (RootShell.exec(stage).exitCode != 0) {
+                    false
+                } else {
+                    val installed = RootShell.exec(installCommand(ncore.absolutePath)).exitCode == 0
+                    val copied = RootShell.exec("test -x ${quote(SU_INSTALL_PATH)}").exitCode == 0
+                    installed && copied
+                }
             } catch (e: Exception) {
-                Log.w(TAG, "ncore install failed", e)
+                Log.w(TAG, "ncore/su install failed", e)
                 false
             }
         if (ok && version != 0L) {

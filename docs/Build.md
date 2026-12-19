@@ -10,14 +10,18 @@ cd manager
 The wrapper must run from `manager/`; it is the Gradle root.
 
 The Rust userspace binaries (`libncore.so`, `libboot.so`, `libjni.so`,
-`libstore.so`) are built by the standalone
-[neko.yml](../.github/workflows/neko.yml) workflow for `aarch64-linux-android`.
-CI downloads its `neko-arm64` artifact and stages the `.so` files into
-`manager/app/src/main/jniLibs/arm64-v8a` before Gradle runs.
+`libstore.so`) and the standalone C++ su executable (`libnksu_su.so`) are built
+by the standalone [neko.yml](../.github/workflows/neko.yml) workflow for
+`aarch64-linux-android` / `arm64-v8a`. CI stages the `.so` artifacts into
+`manager/app/src/main/jniLibs/arm64-v8a` before Gradle runs. The su executable
+is packaged as an APK asset, then ncore's installer copies it to
+`/data/adb/nksu-su`; the kernel redirects `/system/bin/su` directly there.
 
 For a local build, download the `neko-arm64` artifact from a neko.yml run (or
-run that workflow manually) and place its four `.so` files into
-`manager/app/src/main/jniLibs/arm64-v8a`. Then:
+run that workflow manually). Place the four Rust `.so` files in
+`manager/app/src/main/jniLibs/arm64-v8a`, and copy `libnksu_su.so` to
+`manager/app/src/main/assets/nksu-su`. The installer stages it at
+`/data/adb/nksu/bin/nksu-su` before running ncore's install command. Then:
 
 ```sh
 cd manager

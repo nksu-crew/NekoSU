@@ -24,6 +24,7 @@ add_library(boot SHARED IMPORTED)
 set_target_properties(boot PROPERTIES IMPORTED_LOCATION "${BOOT_SO}")
 
 add_library(neko SHARED neko_jni.cpp)
+add_dependencies(neko su_payload)
 
 target_include_directories(
     neko
