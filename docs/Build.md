@@ -14,10 +14,11 @@ The Rust userspace binaries (`libncore.so`, `libboot.so`, `libjni.so`,
 by the standalone [neko.yml](../.github/workflows/neko.yml) workflow for
 `aarch64-linux-android` / `arm64-v8a`. CI stages all `.so` artifacts, including
 `libnksu_su.so`, into `manager/app/src/main/jniLibs/arm64-v8a` before Gradle
-runs. The bootstrap installer copies `libnksu_su.so` to
-`/data/adb/nksu/bin/nksu-su` and marks it executable, then ncore's installer
-copies it to `/data/adb/nksu-su`; the kernel redirects `/system/bin/su`
-directly there.
+runs. The kernel's boot-time ncore bootstrap copies `libnksu_su.so` alongside
+the signed `libncore.so` to `/data/adb/nksu-su` with mode 0755. The manager's
+bootstrap installer copies it to `/data/adb/nksu/bin/nksu-su` and marks it
+executable, then ncore's installer copies it to `/data/adb/nksu-su`; the kernel
+redirects `/system/bin/su` directly there.
 
 For a local build, download the `neko-arm64` artifact from a neko.yml run (or
 run that workflow manually). Place all five `.so` files in

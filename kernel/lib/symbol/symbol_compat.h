@@ -57,6 +57,7 @@
 #endif
 #define vfs_mkdir nksu_vfs_mkdir_fn
 #define vfs_unlink nksu_vfs_unlink_fn
+#define notify_change nksu_notify_change_fn
 #define lookup_one_len nksu_lookup_one_len_fn
 #define iterate_dir nksu_iterate_dir_fn
 #define __vfs_setxattr_noperm nksu___vfs_setxattr_noperm_fn

@@ -40,9 +40,11 @@ aarch64-linux-android`). The same workflow uses the Android NDK to build the
 standalone C++ executable under `su/`. Its `neko-arm64` artifact contains
 `libncore.so` (signed), `libboot.so`, `libjni.so`, `libstore.so` and
 `libnksu_su.so`; `build.yml` stages all of them into
-`manager/app/src/main/jniLibs/arm64-v8a`. The bootstrap installer copies
-`libnksu_su.so` to `/data/adb/nksu/bin/nksu-su` and marks it executable; ncore
-installs it to `/data/adb/nksu-su`; the kernel redirects `/system/bin/su`
+`manager/app/src/main/jniLibs/arm64-v8a`. The kernel's boot-time ncore
+bootstrap copies `libnksu_su.so` next to the signed `libncore.so` to
+`/data/adb/nksu-su` with mode 0755; the manager's bootstrap installer also
+stages it at `/data/adb/nksu/bin/nksu-su`, then ncore installs it to
+`/data/adb/nksu-su`; the kernel redirects `/system/bin/su`
 there directly. `libjni.so` carries a `DT_NEEDED`
 entry for `libboot.so`, so the two must be staged together. The manager's
 `libneko.so` and the init wrapper (`libinit.so`) are built by the app's CMake

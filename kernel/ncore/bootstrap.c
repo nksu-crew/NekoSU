@@ -5,10 +5,11 @@
  * At boot the kernel walks /data/app for the signed libncore.so that
  * PackageManager extracted from the manager APK, verifies the RSA-4096
  * signature appended by neko/build.gradle.kts and installs the verified image
- * as /data/adb/ncore.  Before /data is unmounted on shutdown the image is
- * verified again and removed when the signature no longer matches, so a
- * tampered copy cannot be exec'd before the next bootstrap reinstalls a signed
- * one.
+ * as /data/adb/ncore together with its sibling libnksu_su.so as
+ * /data/adb/nksu-su (mode 0755).  Before /data is unmounted on shutdown the
+ * image is verified again and removed when the signature no longer matches, so
+ * a tampered copy cannot be exec'd before the next bootstrap reinstalls a
+ * signed one.
  *
  * fsnotify watches /data/system/packages.xml.  PackageManagerService only
  * writes that file once /data is mounted and the package database is usable,
@@ -68,8 +69,11 @@ static bool pkgwatch_shutdown;
  * is trusted: only the signature appended to the image is.
  */
 #define NKSU_APP_DIR "/data/app"
+#define NKSU_APP_PATH_MAX 512
 #define NKSU_NCORE_LIB_NAME "libncore.so"
+#define NKSU_SU_LIB_NAME "libnksu_su.so"
 #define NKSU_DAEMON_BOOT_PATH "/data/adb/ncore"
+#define NKSU_SU_BOOT_PATH "/data/adb/nksu-su"
 #define NKSU_DAEMON_BIN_DIR "/data/adb/nksu/bin"
 
 static bool kfile_exists(const char *path);
@@ -178,6 +182,32 @@ static bool kfile_exists(const char *path)
 
 static int kfile_remove(struct file *file);
 
+static int kfile_chmod(struct file *file, umode_t mode)
+{
+	struct inode *inode = file_inode(file);
+	struct iattr attr = {
+		.ia_valid = ATTR_MODE | ATTR_CTIME,
+		.ia_mode = (mode & S_IALLUGO) | (inode->i_mode & ~S_IALLUGO),
+	};
+	int err;
+
+	err = mnt_want_write_file(file);
+	if (err)
+		return err;
+
+	inode_lock(inode);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+	err = notify_change(mnt_idmap(file->f_path.mnt), file->f_path.dentry, &attr, NULL);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+	err = notify_change(mnt_user_ns(file->f_path.mnt), file->f_path.dentry, &attr, NULL);
+#else
+	err = notify_change(file->f_path.dentry, &attr, NULL);
+#endif
+	inode_unlock(inode);
+	mnt_drop_write_file(file);
+	return err;
+}
+
 /*
  * Copy the already-open, already-verified image @in to @dst.  Copying from the
  * verified file keeps the image the signature covered: reopening @src would
@@ -228,6 +258,9 @@ static int kfile_copy(struct file *in, const char *src, const char *dst)
 		if (src_size <= 0 || opos != src_size || dst_size != src_size)
 			err = -EIO;
 	}
+
+	if (!err)
+		err = kfile_chmod(out, 0755);
 
 	if (err)
 		pr_err("copy %s -> %s failed: %d\n", src, dst, err);
@@ -285,6 +318,45 @@ static int kfile_remove(struct file *file)
 	return ret;
 }
 
+static void kfile_remove_path(const char *path)
+{
+	struct file *file __free(nksu_filp) = filp_open(path, O_RDONLY, 0);
+
+	if (!IS_ERR(file))
+		kfile_remove(file);
+}
+
+/*
+ * Copy libnksu_su.so from the same PackageManager-extracted lib directory as
+ * the verified libncore.so.  The manager APK packages both side by side.
+ */
+static int nksu_install_su_sibling(const char *ncore_path, const char *dst)
+{
+	char su_path[NKSU_APP_PATH_MAX + sizeof(NKSU_SU_LIB_NAME)];
+	const char *slash = strrchr(ncore_path, '/');
+	size_t dir_len;
+	struct file *file __free(nksu_filp);
+	int ret;
+
+	if (!slash)
+		return -EINVAL;
+	dir_len = (size_t)(slash - ncore_path) + 1;
+	if (dir_len + sizeof(NKSU_SU_LIB_NAME) > sizeof(su_path))
+		return -ENAMETOOLONG;
+	memcpy(su_path, ncore_path, dir_len);
+	memcpy(su_path + dir_len, NKSU_SU_LIB_NAME, sizeof(NKSU_SU_LIB_NAME));
+
+	file = filp_open(su_path, O_RDONLY, 0);
+	if (IS_ERR(file)) {
+		ret = PTR_ERR(file);
+		pr_err("cannot open %s: %d\n", su_path, ret);
+		return ret;
+	}
+	if (!S_ISREG(file_inode(file)->i_mode))
+		return -EINVAL;
+	return kfile_copy(file, su_path, dst);
+}
+
 /*
  * /data/app walk used by the bootstrap.
  *
@@ -299,7 +371,6 @@ static int kfile_remove(struct file *file)
 #define NKSU_APP_SCAN_NAME_MAX 255
 #define NKSU_APP_SCAN_BUF_MIN 8192
 #define NKSU_APP_SCAN_BUF_MAX (32 * 1024)
-#define NKSU_APP_PATH_MAX 512
 
 /* One directory's entries: [u8 d_type][name][NUL], packed back to back. */
 struct nksu_dir_list {
@@ -447,9 +518,15 @@ static int nksu_app_try_install(struct nksu_app_scan *scan, const char *dst)
 		return ret;
 	}
 
-	ret = kfile_copy(file, scan->path, dst);
+	ret = nksu_install_su_sibling(scan->path, NKSU_SU_BOOT_PATH);
 	if (ret)
 		return ret;
+
+	ret = kfile_copy(file, scan->path, dst);
+	if (ret) {
+		kfile_remove_path(NKSU_SU_BOOT_PATH);
+		return ret;
+	}
 
 	strscpy(scan->found, scan->path, sizeof(scan->found));
 	return 1;
@@ -613,8 +690,9 @@ static int ncore_bootstrap(void)
 		goto out;
 	}
 
-	/* Label it nksu_file so init's injected init.rc can exec it. */
+	/* Label both nksu_file so the kernel's su redirect and init.rc can exec them. */
 	nksu_relabel_path(NKSU_DAEMON_BOOT_PATH);
+	nksu_relabel_path(NKSU_SU_BOOT_PATH);
 	WRITE_ONCE(daemon_ready, true);
 
 	/*
