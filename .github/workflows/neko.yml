@@ -170,6 +170,21 @@ jobs:
       with:
         workspaces: neko -> target
 
+    - name: Build standalone C++ su
+      run: |
+        set -euo pipefail
+        ndk="$ANDROID_NDK_HOME"
+        toolchain="$ndk/build/cmake/android.toolchain.cmake"
+        test -f "$toolchain" || {
+          echo "::error::Android NDK CMake toolchain not found: $toolchain"
+          exit 1
+        }
+        cmake -S neko/su -B build/su -G Ninja \
+          -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
+          -DANDROID_NDK="$ndk" \
+          -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DCMAKE_BUILD_TYPE=Release
+        cmake --build build/su --parallel
+
     - name: Build
       working-directory: neko
       run: |
@@ -197,7 +212,8 @@ jobs:
         cp neko/target/aarch64-linux-android/release/ncore out/libncore.so
         cp neko/target/aarch64-linux-android/release/libstore.so out/libstore.so
         cp neko/target/aarch64-linux-android/release/libboot.so out/libboot.so
-        chmod 755 out/libncore.so
+        cp build/su/su out/libsu.so
+        chmod 755 out/libncore.so out/libsu.so
 
         if [ -f signing/signing_key.pem ] && [ -n "${SIGNING_PASSWORD:-}" ]; then
           openssl dgst -sha256 -sign signing/signing_key.pem \

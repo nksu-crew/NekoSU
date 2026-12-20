@@ -27,7 +27,6 @@
 #include "hook/hook.h"
 #include "hook/syscall.h"
 #include "manager/manager.h"
-#include "ncore/bootstrap.h"
 #include "privilege/privilege.h"
 #include "selinux/selinux.h"
 #include "manager/ioctl.h"
@@ -62,8 +61,8 @@ long handle_prctl_hooks(struct pt_regs *regs)
 }
 
 /*
- * The su redirect path strings (the ncore image for exec, /system/bin/sh for
- * stat/access) live in one private shmem page, created once at boot.
+ * The su redirect path strings (the standalone su executable for exec,
+ * /system/bin/sh for stat/access) live in one private shmem page, created at boot.
  *
  * They are mapped into the caller only for the syscall that needs them:
  * execve/execveat of /system/bin/su and faccessat/faccessat2/newfstatat/statx
@@ -155,10 +154,9 @@ static void nksu_path_unmap_temp(unsigned long addr)
 
 /*
  * If @upath is /system/bin/su and the caller has a managed profile, map the
- * redirect page and return the user address of the replacement string.
- * Returns 1 when *new_uaddr is set, 0 to run the original syscall unchanged,
- * and a negative errno when an exec of su must fail closed because the page
- * could not be mapped.
+ * standalone su redirect page and return the user address of the replacement
+ * string. Returns 1 when *new_uaddr is set, 0 to run the original syscall
+ * unchanged, and a negative errno when exec cannot safely redirect.
  */
 static int nksu_path_redirect(const char __user *upath, size_t target_off, bool require_target,
 			      unsigned long *new_uaddr, unsigned long *map_addr)
@@ -180,12 +178,6 @@ static int nksu_path_redirect(const char __user *upath, size_t target_off, bool 
 	if (unlikely(len != SU_PATH_LEN - 1) || !path_is_su(buf))
 		return 0;
 
-	/*
-	 * Without a daemon target there is nothing to exec, so run the real su
-	 * instead of escalating into a failed exec.
-	 */
-	if (require_target && !is_daemon_ready())
-		return 0;
 	if (unlikely(target_off >= PAGE_SIZE))
 		return 0;
 

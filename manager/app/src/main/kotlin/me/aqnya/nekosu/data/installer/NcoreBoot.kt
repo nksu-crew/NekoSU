@@ -15,8 +15,11 @@ object NcoreBoot {
     private const val PREFS_NAME = "ncore_boot"
     private const val KEY_INSTALLED_VERSION = "installed_version"
     private const val NCORE_LIB_NAME = "libncore.so"
+    private const val SU_LIB_NAME = "libsu.so"
+    private const val SU_INSTALL_PATH = "/data/adb/su"
 
     internal fun bundledNcorePath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
+    internal fun bundledSuPath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, SU_LIB_NAME)
 
     internal fun shouldInstall(
         cachedVersion: Long,
@@ -33,16 +36,28 @@ object NcoreBoot {
             return false
         }
 
+        val su = bundledSuPath(app)
+        if (!su.isFile) {
+            Log.w(TAG, "bundled su library missing: ${su.absolutePath}")
+            return false
+        }
+
         val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val version = appVersionCode(app)
         val cached = prefs.getLong(KEY_INSTALLED_VERSION, -1L)
-        if (!shouldInstall(cached, version)) return true
+        val suReady =
+            runCatching {
+                RootShell.exec("test -x ${quote(SU_INSTALL_PATH)}").exitCode == 0
+            }.getOrDefault(false)
+        if (!shouldInstall(cached, version) && suReady) return true
 
         val ok =
             try {
-                RootShell.exec(installCommand(ncore.absolutePath)).exitCode == 0
+                val installed = RootShell.exec(installCommand(ncore.absolutePath)).exitCode == 0
+                val copied = RootShell.exec("test -x ${quote(SU_INSTALL_PATH)}").exitCode == 0
+                installed && copied
             } catch (e: Exception) {
-                Log.w(TAG, "ncore install failed", e)
+                Log.w(TAG, "ncore/su install failed", e)
                 false
             }
         if (ok && version != 0L) {

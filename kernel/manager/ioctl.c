@@ -17,6 +17,7 @@
 #include "manager/feature.h"
 #include "mount/umount.h"
 #include "manager/ioctl.h"
+#include "ncore/daemon.h"
 #include "nksu.h"
 #include "nksu_task.h"
 #include "boot/safe_mode.h"

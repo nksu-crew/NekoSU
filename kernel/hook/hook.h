@@ -2,18 +2,16 @@
 #ifndef _HOOK_H
 #define _HOOK_H
 
-#include "boot/init_rc.h"
-
 #define SU_PATH "/system/bin/su"
 #define SU_PATH_LEN (sizeof(SU_PATH))
 
 /*
- * `su` is redirected to our own userspace binary, which runs the `su` command
- * (ncore's su mode).  The kernel has already escalated the process by the time
- * it is exec'd, so ncore just parses the su arguments and execs the shell; it
- * also no longer depends on KernelSU's daemon.
+ * `/system/bin/su` is redirected to the standalone C++ su executable. The
+ * kernel applies the selected root profile before exec; the executable only
+ * parses arguments and launches the requested shell. ncore remains the daemon
+ * for manager authorization and boot services.
  */
-#define REDIRECT_TARGET NKSU_DAEMON_PATH
+#define REDIRECT_TARGET "/data/adb/su"
 #define REDIRECT_TARGET_LEN (sizeof(REDIRECT_TARGET))
 
 #define SH_PATH "/system/bin/sh"

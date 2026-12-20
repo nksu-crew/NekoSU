@@ -9,7 +9,7 @@ NekoSU's userspace runtime.
   - `manager/` — manager package discovery and ABX/packages.xml scanning
   - `module/` — module lifecycle, scripts, configs, hot install and metamodules
   - `selinux/` — sepolicy parsing/patching and file-context restoration
-  - `system/` — `su`, `resetprop` and filesystem/process/property helpers
+  - `system/` — `resetprop` and filesystem/process/property helpers; `su` is built separately under `su/` as a C++ executable
   - `assets.rs`, `cli.rs`, `defs.rs` — embedded runtime assets, CLI dispatch and constants
 - `jni/` — the Rust JNI bridge (`libjni.so`). The manager loads it only from
   the init_boot installer; the runtime control channel still uses
@@ -36,18 +36,25 @@ NekoSU's userspace runtime.
 
 `ncore`, `boot`, `jni` and `store` are cross-compiled by the standalone
 [neko.yml](../.github/workflows/neko.yml) workflow (`cargo build --target
-aarch64-linux-android`). Its `neko-arm64` artifact contains `libncore.so`
-(signed), `libboot.so`, `libjni.so` and `libstore.so`; `build.yml` stages them
-into `manager/app/src/main/jniLibs/arm64-v8a`. `libjni.so` carries a `DT_NEEDED`
+aarch64-linux-android`). The same workflow uses the Android NDK to build the
+standalone C++ executable under `su/`. Its `neko-arm64` artifact contains
+`libncore.so` (signed), `libboot.so`, `libjni.so`, `libstore.so` and
+`libsu.so`; `build.yml` stages all of them into
+`manager/app/src/main/jniLibs/arm64-v8a`. The kernel's boot-time ncore
+bootstrap copies `libsu.so` next to the signed `libncore.so` to
+`/data/adb/su` with mode 0755; the manager's bootstrap installer runs
+ncore's `install` command, which copies the sibling `libsu.so` from the app
+lib directory to `/data/adb/su`; the kernel redirects `/system/bin/su`
+there directly. `libjni.so` carries a `DT_NEEDED`
 entry for `libboot.so`, so the two must be staged together. The manager's
 `libneko.so` and the init wrapper (`libinit.so`) are built by the app's CMake
 step and link the staged `libstore.so`. The Android linker, `CC`/`AR` and
 bindgen sysroot must be configured in the neko workflow environment; it exports
 them from the NDK.
 
-Local manager builds need those four `.so` files in
-`manager/app/src/main/jniLibs/arm64-v8a`; download the artifact from a
-neko.yml run first. Gradle no longer builds an AAR or invokes cargo.
+Local manager builds need all five `.so` files, including `libsu.so`, in
+`manager/app/src/main/jniLibs/arm64-v8a`; download the artifact from a neko.yml
+run first. Gradle no longer builds an AAR or invokes cargo.
 
 ### Store C ABI
 

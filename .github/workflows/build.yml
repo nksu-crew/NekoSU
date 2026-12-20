@@ -182,6 +182,7 @@ jobs:
         cp neko-prebuilt/*.so "$jni"/
         test -f "$jni/libncore.so"
         test -f "$jni/libstore.so"
+        test -f "$jni/libsu.so"
         ls -lh "$jni"
 
     - name: Set up JDK 25

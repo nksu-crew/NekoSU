@@ -292,6 +292,21 @@ NKSU_SYMBOL_FN(int, vfs_unlink,
 	       (struct inode * dir, struct dentry *dentry, struct inode **delegated_inode),
 	       (dir, dentry, delegated_inode))
 #endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+NKSU_SYMBOL_FN(int, notify_change,
+	       (struct mnt_idmap * idmap, struct dentry *dentry, struct iattr *attr,
+		struct inode **delegated_inode),
+	       (idmap, dentry, attr, delegated_inode))
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+NKSU_SYMBOL_FN(int, notify_change,
+	       (struct user_namespace * mnt_userns, struct dentry *dentry, struct iattr *attr,
+		struct inode **delegated_inode),
+	       (mnt_userns, dentry, attr, delegated_inode))
+#else
+NKSU_SYMBOL_FN(int, notify_change,
+	       (struct dentry *dentry, struct iattr *attr, struct inode **delegated_inode),
+	       (dentry, attr, delegated_inode))
+#endif
 NKSU_SYMBOL_FN(struct task_struct *, find_task_by_vpid, (pid_t nr), (nr))
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 NKSU_SYMBOL_FN(int, task_work_add,

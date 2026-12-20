@@ -10,14 +10,21 @@ cd manager
 The wrapper must run from `manager/`; it is the Gradle root.
 
 The Rust userspace binaries (`libncore.so`, `libboot.so`, `libjni.so`,
-`libstore.so`) are built by the standalone
-[neko.yml](../.github/workflows/neko.yml) workflow for `aarch64-linux-android`.
-CI downloads its `neko-arm64` artifact and stages the `.so` files into
-`manager/app/src/main/jniLibs/arm64-v8a` before Gradle runs.
+`libstore.so`) and the standalone C++ su executable (`libsu.so`) are built
+by the standalone [neko.yml](../.github/workflows/neko.yml) workflow for
+`aarch64-linux-android` / `arm64-v8a`. CI stages all `.so` artifacts, including
+`libsu.so`, into `manager/app/src/main/jniLibs/arm64-v8a` before Gradle
+runs. The kernel's boot-time ncore bootstrap copies `libsu.so` alongside
+the signed `libncore.so` to `/data/adb/su` with mode 0755. The manager's
+bootstrap installer runs ncore's `install` command, which copies the sibling
+`libsu.so` from the app lib directory to `/data/adb/su`; the kernel
+redirects `/system/bin/su` directly there.
 
 For a local build, download the `neko-arm64` artifact from a neko.yml run (or
-run that workflow manually) and place its four `.so` files into
-`manager/app/src/main/jniLibs/arm64-v8a`. Then:
+run that workflow manually). Place all five `.so` files in
+`manager/app/src/main/jniLibs/arm64-v8a`. The bootstrap installer runs ncore's
+`install` command, which copies the sibling `libsu.so` from the app lib
+directory to `/data/adb/su`. Then:
 
 ```sh
 cd manager

@@ -59,6 +59,7 @@ typeof(security_compute_av_user) *nksu_security_compute_av_user;
 #endif
 typeof(vfs_mkdir) *nksu_vfs_mkdir;
 typeof(vfs_unlink) *nksu_vfs_unlink;
+typeof(notify_change) *nksu_notify_change;
 typeof(lookup_one_len) *nksu_lookup_one_len;
 typeof(iterate_dir) *nksu_iterate_dir;
 typeof(__vfs_setxattr_noperm) *nksu___vfs_setxattr_noperm;
@@ -200,6 +201,7 @@ int nksu_symbol_compat_init(void)
 #endif
 	NKSU_RESOLVE(nksu_vfs_mkdir, "vfs_mkdir");
 	NKSU_RESOLVE(nksu_vfs_unlink, "vfs_unlink");
+	NKSU_RESOLVE(nksu_notify_change, "notify_change");
 	NKSU_RESOLVE(nksu_lookup_one_len, "lookup_one_len");
 	NKSU_RESOLVE(nksu_iterate_dir, "iterate_dir");
 	NKSU_RESOLVE(nksu___vfs_setxattr_noperm, "__vfs_setxattr_noperm");
@@ -317,6 +319,7 @@ void nksu_symbol_compat_exit(void)
 #endif
 	nksu_vfs_mkdir = NULL;
 	nksu_vfs_unlink = NULL;
+	nksu_notify_change = NULL;
 	nksu_lookup_one_len = NULL;
 	nksu_iterate_dir = NULL;
 	nksu___vfs_setxattr_noperm = NULL;
