@@ -16,6 +16,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -203,14 +204,74 @@ void wait_for_services_stopped() {
 
 } // namespace
 
-// Module scripts and everything they spawn run in init_task's process group
-// (pgrp 0, via detach_process_group). Stale daemons from the previous userspace
-// session stay there after init services stop, so kill them before post-fs-data
-// starts fresh copies (otherwise monitors/sockets/pidfiles collide).
-// shortcut: only catches ncore's pgrp-0 script tree; a daemon that calls
-// setsid() escapes, move to a dedicated cgroup if a module does that.
+// Module scripts and everything they spawn carry the marker environment and
+// run from /data/adb/modules. Cold-boot children additionally sit in init's
+// pgrp 0, while soft-reboot children live in the per-command su session.
+// Kill all of them before post-fs-data starts fresh copies so monitors,
+// sockets and pidfiles do not collide with the previous userspace session.
+// shortcut: a daemon that execs with a cleared environment, chdirs away and
+// calls setsid() can escape; switch to a dedicated cgroup if that shows up.
 void kill_stale_module_processes() {
-    std::vector<pid_t> pids;
+    struct ProcInfo {
+        pid_t pid;
+        pid_t sid;
+        bool marked;
+    };
+
+    auto read_proc_file = [](const std::string &path) {
+        std::string out;
+        int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            return out;
+        char buf[4096];
+        for (;;) {
+            ssize_t n = read(fd, buf, sizeof(buf));
+            if (n > 0) {
+                out.append(buf, static_cast<size_t>(n));
+                if (out.size() >= (1U << 20))
+                    break;
+            } else if (n == 0) {
+                break;
+            } else if (errno != EINTR) {
+                break;
+            }
+        }
+        close(fd);
+        return out;
+    };
+    auto environ_has = [](const std::string &env, const std::string &key) {
+        size_t pos = 0;
+        while (pos < env.size()) {
+            size_t end = env.find('\0', pos);
+            if (end == std::string::npos)
+                end = env.size();
+            if (end - pos >= key.size() &&
+                env.compare(pos, key.size(), key) == 0)
+                return true;
+            pos = end + 1;
+        }
+        return false;
+    };
+    auto under_module_path = [](const std::string &path) {
+        return starts_with(path, "/data/adb/modules/") ||
+               starts_with(path, "/data/adb/modules_update/") ||
+               starts_with(path, "/data/adb/post-fs-data.d") ||
+               starts_with(path, "/data/adb/service.d");
+    };
+    auto cmdline_has_module_path = [&](const std::string &cmdline) {
+        size_t pos = 0;
+        while (pos < cmdline.size()) {
+            size_t end = cmdline.find('\0', pos);
+            if (end == std::string::npos)
+                end = cmdline.size();
+            if (under_module_path(cmdline.substr(pos, end - pos)))
+                return true;
+            pos = end + 1;
+        }
+        return false;
+    };
+
+    std::vector<ProcInfo> procs;
     DIR *dir = opendir("/proc");
     if (!dir)
         return;
@@ -222,17 +283,11 @@ void kill_stale_module_processes() {
             continue;
 
         std::string proc = std::string("/proc/") + ent->d_name;
-        int fd = open((proc + "/stat").c_str(), O_RDONLY | O_CLOEXEC);
-        if (fd < 0)
+        std::string stat = read_proc_file(proc + "/stat");
+        if (stat.empty())
             continue;
-        char buf[512];
-        ssize_t n = read(fd, buf, sizeof(buf) - 1);
-        close(fd);
-        if (n <= 0)
-            continue;
-        buf[n] = '\0';
-        const char *comm_start = strchr(buf, '(');
-        const char *comm_end = strrchr(buf, ')');
+        const char *comm_start = strchr(stat.c_str(), '(');
+        const char *comm_end = strrchr(stat.c_str(), ')');
         if (!comm_start || !comm_end || comm_end <= comm_start)
             continue;
         std::string comm(comm_start + 1, static_cast<size_t>(comm_end - comm_start - 1));
@@ -240,24 +295,46 @@ void kill_stale_module_processes() {
             continue;
         char state = 0;
         int pgrp = -1;
-        if (sscanf(comm_end + 1, " %c %*d %d", &state, &pgrp) != 2)
+        int sid = -1;
+        if (sscanf(comm_end + 1, " %c %*d %d %d", &state, &pgrp, &sid) != 3)
             continue;
-        if (pgrp != 0 || state == 'Z' || state == 'X')
+        if (state == 'Z' || state == 'X')
             continue;
+        std::string cmdline = read_proc_file(proc + "/cmdline");
+        if (cmdline.empty())
+            continue; // kernel thread
 
-        // Skip kernel threads.
-        fd = open((proc + "/cmdline").c_str(), O_RDONLY | O_CLOEXEC);
-        if (fd < 0)
-            continue;
-        n = read(fd, buf, sizeof(buf));
-        close(fd);
-        if (n <= 0)
-            continue;
+        std::string env = read_proc_file(proc + "/environ");
+        char link[512];
+        ssize_t n = readlink((proc + "/exe").c_str(), link, sizeof(link) - 1);
+        std::string exe;
+        if (n > 0)
+            exe.assign(link, static_cast<size_t>(n));
+        n = readlink((proc + "/cwd").c_str(), link, sizeof(link) - 1);
+        std::string cwd;
+        if (n > 0)
+            cwd.assign(link, static_cast<size_t>(n));
 
-        pids.push_back(pid);
+        bool marked = pgrp == 0 || environ_has(env, "NKSU_MODULE_PROCESS=") ||
+                      environ_has(env, "KSU_MODULE=") ||
+                      environ_has(env, "ASH_STANDALONE=") ||
+                      under_module_path(exe) || under_module_path(cwd) ||
+                      cmdline_has_module_path(cmdline);
+        procs.push_back({pid, static_cast<pid_t>(sid), marked});
     }
     closedir(dir);
 
+    std::set<pid_t> stale_sessions;
+    pid_t self_sid = getsid(0);
+    for (const auto &p : procs) {
+        if (p.marked && p.sid > 0 && p.sid != self_sid)
+            stale_sessions.insert(p.sid);
+    }
+    std::vector<pid_t> pids;
+    for (const auto &p : procs) {
+        if (p.marked || stale_sessions.count(p.sid))
+            pids.push_back(p.pid);
+    }
     if (pids.empty())
         return;
 
