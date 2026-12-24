@@ -7,11 +7,14 @@
 #include "system_utils.hpp"
 #include "util.hpp"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <chrono>
+#include <csignal>
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -28,18 +31,26 @@ using detail::wait_pid_status;
 using detail::wait_status_success;
 
 // Detach from the caller and run in init's mount namespace. Returns false in
-// the parent so `ncore soft-reboot` returns immediately to the manager.
+// the parent so `ncore soft-reboot` returns immediately to the manager.  The
+// parent waits until the daemon is fully configured and detached, matching
+// ksud's daemonize flow.
 bool daemonize() {
-    detach_process_group(true);
-    switch_mnt_ns(1);
-    if (chdir("/") != 0)
-        throw std::runtime_error("failed to chdir to /: " + std::string(strerror(errno)));
-
     pid_t pid = fork();
     if (pid < 0)
         throw std::runtime_error("fork failed: " + std::string(strerror(errno)));
-    if (pid > 0)
+    if (pid > 0) {
+        int status = wait_pid_status(pid);
+        if (!wait_status_success(status))
+            throw std::runtime_error("soft reboot daemon failed to start: " +
+                                     format_wait_status(status));
         return false;
+    }
+
+    detach_process_group(true);
+    switch_cgroups();
+    switch_mnt_ns(1);
+    if (chdir("/") != 0)
+        throw std::runtime_error("failed to chdir to /: " + std::string(strerror(errno)));
 
     int devnull = open("/dev/null", O_RDWR | O_CLOEXEC);
     if (devnull < 0)
@@ -53,6 +64,12 @@ bool daemonize() {
     }
     if (devnull > STDERR_FILENO)
         close(devnull);
+
+    pid = fork();
+    if (pid < 0)
+        throw std::runtime_error("fork failed: " + std::string(strerror(errno)));
+    if (pid > 0)
+        _exit(0);
     return true;
 }
 
@@ -80,11 +97,71 @@ void reset_boot_completed() {
     }
 }
 
+bool is_pid_entry(const char *name) {
+    if (!name || !*name)
+        return false;
+    for (const char *p = name; *p; p++) {
+        if (*p < '0' || *p > '9')
+            return false;
+    }
+    return true;
+}
+
+// A zombie still has a /proc entry but no longer holds binder services or files.
+bool pid_is_zombie(const std::string &pid) {
+    std::string path = "/proc/" + pid + "/stat";
+    int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return true;
+    char buf[512];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0)
+        return true;
+    buf[n] = '\0';
+    const char *paren = strrchr(buf, ')');
+    if (!paren || paren[1] != ' ')
+        return false;
+    char state = paren[2];
+    return state == 'Z' || state == 'X';
+}
+
+// Matches KernelSU's waitsys check: do not run post-fs-data while the old
+// system_server is still alive and tearing down.
+bool system_server_alive() {
+    DIR *dir = opendir("/proc");
+    if (!dir)
+        return false;
+    bool alive = false;
+    while (dirent *ent = readdir(dir)) {
+        if (!is_pid_entry(ent->d_name))
+            continue;
+        std::string path = std::string("/proc/") + ent->d_name + "/comm";
+        int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            continue;
+        char comm[64];
+        ssize_t n = read(fd, comm, sizeof(comm) - 1);
+        close(fd);
+        if (n <= 0)
+            continue;
+        comm[n] = '\0';
+        while (n > 0 && (comm[n - 1] == '\n' || comm[n - 1] == '\r'))
+            comm[--n] = '\0';
+        if (strcmp(comm, "system_server") == 0 && !pid_is_zombie(ent->d_name)) {
+            alive = true;
+            break;
+        }
+    }
+    closedir(dir);
+    return alive;
+}
+
 void wait_for_boot_completed() {
     auto deadline = std::chrono::steady_clock::now() + kSoftRebootBootTimeout;
     for (;;) {
         auto value = getprop("sys.boot_completed");
-        if (!value || *value != "0") {
+        if (value && !value->empty() && *value != "0") {
             LOGI("boot completed");
             return;
         }
@@ -94,8 +171,8 @@ void wait_for_boot_completed() {
     }
 }
 
-// `stop` sets ctl.stop for netd/surfaceflinger/audioserver/zygote (and
-// zygote_secondary when present). Wait for all of them to reach stopped.
+// `stop` sets ctl.stop for every service; wait for the default services and the
+// old /system_server process to actually exit before post-fs-data runs again.
 void wait_for_services_stopped() {
     std::vector<std::string> services = {"netd", "surfaceflinger", "audioserver", "zygote"};
     std::string zygote_cfg = getprop("ro.zygote").value_or("");
@@ -111,6 +188,8 @@ void wait_for_services_stopped() {
             if (state && !state->empty() && *state != "stopped")
                 pending.push_back(name + "=" + *state);
         }
+        if (system_server_alive())
+            pending.push_back("system_server");
         if (pending.empty()) {
             LOGI("all default services stopped");
             return;
@@ -123,6 +202,85 @@ void wait_for_services_stopped() {
 }
 
 } // namespace
+
+// Module scripts and everything they spawn run in init_task's process group
+// (pgrp 0, via detach_process_group). Stale daemons from the previous userspace
+// session stay there after init services stop, so kill them before post-fs-data
+// starts fresh copies (otherwise monitors/sockets/pidfiles collide).
+// shortcut: only catches ncore's pgrp-0 script tree; a daemon that calls
+// setsid() escapes, move to a dedicated cgroup if a module does that.
+void kill_stale_module_processes() {
+    std::vector<pid_t> pids;
+    DIR *dir = opendir("/proc");
+    if (!dir)
+        return;
+    while (dirent *ent = readdir(dir)) {
+        if (!is_pid_entry(ent->d_name))
+            continue;
+        pid_t pid = static_cast<pid_t>(strtol(ent->d_name, nullptr, 10));
+        if (pid <= 1 || pid == getpid())
+            continue;
+
+        std::string proc = std::string("/proc/") + ent->d_name;
+        int fd = open((proc + "/stat").c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            continue;
+        char buf[512];
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
+        close(fd);
+        if (n <= 0)
+            continue;
+        buf[n] = '\0';
+        const char *comm_start = strchr(buf, '(');
+        const char *comm_end = strrchr(buf, ')');
+        if (!comm_start || !comm_end || comm_end <= comm_start)
+            continue;
+        std::string comm(comm_start + 1, static_cast<size_t>(comm_end - comm_start - 1));
+        if (comm == "init")
+            continue;
+        char state = 0;
+        int pgrp = -1;
+        if (sscanf(comm_end + 1, " %c %*d %d", &state, &pgrp) != 2)
+            continue;
+        if (pgrp != 0 || state == 'Z' || state == 'X')
+            continue;
+
+        // Skip kernel threads.
+        fd = open((proc + "/cmdline").c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            continue;
+        n = read(fd, buf, sizeof(buf));
+        close(fd);
+        if (n <= 0)
+            continue;
+
+        pids.push_back(pid);
+    }
+    closedir(dir);
+
+    if (pids.empty())
+        return;
+
+    for (pid_t pid : pids)
+        (void)::kill(pid, SIGTERM);
+    for (int i = 0; i < 50; i++) {
+        bool alive = false;
+        for (pid_t pid : pids) {
+            if (!pid_is_zombie(std::to_string(pid))) {
+                alive = true;
+                break;
+            }
+        }
+        if (!alive)
+            break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    for (pid_t pid : pids) {
+        if (!pid_is_zombie(std::to_string(pid)))
+            (void)::kill(pid, SIGKILL);
+    }
+    LOGI("stopped %zu stale module process(es)", pids.size());
+}
 
 void soft_reboot() {
     if (!daemonize())
@@ -153,6 +311,8 @@ void soft_reboot() {
     } catch (const std::exception &e) {
         LOGW("wait for services to stop failed: %s", e.what());
     }
+
+    kill_stale_module_processes();
 
     LOGI("post-fs-data");
     on_post_fs_data();
