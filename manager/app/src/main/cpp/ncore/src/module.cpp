@@ -235,6 +235,9 @@ pid_t spawn_process(const SpawnSpec &spec) {
         envp.push_back(const_cast<char *>(s.c_str()));
     envp.push_back(nullptr);
 
+    if (spec.script_pre_exec)
+        ensure_module_cgroup();
+
     int pipefd[2];
 #ifdef O_CLOEXEC
     if (::pipe2(pipefd, O_CLOEXEC) != 0)
@@ -265,6 +268,7 @@ pid_t spawn_process(const SpawnSpec &spec) {
         if (!child_err && spec.script_pre_exec) {
             detach_process_group(true);
             switch_cgroups();
+            enter_module_cgroup();
         }
         if (!child_err && spec.ignore_sigpipe)
             ::signal(SIGPIPE, SIG_IGN);

@@ -11,6 +11,8 @@ void ensure_binary(const std::string &path, const void *data, size_t size,
 
 void switch_mnt_ns(int pid);
 void switch_cgroups();
+void ensure_module_cgroup();
+void enter_module_cgroup();
 void set_umask(uint32_t mask);
 bool has_magisk();
 void detach_process_group(bool use_init_pgrp);

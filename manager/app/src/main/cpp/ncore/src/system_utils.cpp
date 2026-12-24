@@ -79,6 +79,30 @@ void switch_cgroups() {
         switch_cgroup("/dev/memcg/apps", pid);
 }
 
+void ensure_module_cgroup() {
+    if (mkdir(kModuleCgroupPath, 0755) == 0) {
+        (void)chmod(kModuleCgroupPath, 0755);
+        return;
+    }
+    if (errno != EEXIST)
+        LOGW("create module cgroup %s failed: %s", kModuleCgroupPath, strerror(errno));
+}
+
+void enter_module_cgroup() {
+    std::string path = path_join(kModuleCgroupPath, "cgroup.procs");
+    int fd = open(path.c_str(), O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        LOGW("open %s failed: %s", path.c_str(), strerror(errno));
+        return;
+    }
+    std::string data = std::to_string(getpid());
+    ssize_t n = write(fd, data.data(), data.size());
+    int err = errno;
+    close(fd);
+    if (n != static_cast<ssize_t>(data.size()))
+        LOGW("move pid %d to module cgroup failed: %s", getpid(), strerror(err));
+}
+
 void set_umask(uint32_t mask) { umask(mask); }
 
 bool has_magisk() {

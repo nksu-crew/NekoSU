@@ -204,13 +204,10 @@ void wait_for_services_stopped() {
 
 } // namespace
 
-// Module scripts and everything they spawn carry the marker environment and
-// run from /data/adb/modules. Cold-boot children additionally sit in init's
-// pgrp 0, while soft-reboot children live in the per-command su session.
-// Kill all of them before post-fs-data starts fresh copies so monitors,
-// sockets and pidfiles do not collide with the previous userspace session.
-// shortcut: a daemon that execs with a cleared environment, chdirs away and
-// calls setsid() can escape; switch to a dedicated cgroup if that shows up.
+// Module scripts and everything they spawn are placed in the dedicated
+// /sys/fs/cgroup/nksu cgroup, so killing them does not depend on pgrp/session,
+// cwd or environment. The remaining checks are fallback for leftover daemons
+// started before the cgroup existed or if cgroup setup was unavailable.
 void kill_stale_module_processes() {
     struct ProcInfo {
         pid_t pid;
@@ -271,6 +268,24 @@ void kill_stale_module_processes() {
         return false;
     };
 
+    std::set<pid_t> cgroup_pids;
+    {
+        std::string content = read_proc_file(path_join(kModuleCgroupPath, "cgroup.procs"));
+        size_t pos = 0;
+        while (pos < content.size()) {
+            size_t end = content.find('\n', pos);
+            if (end == std::string::npos)
+                end = content.size();
+            std::string line = content.substr(pos, end - pos);
+            pos = end + 1;
+            if (line.empty())
+                continue;
+            pid_t pid = static_cast<pid_t>(strtol(line.c_str(), nullptr, 10));
+            if (pid > 1)
+                cgroup_pids.insert(pid);
+        }
+    }
+
     std::vector<ProcInfo> procs;
     DIR *dir = opendir("/proc");
     if (!dir)
@@ -315,7 +330,8 @@ void kill_stale_module_processes() {
         if (n > 0)
             cwd.assign(link, static_cast<size_t>(n));
 
-        bool marked = pgrp == 0 || environ_has(env, "NKSU_MODULE_PROCESS=") ||
+        bool marked = cgroup_pids.count(pid) || pgrp == 0 ||
+                      environ_has(env, "NKSU_MODULE_PROCESS=") ||
                       environ_has(env, "KSU_MODULE=") ||
                       environ_has(env, "ASH_STANDALONE=") ||
                       under_module_path(exe) || under_module_path(cwd) ||

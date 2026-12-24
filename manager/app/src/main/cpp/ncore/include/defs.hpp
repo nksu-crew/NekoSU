@@ -32,6 +32,8 @@ inline constexpr const char *kHotInstallTrashDir = "/data/adb/nksu/hot_install_t
 inline constexpr const char *kPreinitDirVold = "/metadata/vold/nksu/";
 inline constexpr const char *kPreinitDirWatchdog = "/metadata/watchdog/nksu/";
 inline constexpr const char *kPreinitDirDefault = "/metadata/nksu/";
+inline constexpr const char *kModuleCgroupPath = "/sys/fs/cgroup/nksu";
+
 inline constexpr const char *kMetadataFileCon = "u:object_r:metadata_file:s0";
 inline constexpr const char *kVoldMetadataFileCon = "u:object_r:vold_metadata_file:s0";
 inline constexpr const char *kPreinitSubdir = "preinit";
