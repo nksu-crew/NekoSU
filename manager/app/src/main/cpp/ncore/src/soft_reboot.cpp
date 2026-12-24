@@ -205,9 +205,9 @@ void wait_for_services_stopped() {
 } // namespace
 
 // Module scripts and everything they spawn are placed in the dedicated
-// /sys/fs/cgroup/nksu cgroup, so killing them does not depend on pgrp/session,
-// cwd or environment. The remaining checks are fallback for leftover daemons
-// started before the cgroup existed or if cgroup setup was unavailable.
+// /sys/fs/cgroup/nksu cgroup, so killing them does not depend on environment,
+// cwd or pgrp. The remaining checks are fallback for leftover daemons started
+// before the cgroup existed or if cgroup setup was unavailable.
 void kill_stale_module_processes() {
     struct ProcInfo {
         pid_t pid;
@@ -235,19 +235,6 @@ void kill_stale_module_processes() {
         }
         close(fd);
         return out;
-    };
-    auto environ_has = [](const std::string &env, const std::string &key) {
-        size_t pos = 0;
-        while (pos < env.size()) {
-            size_t end = env.find('\0', pos);
-            if (end == std::string::npos)
-                end = env.size();
-            if (end - pos >= key.size() &&
-                env.compare(pos, key.size(), key) == 0)
-                return true;
-            pos = end + 1;
-        }
-        return false;
     };
     auto under_module_path = [](const std::string &path) {
         return starts_with(path, "/data/adb/modules/") ||
@@ -319,7 +306,6 @@ void kill_stale_module_processes() {
         if (cmdline.empty())
             continue; // kernel thread
 
-        std::string env = read_proc_file(proc + "/environ");
         char link[512];
         ssize_t n = readlink((proc + "/exe").c_str(), link, sizeof(link) - 1);
         std::string exe;
@@ -331,9 +317,6 @@ void kill_stale_module_processes() {
             cwd.assign(link, static_cast<size_t>(n));
 
         bool marked = cgroup_pids.count(pid) || pgrp == 0 ||
-                      environ_has(env, "NKSU_MODULE_PROCESS=") ||
-                      environ_has(env, "KSU_MODULE=") ||
-                      environ_has(env, "ASH_STANDALONE=") ||
                       under_module_path(exe) || under_module_path(cwd) ||
                       cmdline_has_module_path(cmdline);
         procs.push_back({pid, static_cast<pid_t>(sid), marked});

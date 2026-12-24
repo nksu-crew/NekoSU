@@ -621,7 +621,6 @@ get_common_script_envs(const std::optional<std::string> &module_id) {
 
     std::vector<std::pair<std::string, std::string>> envs;
     envs.emplace_back("ASH_STANDALONE", "1");
-    envs.emplace_back("NKSU_MODULE_PROCESS", "1");
     envs.emplace_back("KSU", "true");
     envs.emplace_back("KSU_KERNEL_VER_CODE", "30000");
     envs.emplace_back("KSU_VER_CODE", std::to_string(version_code()));
