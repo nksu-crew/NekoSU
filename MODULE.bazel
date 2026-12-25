@@ -209,7 +209,7 @@ maven.install(
     ],
     known_contributing_modules = ["protobuf"],
     repositories = [
-        "https://maven.google.com",
+        "https://dl.google.com/dl/android/maven2",
         "https://repo1.maven.org/maven2",
     ],
     use_starlark_android_rules = True,
@@ -281,7 +281,7 @@ maven.install(
 maven.install(
     name = "r8_maven",
     artifacts = ["com.android.tools:r8:9.6.3"],
-    repositories = ["https://maven.google.com"],
+    repositories = ["https://dl.google.com/dl/android/maven2"],
 )
 
 maven.override(
