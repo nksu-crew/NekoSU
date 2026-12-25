@@ -28,12 +28,7 @@ val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 fun rememberPageBackdrop(): LayerBackdrop? {
     if (!LocalCouiBlurEnabled.current || !isRuntimeShaderSupported()) return null
     val background = COUITheme.colorScheme.backgroundWithCard
-    return rememberLayerBackdrop(
-        onDraw = {
-            drawRect(background)
-            drawContent()
-        },
-    )
+    return rememberLayerBackdrop(backgroundColor = background)
 }
 
 @Composable
