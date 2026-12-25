@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <div align="center">
-  <img src="../manager/app/src/main/res/drawable-nodpi/ic_launcher_image.png" alt="NekoSU icon" width="128">
+  <img src="../asset/6018.png" alt="NekoSU icon" width="128">
 
   <h1>NekoSU</h1>
 
