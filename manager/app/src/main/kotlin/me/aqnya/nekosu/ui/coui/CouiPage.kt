@@ -52,7 +52,6 @@ import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
-import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Back
@@ -170,7 +169,6 @@ fun CouiPageScaffold(
             CompositionLocalProvider(
                 LocalPageBackdrop provides backdrop,
                 LocalPopupMaterialBlur provides popupBlur,
-                LocalPanelMaterialBlur provides popupBlur,
             ) {
                 content(scope)
             }
@@ -263,7 +261,7 @@ fun CouiPageTopBar(
             {
                 TopAppBarGlow(
                     backdrop = backdrop,
-                    scrollOffsetPx = { scrollBehavior.state.glowScrollOffsetPx },
+                    scrollOffsetPx = scrollBehavior.state.glowScrollOffsetPx,
                     isDark = colors.isDark,
                     baseColor = colors.backgroundWithCard,
                     enabled = true,
