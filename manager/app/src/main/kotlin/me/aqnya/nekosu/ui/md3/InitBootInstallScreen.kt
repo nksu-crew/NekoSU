@@ -32,13 +32,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
+import me.aqnya.nekosu.data.Reboot
+import me.aqnya.nekosu.data.RebootTarget
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
@@ -65,6 +69,7 @@ internal fun Md3InitBootInstallScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) viewModel.setLocalKo(uri)
         }
+    val scope = rememberCoroutineScope()
 
     fun leave() {
         if (session.running) return
@@ -72,12 +77,23 @@ internal fun Md3InitBootInstallScreen(
         onBack()
     }
 
+    fun reboot() {
+        if (session.running) return
+        scope.launch { Reboot.perform(RebootTarget.SYSTEM) }
+    }
+
     if (session.running || session.log.isNotEmpty()) {
         Md3LogScreen(
             title = md3LogTitleOf(session),
             text = session.log,
             running = session.running,
-            onExit = { leave() },
+            onExit = {
+                if (session.success == true && state.selectedMethodIndex == 0) {
+                    reboot()
+                } else {
+                    leave()
+                }
+            },
             modifier = modifier,
             saveFileNamePrefix = "NekoSU_init_boot",
         )

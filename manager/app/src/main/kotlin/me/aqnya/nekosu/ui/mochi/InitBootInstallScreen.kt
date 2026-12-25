@@ -60,7 +60,6 @@ fun InitBootInstallScreen(
 
     fun reboot() {
         if (session.running) return
-        viewModel.dismissSession()
         scope.launch { Reboot.perform(RebootTarget.SYSTEM) }
     }
 
