@@ -32,21 +32,6 @@ C++ 与 Rust 实现的用户态组件承担。
 错误都会明确暴露，而不是被静默忽略。内核模块通过动态符号解析访问未导出符号，
 因此 `nksu` 可以直接通过 `insmod` 加载，无需依赖用户态工具。
 
-## 组件构成
-
-| 组件 | 位置 | 说明 |
-| --- | --- | --- |
-| 管理器 | `manager/app` | Jetpack Compose Android 应用（Mochi / Material 3 界面） |
-| 用户态运行时 | `manager/app/src/main/cpp/ncore` | C++ 运行时（`libncore.so`），负责模块生命周期、`su` 策略与设备初始化 |
-| JNI 桥接层 | `manager/app/src/main/cpp/jni` | 连接内核控制通道与启动镜像修补器的原生桥（`libneko.so`） |
-| 启动镜像修补器 | `manager/boot` | 基于 `bootparse` 的 Rust `init_boot` 修补程序（`libboot.so`） |
-| 内核模块 | `kernel` | 通过 Kbuild 构建的 GKI 树外模块（`nksu.ko`） |
-| 共享 UAPI | `uapi` | 内核与用户态运行时共用的头文件 |
-
-完整的目录结构请参阅
-[docs/RepositoryLayout.md](RepositoryLayout.md)，管理器架构说明请参阅
-[docs/ManagerArchitecture.md](ManagerArchitecture.md)。
-
 ## 环境要求
 
 - Android 12 及以上（`minSdk 31`）

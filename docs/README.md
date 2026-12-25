@@ -35,21 +35,6 @@ design: failures are reported explicitly rather than silently ignored. The
 kernel module resolves unexported symbols dynamically so that `nksu` can be
 loaded with `insmod` without relying on the userspace tool.
 
-## Components
-
-| Component | Location | Description |
-| --- | --- | --- |
-| Manager | `manager/app` | Jetpack Compose Android application (Mochi / Material 3 UI) |
-| Userspace runtime | `manager/app/src/main/cpp/ncore` | C++ runtime (`libncore.so`) for module lifecycle, `su` policy, and device setup |
-| JNI bridge | `manager/app/src/main/cpp/jni` | Native bridge (`libneko.so`) to the kernel control channel and boot patcher |
-| Boot patcher | `manager/boot` | Rust `init_boot` image patcher (`libboot.so`) built on `bootparse` |
-| Kernel module | `kernel` | GKI out-of-tree module (`nksu.ko`) built through Kbuild |
-| Shared UAPI | `uapi` | Headers shared by the kernel and userspace runtime |
-
-For a detailed directory breakdown, see
-[docs/RepositoryLayout.md](RepositoryLayout.md). Architecture notes for the
-manager are in [docs/ManagerArchitecture.md](ManagerArchitecture.md).
-
 ## Requirements
 
 - Android 12 or newer (`minSdk 31`)
