@@ -128,7 +128,7 @@ fun SettingsScreen(
         if (status.phase == NekoStatus.Phase.Active) {
             item(key = "features") {
                 CouiSection {
-                    CouiKernelFeatureSection()
+                    item { CouiKernelFeatureSection() }
                 }
             }
         }
