@@ -6,7 +6,8 @@
     android:versionCode="{{VERSION_CODE}}"
     android:versionName="{{VERSION_NAME}}">
 
-    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="37" />
+    <!-- coui-blur declares minSdk 33 for RuntimeShader; the app gates all blur paths on isRuntimeShaderSupported(). -->
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="37" tools:overrideLibrary="io.github.suqi8.coui.kmp.blur" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
