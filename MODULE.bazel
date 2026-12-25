@@ -178,7 +178,7 @@ maven.install(
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate:2.9.6",
         "org.jetbrains.androidx.savedstate:savedstate:1.4.0",
         "org.jetbrains.androidx.savedstate:savedstate-compose:1.4.0",
-        "org.jetbrains.compose.animation:animation:1.11.1",
+        "org.jetbrains.compose.animation:animation:1.13.0",
         "org.jetbrains.compose.animation:animation-core:1.13.0",
         "org.jetbrains.compose.annotation-internal:annotation:1.11.1",
         "org.jetbrains.compose.collection-internal:collection:1.11.1",
