@@ -259,6 +259,7 @@
     <string name="theme_ui_title">Interface theme</string>
     <string name="theme_ui_mochi">Mochi</string>
     <string name="theme_ui_material3">Material 3</string>
+    <string name="theme_ui_coui">COUI</string>
     <string name="theme_md3_section_palette">Material 3 Palette</string>
     <string name="theme_md3_dark_mode">Color mode</string>
     <string name="theme_md3_dark_mode_system">Follow system</string>

@@ -10,6 +10,7 @@ import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.registry.RepoModule
+import me.aqnya.nekosu.ui.coui.CouiRouteGraph
 import me.aqnya.nekosu.ui.md3.Md3RouteGraph
 import me.aqnya.nekosu.ui.mochi.MochiRouteGraph
 import me.aqnya.nekosu.ui.viewmodel.AppViewModel
@@ -69,6 +70,28 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus>? = null) {
 
             AppTheme.Material3 -> {
                 Md3RouteGraph(
+                    route = route,
+                    navigator = navigator,
+                    phase = state.status.phase,
+                    grantedCount = grantedCount,
+                    moduleUpdateCount = state.moduleUpdateCount,
+                    showBadges = appearance.tabBadge,
+                    moduleReloadEvents = moduleReloadEvents,
+                    onOpenGroup = onOpenGroup,
+                    onOpenModule = onOpenModule,
+                    onOpenRepo = onOpenRepo,
+                    onOpenInstall = onOpenInstall,
+                    onOpenModuleAction = onOpenModuleAction,
+                    onOpenInstaller = onOpenInstaller,
+                    onOpenTheme = onOpenTheme,
+                    onOpenAbout = onOpenAbout,
+                    onOpenOpenSource = onOpenOpenSource,
+                    onModuleReload = onModuleReload,
+                )
+            }
+
+            AppTheme.Coui -> {
+                CouiRouteGraph(
                     route = route,
                     navigator = navigator,
                     phase = state.status.phase,

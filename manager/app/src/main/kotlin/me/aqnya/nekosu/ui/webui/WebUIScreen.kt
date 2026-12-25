@@ -350,7 +350,7 @@ private fun JsDialogHost(
 ) {
     val confirm = stringResource(android.R.string.ok)
     val cancel = stringResource(android.R.string.cancel)
-    val isMd3 = LocalAppTheme.current == AppTheme.Material3
+    val isMd3 = LocalAppTheme.current != AppTheme.Mochi
     when (dialog) {
         is JsDialog.Alert -> {
             if (isMd3) {

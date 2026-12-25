@@ -22,6 +22,7 @@ enum class GlassStyle {
 enum class AppTheme {
     Mochi,
     Material3,
+    Coui,
     ;
 
     companion object {

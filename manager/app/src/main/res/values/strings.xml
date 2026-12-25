@@ -276,6 +276,7 @@
     <string name="theme_ui_title">界面主题</string>
     <string name="theme_ui_mochi">Mochi</string>
     <string name="theme_ui_material3">Material 3</string>
+    <string name="theme_ui_coui">COUI</string>
     <string name="theme_md3_section_palette">Material 3 配色</string>
     <string name="theme_md3_dark_mode">深色模式</string>
     <string name="theme_md3_dark_mode_system">跟随系统</string>

@@ -16,7 +16,7 @@ object MonetColorsProvider {
 
     @Composable
     fun UpdateCss() {
-        val isMd3 = LocalAppTheme.current == AppTheme.Material3
+        val isMd3 = LocalAppTheme.current != AppTheme.Mochi
         val colors =
             if (isMd3) {
                 val scheme = MaterialTheme.colorScheme

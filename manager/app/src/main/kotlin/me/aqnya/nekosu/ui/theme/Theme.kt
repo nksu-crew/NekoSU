@@ -9,6 +9,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.GlassStyle
 import me.aqnya.nekosu.data.TopBarStyle
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.theme.ColorSchemeMode
@@ -33,8 +36,51 @@ fun NekoSUTheme(content: @Composable () -> Unit) {
         when (appearance.theme) {
             AppTheme.Mochi -> MochiAppTheme(content)
             AppTheme.Material3 -> Md3AppTheme(content)
+            AppTheme.Coui -> CouiAppTheme(content)
         }
     }
+}
+
+/** The ColorOS 17 (COUI) theme backed by suqi8's COUI component library. */
+@Composable
+fun CouiAppTheme(content: @Composable () -> Unit) {
+    val viewModel = appViewModel<ThemeViewModel> { ThemeViewModel(it) }
+    val appearance by viewModel.state.collectAsState()
+    val controller =
+        remember(
+            appearance.md3DynamicColor,
+            appearance.md3DarkMode,
+            appearance.md3SeedColor,
+        ) {
+            val mode =
+                when (appearance.md3DarkMode) {
+                    me.aqnya.nekosu.data.Md3DarkMode.System ->
+                        if (appearance.md3DynamicColor) {
+                            CouiColorSchemeMode.MonetSystem
+                        } else {
+                            CouiColorSchemeMode.System
+                        }
+
+                    me.aqnya.nekosu.data.Md3DarkMode.Light ->
+                        if (appearance.md3DynamicColor) {
+                            CouiColorSchemeMode.MonetLight
+                        } else {
+                            CouiColorSchemeMode.Light
+                        }
+
+                    me.aqnya.nekosu.data.Md3DarkMode.Dark ->
+                        if (appearance.md3DynamicColor) {
+                            CouiColorSchemeMode.MonetDark
+                        } else {
+                            CouiColorSchemeMode.Dark
+                        }
+                }
+            CouiThemeController(
+                colorSchemeMode = mode,
+                keyColor = if (appearance.md3DynamicColor) null else androidx.compose.ui.graphics.Color(appearance.md3SeedColor),
+            )
+        }
+    CouiTheme(controller = controller) { content() }
 }
 
 /** The Mochi (MD3 Expressive) theme; also used by stand-alone screens that stay Mochi-styled. */
