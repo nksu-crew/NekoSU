@@ -178,13 +178,8 @@ maven.install(
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate:2.9.6",
         "org.jetbrains.androidx.savedstate:savedstate:1.4.0",
         "org.jetbrains.androidx.savedstate:savedstate-compose:1.4.0",
-        "org.jetbrains.compose.animation:animation:1.11.1",
-        "org.jetbrains.compose.animation:animation-core:1.13.0",
         "org.jetbrains.compose.annotation-internal:annotation:1.11.1",
         "org.jetbrains.compose.collection-internal:collection:1.11.1",
-        "org.jetbrains.compose.foundation:foundation:1.11.1",
-        "org.jetbrains.compose.foundation:foundation-layout:1.11.1",
-        "org.jetbrains.compose.material3:material3-window-size-class:1.9.0",
         "org.jetbrains.compose.runtime:runtime:1.13.0",
         "org.jetbrains.compose.runtime:runtime-saveable:1.13.0",
         "org.jetbrains.compose.ui:ui:1.13.0",
@@ -250,13 +245,8 @@ maven.install(
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate",
         "org.jetbrains.androidx.savedstate:savedstate",
         "org.jetbrains.androidx.savedstate:savedstate-compose",
-        "org.jetbrains.compose.animation:animation",
-        "org.jetbrains.compose.animation:animation-core",
         "org.jetbrains.compose.annotation-internal:annotation",
         "org.jetbrains.compose.collection-internal:collection",
-        "org.jetbrains.compose.foundation:foundation",
-        "org.jetbrains.compose.foundation:foundation-layout",
-        "org.jetbrains.compose.material3:material3-window-size-class",
         "org.jetbrains.compose.runtime:runtime",
         "org.jetbrains.compose.runtime:runtime-saveable",
         "org.jetbrains.compose.ui:ui",
@@ -272,6 +262,37 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-coroutines-core",
         "org.jetbrains.kotlinx:kotlinx-serialization-core",
         "org.jetbrains.skiko:skiko",
+    ]
+]
+
+# COUI's Android artifacts declare multiplatform JetBrains Compose metadata and
+# MaterialKolor dependencies.  The app already provides the Android Compose,
+# Material 3 and MaterialKolor classes directly; letting Coursier expand those
+# extra KMP variant graphs makes dependency resolution run out of memory.
+[
+    maven.amend_artifact(
+        coordinates = "io.github.suqi8.coui.kmp:" + a,
+        exclusions = [
+            "org.jetbrains.compose.foundation:foundation",
+            "org.jetbrains.compose.material3:material3-window-size-class",
+            "com.materialkolor:material-color-utilities",
+        ],
+    )
+    for a in [
+        "coui-blur",
+        "coui-blur-android",
+        "coui-core",
+        "coui-core-android",
+        "coui-icons",
+        "coui-icons-android",
+        "coui-preference",
+        "coui-preference-android",
+        "coui-shader",
+        "coui-shader-android",
+        "coui-squircle",
+        "coui-squircle-android",
+        "coui-ui",
+        "coui-ui-android",
     ]
 ]
 
