@@ -78,6 +78,7 @@ fun InitBootInstallScreen(
             },
             modifier = modifier,
             saveFileNamePrefix = "NekoSU_init_boot",
+            finishIsReboot = session.success == true && state.selectedMethodIndex == 0,
         )
         return
     }

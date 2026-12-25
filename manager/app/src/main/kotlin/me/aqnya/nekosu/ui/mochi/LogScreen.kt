@@ -50,6 +50,7 @@ fun LogScreen(
     mimeType: String = "text/plain",
     extraActions: @Composable () -> Unit = {},
     showCloseOnFinish: Boolean = true,
+    finishIsReboot: Boolean = false,
     trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -112,7 +113,8 @@ fun LogScreen(
         }
 
         if (!running && showCloseOnFinish) {
-            val closeLabel = stringResource(R.string.log_screen_close)
+            val closeLabel =
+                stringResource(if (finishIsReboot) R.string.module_install_reboot else R.string.log_screen_close)
             MochiIconButton(
                 onClick = onExit,
                 modifier =
@@ -123,7 +125,7 @@ fun LogScreen(
                         .semantics { contentDescription = closeLabel },
                 style = MochiButtonStyle.Filled,
             ) {
-                MochiIonicon("close-circle", size = 26.dp)
+                MochiIonicon(if (finishIsReboot) "power" else "close-circle", size = 26.dp)
             }
         }
 

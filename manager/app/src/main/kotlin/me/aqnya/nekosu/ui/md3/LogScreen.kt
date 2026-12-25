@@ -53,6 +53,7 @@ internal fun Md3LogScreen(
     mimeType: String = "text/plain",
     extraActions: @Composable () -> Unit = {},
     showCloseOnFinish: Boolean = true,
+    finishIsReboot: Boolean = false,
     trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -144,8 +145,8 @@ internal fun Md3LogScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 28.dp),
             ) {
                 Icon(
-                    imageVector = Icons.TwoTone.Close,
-                    contentDescription = stringResource(R.string.log_screen_close),
+                    imageVector = if (finishIsReboot) Icons.TwoTone.PowerSettingsNew else Icons.TwoTone.Close,
+                    contentDescription = stringResource(if (finishIsReboot) R.string.module_install_reboot else R.string.log_screen_close),
                 )
             }
         }
