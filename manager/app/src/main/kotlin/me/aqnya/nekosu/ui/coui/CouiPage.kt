@@ -47,6 +47,7 @@ import io.github.suqi8.coui.kmp.basic.TopAppBar
 import io.github.suqi8.coui.kmp.basic.TopAppBarDefaults
 import io.github.suqi8.coui.kmp.basic.TopAppBarSearchState
 import io.github.suqi8.coui.kmp.basic.VerticalScrollBar
+import io.github.suqi8.coui.kmp.basic.glowScrollOffsetPx
 import io.github.suqi8.coui.kmp.basic.rememberScrollBarAdapter
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
@@ -261,7 +262,7 @@ fun CouiPageTopBar(
             {
                 TopAppBarGlow(
                     backdrop = backdrop,
-                    scrollOffsetPx = scrollBehavior.state.glowScrollOffsetPx,
+                    scrollOffsetPx = scrollBehavior.glowScrollOffsetPx(),
                     isDark = colors.isDark,
                     baseColor = colors.backgroundWithCard,
                     enabled = true,

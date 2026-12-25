@@ -2,7 +2,6 @@ package me.aqnya.nekosu.ui.coui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Extension
@@ -18,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -264,9 +262,6 @@ private fun CouiMainTabs(
                     }
                 }
             }
-            io.github.suqi8.coui.kmp.basic.FloatingNavigationBarScrim(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            )
         }
     }
 }
