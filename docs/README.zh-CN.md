@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <div align="center">
+  <img src="../manager/app/src/main/res/drawable-nodpi/ic_launcher_image.png" alt="NekoSU 图标" width="128">
+
   <h1>NekoSU</h1>
 
   <p><strong>面向 Android 的内核级 root 实现。</strong><br>
