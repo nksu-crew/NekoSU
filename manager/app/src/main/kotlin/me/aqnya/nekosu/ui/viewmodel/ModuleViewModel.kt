@@ -56,7 +56,9 @@ sealed interface ImportPhase {
 sealed interface ModuleEvent {
     data object OpenInstall : ModuleEvent
 
-    data class OpenAction(val moduleId: String) : ModuleEvent
+    data class OpenAction(
+        val moduleId: String,
+    ) : ModuleEvent
 }
 
 data class ModuleUiState(

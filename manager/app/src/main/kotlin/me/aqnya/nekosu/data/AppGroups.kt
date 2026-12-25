@@ -106,6 +106,7 @@ fun buildSuperUserApps(
         }
     }
     val grouped = groupApps(base, rank)
+
     fun order(groups: List<AppGroup>): List<AppGroup> {
         val sorted =
             when (sort) {

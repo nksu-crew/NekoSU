@@ -35,7 +35,10 @@ object ModuleActionSession {
 
     private var job: Job? = null
 
-    fun start(moduleId: String, moduleName: String) {
+    fun start(
+        moduleId: String,
+        moduleName: String,
+    ) {
         if (job?.isActive == true) return
         _state.value =
             ModuleActionState(

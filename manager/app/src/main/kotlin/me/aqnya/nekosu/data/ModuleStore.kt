@@ -37,8 +37,10 @@ object ModuleStore {
 
     suspend fun runAction(id: String): Boolean = Ncore.moduleAction(id).exitCode == 0
 
-    suspend fun runActionStreaming(id: String, onLine: (String) -> Unit): RootShellResult =
-        Ncore.moduleActionStreaming(id, onLine)
+    suspend fun runActionStreaming(
+        id: String,
+        onLine: (String) -> Unit,
+    ): RootShellResult = Ncore.moduleActionStreaming(id, onLine)
 
     internal fun parse(raw: String): List<ModuleEntry> {
         val start = raw.indexOf('[')

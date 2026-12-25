@@ -21,8 +21,10 @@ class ModuleRepository(
 
     suspend fun runAction(id: String): Boolean = ModuleStore.runAction(id)
 
-    suspend fun runActionStreaming(id: String, onLine: (String) -> Unit): RootShellResult =
-        ModuleStore.runActionStreaming(id, onLine)
+    suspend fun runActionStreaming(
+        id: String,
+        onLine: (String) -> Unit,
+    ): RootShellResult = ModuleStore.runActionStreaming(id, onLine)
 
     suspend fun undoUninstall(id: String): Boolean = ModuleStore.undoUninstall(id)
 

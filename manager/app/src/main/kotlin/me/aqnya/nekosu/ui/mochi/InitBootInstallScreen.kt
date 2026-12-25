@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
+import me.aqnya.nekosu.data.Reboot
+import me.aqnya.nekosu.data.RebootTarget
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
@@ -46,10 +50,18 @@ fun InitBootInstallScreen(
             if (uri != null) viewModel.setLocalKo(uri)
         }
 
+    val scope = rememberCoroutineScope()
+
     fun leave() {
         if (session.running) return
         viewModel.dismissSession()
         onBack()
+    }
+
+    fun reboot() {
+        if (session.running) return
+        viewModel.dismissSession()
+        scope.launch { Reboot.perform(RebootTarget.SYSTEM) }
     }
 
     if (session.running || session.log.isNotEmpty()) {
@@ -57,7 +69,13 @@ fun InitBootInstallScreen(
             title = logTitleOf(session),
             text = session.log,
             running = session.running,
-            onExit = { leave() },
+            onExit = {
+                if (session.success == true && state.selectedMethodIndex == 0) {
+                    reboot()
+                } else {
+                    leave()
+                }
+            },
             modifier = modifier,
             saveFileNamePrefix = "NekoSU_init_boot",
         )
