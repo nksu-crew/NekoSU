@@ -2,7 +2,7 @@
 
 NekoSU's Android manager and userspace runtime.
 
-- `app/src/main/cpp/ncore/` — C++ userspace runtime ported from [KernelSU](https://github.com/tiann/KernelSU) (GPL-3.0-or-later).
+- `app/src/main/cpp/ncore/` — C++ userspace runtime.
   It talks to the kernel through the NekoSU UAPI ioctl interface (`uapi/ioctl.h`):
   - `include/` — public headers shared across the runtime subsystems
   - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, manager/ABX scanning, assets and system helpers
