@@ -10,16 +10,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.Color
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.GlassStyle
+import me.aqnya.nekosu.data.Md3ColorSpec
+import me.aqnya.nekosu.data.Md3DarkMode
+import me.aqnya.nekosu.data.Md3PaletteStyle
 import me.aqnya.nekosu.data.TopBarStyle
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode as MiuixColorSchemeMode
 import top.yukonga.miuix.kmp.theme.ThemeController as MiuixThemeController
 import ui.feice.mochi.theme.ColorSchemeMode
@@ -92,31 +98,63 @@ fun CouiAppTheme(content: @Composable () -> Unit) {
     CouiTheme(controller = controller) { content() }
 }
 
-/** The Miuix (HyperOS) theme with the classic MIUIX light/dark palette. */
+/** The Miuix (HyperOS) theme, following KSU's MIT theme controller and palette options. */
 @Composable
 fun MiuixAppTheme(content: @Composable () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
+    val viewModel = appViewModel<ThemeViewModel> { ThemeViewModel(it) }
+    val appearance by viewModel.state.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme =
+        when (appearance.md3DarkMode) {
+            Md3DarkMode.System -> systemDark
+            Md3DarkMode.Light -> false
+            Md3DarkMode.Dark -> true
+        }
+    val monet = appearance.md3DynamicColor
+    val mode =
+        when (appearance.md3DarkMode) {
+            Md3DarkMode.System -> if (monet) MiuixColorSchemeMode.MonetSystem else MiuixColorSchemeMode.System
+            Md3DarkMode.Light -> if (monet) MiuixColorSchemeMode.MonetLight else MiuixColorSchemeMode.Light
+            Md3DarkMode.Dark -> if (monet) MiuixColorSchemeMode.MonetDark else MiuixColorSchemeMode.Dark
+        }
+    val keyColor = if (monet) null else Color(appearance.md3SeedColor)
+    val paletteStyle = ThemePaletteStyle.valueOf(appearance.md3PaletteStyle.name)
+    val colorSpec =
+        if (appearance.md3ColorSpec == Md3ColorSpec.Spec2025) {
+            ThemeColorSpec.Spec2025
+        } else {
+            ThemeColorSpec.Spec2021
+        }
     val controller =
-        remember(darkTheme) {
+        remember(mode, keyColor, paletteStyle, colorSpec, darkTheme) {
             MiuixThemeController(
-                colorSchemeMode = MiuixColorSchemeMode.System,
+                colorSchemeMode = mode,
+                keyColor = keyColor,
+                paletteStyle = paletteStyle,
+                colorSpec = colorSpec,
                 isDark = darkTheme,
-                colorSpec = ThemeColorSpec.Spec2021,
             )
         }
     MiuixTheme(controller = controller) {
-        val view = LocalView.current
-        if (!view.isInEditMode) {
-            SideEffect {
-                val window = view.context.findActivity()?.window ?: return@SideEffect
-                val bars = WindowCompat.getInsetsController(window, view)
-                bars.isAppearanceLightStatusBars = !darkTheme
-                bars.isAppearanceLightNavigationBars = !darkTheme
+        val colors = MiuixTheme.colorScheme
+        val pureBlack = appearance.md3PureBlack && monet && darkTheme
+        MiuixTheme(colors = if (pureBlack) colors.withPureBlackBackground() else colors) {
+            val view = LocalView.current
+            if (!view.isInEditMode) {
+                SideEffect {
+                    val window = view.context.findActivity()?.window ?: return@SideEffect
+                    val bars = WindowCompat.getInsetsController(window, view)
+                    bars.isAppearanceLightStatusBars = !darkTheme
+                    bars.isAppearanceLightNavigationBars = !darkTheme
+                }
             }
+            content()
         }
-        content()
     }
 }
+
+private fun Colors.withPureBlackBackground(): Colors =
+    copy(background = Color.Black, surface = Color.Black)
 
 /** The Mochi (MD3 Expressive) theme; also used by stand-alone screens that stay Mochi-styled. */
 @Composable

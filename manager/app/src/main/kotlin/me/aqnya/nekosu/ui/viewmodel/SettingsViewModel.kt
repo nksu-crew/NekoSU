@@ -20,7 +20,7 @@ import me.aqnya.nekosu.data.NekoStatusRepository
 
 data class SettingsUiState(
     val appearance: AppearanceState = AppearanceState(),
-    val language: AppLanguage = AppLanguage.System,
+    val language: AppLanguage = AppLanguage.Chinese,
     val status: NekoStatus = NekoStatus(),
     val exportState: LogExportState = LogExportState.Idle,
 )

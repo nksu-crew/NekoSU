@@ -11,28 +11,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
-import me.aqnya.nekosu.data.DeviceInfoRepository
 import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
-import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
 import top.yukonga.miuix.kmp.icon.symbol.Close2
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
+import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
+import top.yukonga.miuix.kmp.icon.symbol.Processor
+import top.yukonga.miuix.kmp.icon.symbol.Security2
+import top.yukonga.miuix.kmp.icon.symbol.Tags
+import top.yukonga.miuix.kmp.icon.symbol.OuterScreenApps
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -44,14 +53,12 @@ fun MiuixHomeScreen(
     functionalTabs: Boolean = true,
     onOpenInstaller: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        NekoStatusRepository.refresh(context)
-        SuProfileStore.refreshFromKernel(context)
-    }
-    val profiles by SuProfileStore.profiles.collectAsState()
-    val status by NekoStatusRepository.state.collectAsState()
-    val device = remember { DeviceInfoRepository.current() ?: DeviceInfoRepository.loadNow(context) }
+    val viewModel = appViewModel<HomeViewModel> { HomeViewModel(it) }
+    LaunchedEffect(Unit) { viewModel.refresh() }
+    val state by viewModel.state.collectAsState()
+    val profiles = state.profiles
+    val status = state.status
+    val device = state.device
 
     MiuixPage(
         title = stringResource(R.string.app_name),
@@ -62,7 +69,7 @@ fun MiuixHomeScreen(
     ) {
         item(key = "overview") {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 MiuixStatusCard(status = status, onClick = onOpenInstaller)
@@ -75,10 +82,12 @@ fun MiuixHomeScreen(
                 }
             }
         }
-        item(key = "info") { MiuixSystemInfoSection(device) }
+        if (device != null) {
+            item(key = "info") { MiuixSystemInfoSection(device) }
+        }
         item(key = "support") { MiuixSupportSection() }
         item(key = "bottom") {
-            Box(Modifier.size(4.dp))
+            Box(Modifier.size(12.dp))
         }
     }
 }
@@ -94,34 +103,37 @@ private fun MiuixStatusCard(
             NekoStatus.Phase.Detached -> MiuixTheme.colorScheme.error
             else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
         }
-    Card(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        onClick = onClick,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (status.phase) {
-                NekoStatus.Phase.Checking -> InfiniteProgressIndicator(color = accent, size = 24.dp)
+                NekoStatus.Phase.Checking -> InfiniteProgressIndicator(color = accent, size = 26.dp)
                 NekoStatus.Phase.Active ->
                     Icon(
                         MiuixIcons.Symbol.Ok.toImageVector(),
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                 NekoStatus.Phase.Detached ->
                     Icon(
                         MiuixIcons.Symbol.Info.toImageVector(),
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                 NekoStatus.Phase.Absent ->
                     Icon(
                         MiuixIcons.Symbol.Close2.toImageVector(),
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(28.dp),
                     )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,14 +169,30 @@ private fun MiuixQuickAccessCard(
     moduleCount: Int?,
     onOpenTab: (RootTabKey) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    MiuixCard {
         ArrowPreference(
             title = stringResource(R.string.superuser),
+            startAction = {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.PrivacySecurity.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            },
             endActions = { MiuixCountText(grantedCount) },
             onClick = { onOpenTab(RootTabKey.SuperUser) },
         )
         ArrowPreference(
             title = stringResource(R.string.module),
+            startAction = {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.OuterScreenApps.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            },
             endActions = { MiuixCountText(moduleCount) },
             onClick = { onOpenTab(RootTabKey.Module) },
         )
@@ -178,6 +206,40 @@ private fun MiuixCountText(count: Int?) {
         style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
     )
+}
+
+@Composable
+private fun MiuixInfoRow(
+    icon: ImageVector,
+    title: String,
+    content: String,
+    bottomPadding: Int = 24,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = bottomPadding.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            modifier = Modifier.padding(end = 12.dp).size(24.dp),
+            tint = MiuixTheme.colorScheme.onSurface,
+        )
+        Column {
+            Text(
+                text = title,
+                fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = content,
+                fontSize = MiuixTheme.textStyles.body2.fontSize,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
 }
 
 @Composable
@@ -197,48 +259,76 @@ private fun MiuixSystemInfoSection(info: DeviceInfo) {
             2 -> stringResource(R.string.seccomp_status_filter)
             else -> stringResource(R.string.seccomp_status_unknown)
         }
-    MiuixSection(title = stringResource(R.string.mochi_home_details)) {
-        BasicComponent(
-            title = stringResource(R.string.home_device_model),
-            summary = info.model,
-        )
-        BasicComponent(
-            title = stringResource(R.string.home_system_version),
-            summary = info.system,
-        )
-        BasicComponent(
-            title = stringResource(R.string.home_kernel),
-            summary = miuixShortKernelVersion(info.kernel),
-        )
-        BasicComponent(
-            title = stringResource(R.string.home_selinux_status),
-            summary = selinux,
-        )
-        BasicComponent(
-            title = stringResource(R.string.home_seccomp_status),
-            summary = seccomp,
-        )
-        BasicComponent(
-            title = stringResource(R.string.home_manager_version),
-            summary = info.managerVersion,
-        )
-        BasicComponent(
-            title = stringResource(R.string.home_fingerprint),
-            summary = info.fingerprint,
-        )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MiuixCard {
+            Column(Modifier.padding(16.dp)) {
+                MiuixInfoRow(
+                    icon = MiuixIcons.Symbol.Tags.toImageVector(),
+                    title = stringResource(R.string.home_manager_version),
+                    content = info.managerVersion,
+                )
+                MiuixInfoRow(
+                    icon = MiuixIcons.Symbol.Processor.toImageVector(),
+                    title = stringResource(R.string.home_kernel),
+                    content = miuixShortKernelVersion(info.kernel),
+                )
+                MiuixInfoRow(
+                    icon = MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(),
+                    title = stringResource(R.string.home_device_model),
+                    content = info.model,
+                )
+                MiuixInfoRow(
+                    icon = MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(),
+                    title = stringResource(R.string.home_fingerprint),
+                    content = info.fingerprint,
+                    bottomPadding = 0,
+                )
+            }
+        }
+        MiuixCard {
+            Column(Modifier.padding(16.dp)) {
+                MiuixInfoRow(
+                    icon = MiuixIcons.Symbol.Security2.toImageVector(),
+                    title = stringResource(R.string.home_selinux_status),
+                    content = selinux,
+                )
+                MiuixInfoRow(
+                    icon = MiuixIcons.Symbol.Filter.toImageVector(),
+                    title = stringResource(R.string.home_seccomp_status),
+                    content = seccomp,
+                    bottomPadding = 0,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun MiuixSupportSection() {
-    MiuixSection {
+    MiuixCard {
         BasicComponent(
             title = stringResource(R.string.home_support_title),
             summary = stringResource(R.string.mochi_home_support_short),
+            startAction = {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Favorites.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            },
         )
         BasicComponent(
             title = stringResource(R.string.home_learn_nekosu),
             summary = stringResource(R.string.mochi_home_learn_short),
+            startAction = {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.BookCourseSchedule.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            },
         )
     }
 }
