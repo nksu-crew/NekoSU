@@ -12,11 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.channels.Channel
-import me.aqnya.nekosu.data.AppGroup
-import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.AppRoute
+import me.aqnya.nekosu.ui.RouteGraphParams
 import me.aqnya.nekosu.ui.common.RootTabKey
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.common.rootTabsFor
@@ -28,30 +25,13 @@ import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.icons.MochiIonicon
-import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 
 @Composable
-internal fun MochiRouteGraph(
-    route: String,
-    navigator: MochiNavigator,
-    phase: NekoStatus.Phase,
-    grantedCount: Int,
-    moduleUpdateCount: Int?,
-    showBadges: Boolean,
-    moduleReloadEvents: Channel<Unit>,
-    onOpenGroup: (AppGroup) -> Unit,
-    onOpenModule: (RepoModule) -> Unit,
-    onOpenRepo: () -> Unit,
-    onOpenInstall: () -> Unit,
-    onOpenModuleAction: (String) -> Unit,
-    onOpenInstaller: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAbout: () -> Unit,
-    onOpenOpenSource: () -> Unit,
-    onModuleReload: () -> Unit,
-) {
+internal fun MochiRouteGraph(params: RouteGraphParams) {
+    val route = params.route
+    val navigator = params.navigator
     val hideKeyboard = rememberHideKeyboard()
     LaunchedEffect(route) {
         if (AppRoute.fromKey(route) != AppRoute.Main) hideKeyboard()
@@ -84,7 +64,7 @@ internal fun MochiRouteGraph(
         AppRoute.ModuleRepo -> {
             ModuleRepoScreen(
                 onBack = { navigator.pop() },
-                onOpenModule = onOpenModule,
+                onOpenModule = params.onOpenModule,
             )
         }
 
@@ -103,7 +83,7 @@ internal fun MochiRouteGraph(
                         ModuleRepoDetailScreen(
                             module = current.module,
                             onBack = { navigator.pop() },
-                            onOpenInstall = onOpenInstall,
+                            onOpenInstall = params.onOpenInstall,
                         )
                     }
 
@@ -119,7 +99,7 @@ internal fun MochiRouteGraph(
         AppRoute.ModuleInstall -> {
             ModuleInstallScreen(
                 onExit = {
-                    onModuleReload()
+                    params.onModuleReload()
                     navigator.pop()
                 },
             )
@@ -148,7 +128,7 @@ internal fun MochiRouteGraph(
         AppRoute.About -> {
             AboutScreen(
                 onBack = { navigator.pop() },
-                onOpenOpenSource = onOpenOpenSource,
+                onOpenOpenSource = params.onOpenOpenSource,
             )
         }
 
@@ -157,42 +137,21 @@ internal fun MochiRouteGraph(
         }
 
         else -> {
-            MochiMainTabs(
-                phase = phase,
-                grantedCount = grantedCount,
-                moduleUpdateCount = moduleUpdateCount,
-                showBadges = showBadges,
-                moduleReloadEvents = moduleReloadEvents,
-                onOpenGroup = onOpenGroup,
-                onOpenRepo = onOpenRepo,
-                onOpenInstall = onOpenInstall,
-                onOpenModuleAction = onOpenModuleAction,
-                onOpenInstaller = onOpenInstaller,
-                onOpenTheme = onOpenTheme,
-                onOpenAbout = onOpenAbout,
-            )
+            MochiMainTabs(params)
         }
     }
 }
 
 @Composable
-private fun MochiMainTabs(
-    phase: NekoStatus.Phase,
-    grantedCount: Int,
-    moduleUpdateCount: Int?,
-    showBadges: Boolean,
-    moduleReloadEvents: Channel<Unit>,
-    onOpenGroup: (AppGroup) -> Unit,
-    onOpenRepo: () -> Unit,
-    onOpenInstall: () -> Unit,
-    onOpenModuleAction: (String) -> Unit,
-    onOpenInstaller: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAbout: () -> Unit,
-) {
+private fun MochiMainTabs(params: RouteGraphParams) {
     val tabs =
-        remember(phase, grantedCount, moduleUpdateCount, showBadges) {
-            rootTabsFor(phase, grantedCount, moduleUpdateCount, showBadges).toImmutableList()
+        remember(params.phase, params.grantedCount, params.moduleUpdateCount, params.showBadges) {
+            rootTabsFor(
+                params.phase,
+                params.grantedCount,
+                params.moduleUpdateCount,
+                params.showBadges,
+            ).toImmutableList()
         }
     val tabState = rememberMochiTabScaffoldState(initialIndex = 0)
     var selectedKey by rememberSaveable { mutableStateOf(RootTabKey.Home) }
@@ -222,7 +181,7 @@ private fun MochiMainTabs(
             RootTabKey.Home -> {
                 HomeScreen(
                     functionalTabs = functionalTabs,
-                    onOpenInstaller = onOpenInstaller,
+                    onOpenInstaller = params.onOpenInstaller,
                     onOpenTab = { key ->
                         val target = tabs.indexOfFirst { it.key == key }
                         if (target >= 0) {
@@ -234,21 +193,21 @@ private fun MochiMainTabs(
             }
 
             RootTabKey.SuperUser -> {
-                SuperUserScreen(onOpenApp = onOpenGroup)
+                SuperUserScreen(onOpenApp = params.onOpenGroup)
             }
 
             RootTabKey.Module -> {
                 ModuleScreen(
-                    onOpenRepo = onOpenRepo,
-                    onOpenInstall = onOpenInstall,
-                    onOpenAction = onOpenModuleAction,
-                    reloadEvents = moduleReloadEvents,
+                    onOpenRepo = params.onOpenRepo,
+                    onOpenInstall = params.onOpenInstall,
+                    onOpenAction = params.onOpenModuleAction,
+                    reloadEvents = params.moduleReloadEvents,
                     modifier = Modifier,
                 )
             }
 
             else -> {
-                SettingsScreen(onOpenTheme = onOpenTheme, onOpenAbout = onOpenAbout)
+                SettingsScreen(onOpenTheme = params.onOpenTheme, onOpenAbout = params.onOpenAbout)
             }
         }
     }

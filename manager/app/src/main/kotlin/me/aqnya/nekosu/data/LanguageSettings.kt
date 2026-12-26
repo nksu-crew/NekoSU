@@ -11,9 +11,12 @@ import java.util.Locale
 
 enum class AppLanguage(
     val tag: String?,
+    // Android only matches resources for valid BCP 47 locales; zh-nya is not one.
+    val localeTag: String? = tag,
 ) {
     System(null),
     Chinese("zh-CN"),
+    ChineseCat("zh-nya", "zh-NY"),
     English("en"),
     ;
 
@@ -65,7 +68,7 @@ class LanguageSettings private constructor(
             )
 
         fun localize(context: Context): Context {
-            val tag = stored(context).tag
+            val tag = stored(context).localeTag
             if (tag == null) {
                 Locale.setDefault(systemLocale)
                 return context

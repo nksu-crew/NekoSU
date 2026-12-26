@@ -266,6 +266,7 @@
     <string name="settings_language">语言</string>
     <string name="language_system">跟随系统</string>
     <string name="language_chinese">简体中文</string>
+    <string name="language_chinese_cat">猫语中文</string>
     <string name="language_english">English</string>
     <string name="language_restart_required">语言将在重启应用后生效</string>
     <string name="settings_theme">主题</string>
@@ -277,6 +278,7 @@
     <string name="theme_ui_mochi">Mochi</string>
     <string name="theme_ui_material3">Material 3</string>
     <string name="theme_ui_coui">COUI</string>
+    <string name="theme_ui_miuix">Miuix</string>
     <string name="theme_md3_section_palette">Material 3 配色</string>
     <string name="theme_md3_dark_mode">深色模式</string>
     <string name="theme_md3_dark_mode_system">跟随系统</string>
@@ -307,6 +309,7 @@
     <string name="theme_md3_seed_color_summary">关闭动态取色时使用的基色</string>
     <string name="theme_md3_preview">实时预览</string>
     <string name="theme_section_materials">材质</string>
+    <string name="theme_miuix_glass_style_summary">为 Miuix 界面启用玻璃样式</string>
     <string name="theme_glass">液态玻璃</string>
     <string name="theme_glass_summary">标签栏、顶栏按钮、菜单与弹窗</string>
     <string name="theme_blur">模糊效果</string>

@@ -38,6 +38,7 @@ fun SettingsScreen(
         listOf(
             stringResource(R.string.language_system),
             stringResource(R.string.language_chinese),
+            stringResource(R.string.language_chinese_cat),
             stringResource(R.string.language_english),
         )
     val status = state.status

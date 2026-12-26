@@ -23,11 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.channels.Channel
-import me.aqnya.nekosu.data.AppGroup
-import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.AppRoute
+import me.aqnya.nekosu.ui.RouteGraphParams
 import me.aqnya.nekosu.ui.common.RootTab
 import me.aqnya.nekosu.ui.common.RootTabKey
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
@@ -37,28 +34,11 @@ import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteViewModel
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupViewModel
 import me.aqnya.nekosu.ui.viewmodel.RepoModuleLookupState
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
-import ui.feice.mochi.navigation.MochiNavigator
 
 @Composable
-internal fun CouiRouteGraph(
-    route: String,
-    navigator: MochiNavigator,
-    phase: NekoStatus.Phase,
-    grantedCount: Int,
-    moduleUpdateCount: Int?,
-    showBadges: Boolean,
-    moduleReloadEvents: Channel<Unit>,
-    onOpenGroup: (AppGroup) -> Unit,
-    onOpenModule: (RepoModule) -> Unit,
-    onOpenRepo: () -> Unit,
-    onOpenInstall: () -> Unit,
-    onOpenModuleAction: (String) -> Unit,
-    onOpenInstaller: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAbout: () -> Unit,
-    onOpenOpenSource: () -> Unit,
-    onModuleReload: () -> Unit,
-) {
+internal fun CouiRouteGraph(params: RouteGraphParams) {
+    val route = params.route
+    val navigator = params.navigator
     val hideKeyboard = rememberHideKeyboard()
     LaunchedEffect(route) {
         if (AppRoute.fromKey(route) != AppRoute.Main) hideKeyboard()
@@ -91,7 +71,7 @@ internal fun CouiRouteGraph(
         AppRoute.ModuleRepo -> {
             ModuleRepoScreen(
                 onBack = { navigator.pop() },
-                onOpenModule = onOpenModule,
+                onOpenModule = params.onOpenModule,
             )
         }
 
@@ -110,7 +90,7 @@ internal fun CouiRouteGraph(
                         ModuleRepoDetailScreen(
                             module = current.module,
                             onBack = { navigator.pop() },
-                            onOpenInstall = onOpenInstall,
+                            onOpenInstall = params.onOpenInstall,
                         )
                     }
 
@@ -126,7 +106,7 @@ internal fun CouiRouteGraph(
         AppRoute.ModuleInstall -> {
             ModuleInstallScreen(
                 onExit = {
-                    onModuleReload()
+                    params.onModuleReload()
                     navigator.pop()
                 },
             )
@@ -155,7 +135,7 @@ internal fun CouiRouteGraph(
         AppRoute.About -> {
             AboutScreen(
                 onBack = { navigator.pop() },
-                onOpenOpenSource = onOpenOpenSource,
+                onOpenOpenSource = params.onOpenOpenSource,
             )
         }
 
@@ -164,20 +144,7 @@ internal fun CouiRouteGraph(
         }
 
         else -> {
-            CouiMainTabs(
-                phase = phase,
-                grantedCount = grantedCount,
-                moduleUpdateCount = moduleUpdateCount,
-                showBadges = showBadges,
-                moduleReloadEvents = moduleReloadEvents,
-                onOpenGroup = onOpenGroup,
-                onOpenRepo = onOpenRepo,
-                onOpenInstall = onOpenInstall,
-                onOpenModuleAction = onOpenModuleAction,
-                onOpenInstaller = onOpenInstaller,
-                onOpenTheme = onOpenTheme,
-                onOpenAbout = onOpenAbout,
-            )
+            CouiMainTabs(params)
         }
     }
 }
@@ -192,23 +159,15 @@ private fun tabIcon(key: RootTabKey): ImageVector =
     }
 
 @Composable
-private fun CouiMainTabs(
-    phase: NekoStatus.Phase,
-    grantedCount: Int,
-    moduleUpdateCount: Int?,
-    showBadges: Boolean,
-    moduleReloadEvents: Channel<Unit>,
-    onOpenGroup: (AppGroup) -> Unit,
-    onOpenRepo: () -> Unit,
-    onOpenInstall: () -> Unit,
-    onOpenModuleAction: (String) -> Unit,
-    onOpenInstaller: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAbout: () -> Unit,
-) {
+private fun CouiMainTabs(params: RouteGraphParams) {
     val tabs =
-        remember(phase, grantedCount, moduleUpdateCount, showBadges) {
-            rootTabsFor(phase, grantedCount, moduleUpdateCount, showBadges)
+        remember(params.phase, params.grantedCount, params.moduleUpdateCount, params.showBadges) {
+            rootTabsFor(
+                params.phase,
+                params.grantedCount,
+                params.moduleUpdateCount,
+                params.showBadges,
+            )
         }
     var selectedKey by rememberSaveable { mutableStateOf(RootTabKey.Home) }
     val selectedIndex =
@@ -238,7 +197,7 @@ private fun CouiMainTabs(
                     RootTabKey.Home -> {
                         HomeScreen(
                             functionalTabs = tabs.any { it.key == RootTabKey.SuperUser },
-                            onOpenInstaller = onOpenInstaller,
+                            onOpenInstaller = params.onOpenInstaller,
                             onOpenTab = { key ->
                                 if (tabs.any { it.key == key }) selectedKey = key
                             },
@@ -246,21 +205,24 @@ private fun CouiMainTabs(
                     }
 
                     RootTabKey.SuperUser -> {
-                        SuperUserScreen(onOpenApp = onOpenGroup)
+                        SuperUserScreen(onOpenApp = params.onOpenGroup)
                     }
 
                     RootTabKey.Module -> {
                         ModuleScreen(
-                            onOpenRepo = onOpenRepo,
-                            onOpenInstall = onOpenInstall,
-                            onOpenAction = onOpenModuleAction,
-                            reloadEvents = moduleReloadEvents,
+                            onOpenRepo = params.onOpenRepo,
+                            onOpenInstall = params.onOpenInstall,
+                            onOpenAction = params.onOpenModuleAction,
+                            reloadEvents = params.moduleReloadEvents,
                             modifier = Modifier,
                         )
                     }
 
                     else -> {
-                        SettingsScreen(onOpenTheme = onOpenTheme, onOpenAbout = onOpenAbout)
+                        SettingsScreen(
+                            onOpenTheme = params.onOpenTheme,
+                            onOpenAbout = params.onOpenAbout,
+                        )
                     }
                 }
             }

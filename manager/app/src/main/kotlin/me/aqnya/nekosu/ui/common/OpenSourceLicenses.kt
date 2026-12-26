@@ -34,6 +34,7 @@ internal val openSourceLicenses =
         ),
         OpenSourceLicense("Mochi Compose", "feice11", "Apache-2.0", "https://github.com/feice11/mochi-compose"),
         OpenSourceLicense("Mochi Icons", "feice11", "Apache-2.0", "https://github.com/feice11/mochi-compose"),
+        OpenSourceLicense("Miuix", "compose-miuix-ui", "Apache-2.0", "https://github.com/compose-miuix-ui/miuix"),
         OpenSourceLicense("MaterialKolor", "jordond", "MIT", "https://github.com/jordond/materialkolor"),
         OpenSourceLicense(
             "Kyant Backdrop",

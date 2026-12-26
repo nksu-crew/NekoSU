@@ -34,6 +34,10 @@ class ThemeViewModel(
         settings.updateTopBarStyle(style)
     }
 
+    fun setMiuixGlass(enabled: Boolean) {
+        settings.updateMiuixGlass(enabled)
+    }
+
     fun setMd3DarkMode(mode: Md3DarkMode) {
         settings.updateMd3DarkMode(mode)
     }

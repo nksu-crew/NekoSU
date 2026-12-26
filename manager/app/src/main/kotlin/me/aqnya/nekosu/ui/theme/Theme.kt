@@ -1,11 +1,15 @@
 package me.aqnya.nekosu.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.GlassStyle
 import me.aqnya.nekosu.data.TopBarStyle
@@ -14,6 +18,10 @@ import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode as MiuixColorSchemeMode
+import top.yukonga.miuix.kmp.theme.ThemeController as MiuixThemeController
 import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassDefaults
@@ -37,6 +45,7 @@ fun NekoSUTheme(content: @Composable () -> Unit) {
             AppTheme.Mochi -> MochiAppTheme(content)
             AppTheme.Material3 -> Md3AppTheme(content)
             AppTheme.Coui -> CouiAppTheme(content)
+            AppTheme.Miuix -> MiuixAppTheme(content)
         }
     }
 }
@@ -81,6 +90,32 @@ fun CouiAppTheme(content: @Composable () -> Unit) {
             )
         }
     CouiTheme(controller = controller) { content() }
+}
+
+/** The Miuix (HyperOS) theme with the classic MIUIX light/dark palette. */
+@Composable
+fun MiuixAppTheme(content: @Composable () -> Unit) {
+    val darkTheme = isSystemInDarkTheme()
+    val controller =
+        remember(darkTheme) {
+            MiuixThemeController(
+                colorSchemeMode = MiuixColorSchemeMode.System,
+                isDark = darkTheme,
+                colorSpec = ThemeColorSpec.Spec2021,
+            )
+        }
+    MiuixTheme(controller = controller) {
+        val view = LocalView.current
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = view.context.findActivity()?.window ?: return@SideEffect
+                val bars = WindowCompat.getInsetsController(window, view)
+                bars.isAppearanceLightStatusBars = !darkTheme
+                bars.isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+        content()
+    }
 }
 
 /** The Mochi (MD3 Expressive) theme; also used by stand-alone screens that stay Mochi-styled. */
