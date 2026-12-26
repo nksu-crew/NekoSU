@@ -117,6 +117,56 @@ kt_android_library(
     ],
 )
 
+config_setting(
+    name = "full_themes",
+    define_values = {"nksu_themes": "full"},
+)
+
+kt_android_library(
+    name = "app_lib_release",
+    srcs =
+        glob(
+            ["src/main/kotlin/**/*.kt"],
+            exclude = [
+                "src/main/kotlin/me/aqnya/nekosu/ui/AppRoot.kt",
+                "src/main/kotlin/me/aqnya/nekosu/ui/coui/**",
+                "src/main/kotlin/me/aqnya/nekosu/ui/md3/**",
+                "src/main/kotlin/me/aqnya/nekosu/ui/miuix/**",
+                "src/main/kotlin/me/aqnya/nekosu/ui/mochi/ThemeScreen.kt",
+                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Color.kt",
+                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Md3Theme.kt",
+                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Theme.kt",
+                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Type.kt",
+            ],
+        ) + glob(["src/release/kotlin/**/*.kt"]),
+    custom_package = "me.aqnya.nekosu",
+    manifest = ":generated_library_manifest",
+    plugins = [":compose_compiler_plugin"],
+    resource_files = glob(["src/main/res/**"]),
+    deps = [
+        "@maven//:androidx_activity_activity_compose",
+        "@maven//:androidx_compose_foundation_foundation",
+        "@maven//:androidx_compose_material_material_icons_core_android",
+        "@maven//:androidx_compose_material_material_icons_extended_android",
+        "@maven//:androidx_compose_material3_material3",
+        "@maven//:androidx_compose_runtime_runtime",
+        "@maven//:androidx_compose_ui_ui",
+        "@maven//:androidx_compose_ui_ui_tooling_preview_android",
+        "@maven//:androidx_core_core_ktx",
+        "@maven//:androidx_lifecycle_lifecycle_runtime_compose",
+        "@maven//:androidx_lifecycle_lifecycle_runtime_ktx",
+        "@maven//:androidx_lifecycle_lifecycle_viewmodel_compose",
+        "@maven//:androidx_webkit_webkit",
+        "@maven//:com_materialkolor_material_color_utilities_android",
+        "@maven//:com_github_nksu_crew_mochi_compose_mochi_compose_android",
+        "@maven//:com_github_nksu_crew_mochi_compose_mochi_icons_android",
+        "@maven//:io_github_kyant0_shapes_android",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_collections_immutable_jvm",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_android",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+    ],
+)
+
 android_binary(
     name = "nekosu",
     assets = glob(
@@ -143,7 +193,10 @@ android_binary(
     custom_package = "me.aqnya.nekosu",
     debug_key = "//tools/signing:debug_keystore",
     deps = [
-        ":app_lib",
+        select({
+            ":full_themes": [":app_lib"],
+            "//conditions:default": [":app_lib_release"],
+        }),
         ":jni_libs",
     ],
     manifest = ":generated_manifest",

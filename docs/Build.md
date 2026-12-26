@@ -16,6 +16,8 @@ optimized configuration:
 bazel build -c opt //manager/app:nekosu_release
 ```
 
+The release target only includes the Mochi theme. Canary and beta builds keep
+all themes with `--define=nksu_themes=full`.
 On non-release channels (`VERSION_CHANNEL` other than `release`, i.e. canary)
 R8 keeps shrinking but disables obfuscation and optimization (`-dontobfuscate`
 and `-dontoptimize` are generated into the R8 rules from the workspace status).

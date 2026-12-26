@@ -434,8 +434,11 @@ jobs:
           "-c" "opt"
           "--repo_env=ANDROID_HOME=$sdk"
           "--repo_env=ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
-          "//manager/app:nekosu_release"
         )
+        if [ "$VERSION_CHANNEL" != "release" ]; then
+          args+=("--define=nksu_themes=full")
+        fi
+        args+=("//manager/app:nekosu_release")
         set +e
         bazel build "${args[@]}" 2>&1 | tee /tmp/bazel-build.log
         status=${PIPESTATUS[0]}
