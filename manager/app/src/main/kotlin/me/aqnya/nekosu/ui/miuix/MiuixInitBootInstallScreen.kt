@@ -23,7 +23,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -37,6 +37,7 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val session = state.session
     val scope = rememberCoroutineScope()
+    val backdrop = LocalMiuixBackdrop.current
     val pickImage =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) viewModel.setImage(uri)
@@ -84,8 +85,9 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
         item(key = "module") {
             MiuixSection(title = stringResource(R.string.installer_section_module)) {
                 if (state.hasRoot) {
-                    OverlayDropdownPreference(
+                    GlassDropdownPreference(
                         title = stringResource(R.string.installer_method),
+                        backdrop = backdrop,
                         items = installMethodNames,
                         selectedIndex = state.selectedMethodIndex,
                         onSelectedIndexChange = viewModel::selectMethod,
@@ -97,8 +99,9 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
                     onClick = { pickKo.launch(arrayOf("*/*")) },
                 )
                 if (state.localKoUri == null && kmiNames.isNotEmpty()) {
-                    OverlayDropdownPreference(
+                    GlassDropdownPreference(
                         title = stringResource(R.string.installer_kmi),
+                        backdrop = backdrop,
                         items = kmiNames,
                         selectedIndex = state.selectedKmiIndex,
                         onSelectedIndexChange = viewModel::selectKmi,

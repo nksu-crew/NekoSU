@@ -36,7 +36,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -49,6 +49,7 @@ fun MiuixAppProfileScreen(
     val store by SuProfileStore.profiles.collectAsState()
     val default = SuProfile.default(group.primary.packageName, group.uid)
     val profile = store[group.uid] ?: default
+    val backdrop = LocalMiuixBackdrop.current
 
     val groupDescriptions = HashMap<Int, String>(SuGroups.size)
     for (suGroup in SuGroups) groupDescriptions[suGroup.gid] = stringResource(suGroup.descRes)
@@ -116,8 +117,9 @@ fun MiuixAppProfileScreen(
                         label = { it.name },
                         description = { "${it.gid} · ${groupDescriptions[it.gid].orEmpty()}" },
                     ) { picked -> update(profile.copy(groups = picked.map { it.gid }.toSet())) }
-                    OverlayDropdownPreference(
+                    GlassDropdownPreference(
                         title = stringResource(R.string.profile_namespace),
+                        backdrop = backdrop,
                         items =
                             listOf(
                                 stringResource(R.string.profile_namespace_inherit),

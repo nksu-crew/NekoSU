@@ -20,6 +20,7 @@ import me.aqnya.nekosu.data.TopBarStyle
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
+import me.aqnya.nekosu.ui.miuix.MiuixMenuHost
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.theme.Colors
@@ -148,7 +149,7 @@ fun MiuixAppTheme(content: @Composable () -> Unit) {
                     bars.isAppearanceLightNavigationBars = !darkTheme
                 }
             }
-            content()
+            MiuixMenuHost { content() }
         }
     }
 }

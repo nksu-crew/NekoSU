@@ -50,13 +50,13 @@ import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
 import me.aqnya.nekosu.ui.webui.WebUIActivity
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -83,7 +83,6 @@ fun MiuixModuleScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var actionFirst by rememberSaveable { mutableStateOf(false) }
     var enabledFirst by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val updates by ModuleUpdates.updates.collectAsState()
@@ -218,32 +217,27 @@ fun MiuixModuleScreen(
             ) {
                 Icon(MiuixIcons.Symbol.Add.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(MiuixIcons.Symbol.Filter.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
-                }
-                MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
-                    DropdownImpl(
-                        text = stringResource(R.string.module_sort_action_first),
-                        optionSize = 2,
-                        isSelected = actionFirst,
-                        index = 0,
-                        onSelectedIndexChange = {
-                            actionFirst = !actionFirst
-                            menu = false
-                        },
-                    )
-                    DropdownImpl(
-                        text = stringResource(R.string.module_sort_enabled_first),
-                        optionSize = 2,
-                        isSelected = enabledFirst,
-                        index = 1,
-                        onSelectedIndexChange = {
-                            enabledFirst = !enabledFirst
-                            menu = false
-                        },
-                    )
-                }
+            MiuixMenuButton(
+                icon = MiuixIcons.Symbol.Filter.toImageVector(),
+                contentDescription = stringResource(R.string.mochi_more),
+                tint = MiuixTheme.colorScheme.onSurface,
+            ) { dismiss ->
+                GlassPopupItem(
+                    text = stringResource(R.string.module_sort_action_first),
+                    selected = actionFirst,
+                    onClick = {
+                        actionFirst = !actionFirst
+                        dismiss()
+                    },
+                )
+                GlassPopupItem(
+                    text = stringResource(R.string.module_sort_enabled_first),
+                    selected = enabledFirst,
+                    onClick = {
+                        enabledFirst = !enabledFirst
+                        dismiss()
+                    },
+                )
             }
         },
     ) {

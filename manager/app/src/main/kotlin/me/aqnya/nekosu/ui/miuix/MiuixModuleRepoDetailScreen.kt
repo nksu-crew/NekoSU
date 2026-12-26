@@ -46,7 +46,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -339,6 +339,7 @@ private fun MiuixInstallBlock(
     onOpenWeb: () -> Unit,
 ) {
     val cs = MiuixTheme.colorScheme
+    val backdrop = LocalMiuixBackdrop.current
     val busy = phase is MiuixInstallPhase.Downloading
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         when {
@@ -364,8 +365,9 @@ private fun MiuixInstallBlock(
             }
 
             else -> {
-                OverlayDropdownPreference(
+                GlassDropdownPreference(
                     title = stringResource(R.string.repo_version),
+                    backdrop = backdrop,
                     items =
                         releases.map { item ->
                             if (item.prerelease) {

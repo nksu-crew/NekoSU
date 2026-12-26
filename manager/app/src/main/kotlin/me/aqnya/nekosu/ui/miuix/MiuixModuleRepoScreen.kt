@@ -25,12 +25,10 @@ import me.aqnya.nekosu.data.registry.RepoSort
 import me.aqnya.nekosu.ui.mochi.repoModules
 import me.aqnya.nekosu.ui.mochi.shortVersion
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Sort1
@@ -59,7 +57,6 @@ fun MiuixModuleRepoScreen(
     var reloadKey by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(RepoSort.UPDATED) }
-    var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     suspend fun load() {
@@ -89,23 +86,20 @@ fun MiuixModuleRepoScreen(
         onBack = onBack,
         modifier = modifier,
         actions = {
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(MiuixIcons.Symbol.Sort1.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
-                }
-                MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
-                    RepoSort.entries.forEachIndexed { index, item ->
-                        DropdownImpl(
-                            text = sortLabels[index],
-                            optionSize = RepoSort.entries.size,
-                            isSelected = sort == item,
-                            index = index,
-                            onSelectedIndexChange = {
-                                sort = item
-                                menu = false
-                            },
-                        )
-                    }
+            MiuixMenuButton(
+                icon = MiuixIcons.Symbol.Sort1.toImageVector(),
+                contentDescription = stringResource(R.string.sort_by_name),
+                tint = MiuixTheme.colorScheme.onSurface,
+            ) { dismiss ->
+                RepoSort.entries.forEachIndexed { index, item ->
+                    GlassPopupItem(
+                        text = sortLabels[index],
+                        selected = sort == item,
+                        onClick = {
+                            sort = item
+                            dismiss()
+                        },
+                    )
                 }
             }
         },

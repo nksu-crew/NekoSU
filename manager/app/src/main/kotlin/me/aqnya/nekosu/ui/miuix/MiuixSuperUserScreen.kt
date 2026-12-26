@@ -36,12 +36,10 @@ import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.groupApps
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Sort1
@@ -65,7 +63,6 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
     var sortType by rememberSaveable { mutableStateOf(MiuixSortType.NAME) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     var showSystem by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) { InstalledAppsRepository.refresh(context) }
     LaunchedEffect(Unit) { SuProfileStore.refreshFromKernel(context) }
@@ -145,43 +142,37 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
     MiuixPage(
         title = stringResource(R.string.superuser),
         actions = {
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Sort1.toImageVector(),
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurface,
+            MiuixMenuButton(
+                icon = MiuixIcons.Symbol.Sort1.toImageVector(),
+                contentDescription = stringResource(R.string.sort_by_name),
+                tint = MiuixTheme.colorScheme.onSurface,
+            ) { dismiss ->
+                MiuixSortType.entries.forEachIndexed { index, type ->
+                    GlassPopupItem(
+                        text = sortLabels[index],
+                        selected = sortType == type,
+                        onClick = {
+                            sortType = type
+                            dismiss()
+                        },
                     )
                 }
-                val optionCount = MiuixSortType.entries.size + 2
-                MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
-                    MiuixSortType.entries.forEachIndexed { index, type ->
-                        DropdownImpl(
-                            text = sortLabels[index],
-                            optionSize = optionCount,
-                            isSelected = sortType == type,
-                            index = index,
-                            onSelectedIndexChange = {
-                                sortType = type
-                                menu = false
-                            },
-                        )
-                    }
-                    DropdownImpl(
-                        text = reverseLabel,
-                        optionSize = optionCount,
-                        isSelected = reversed,
-                        index = MiuixSortType.entries.size,
-                        onSelectedIndexChange = { reversed = !reversed },
-                    )
-                    DropdownImpl(
-                        text = systemLabel,
-                        optionSize = optionCount,
-                        isSelected = showSystem,
-                        index = MiuixSortType.entries.size + 1,
-                        onSelectedIndexChange = { showSystem = !showSystem },
-                    )
-                }
+                GlassPopupItem(
+                    text = reverseLabel,
+                    selected = reversed,
+                    onClick = {
+                        reversed = !reversed
+                        dismiss()
+                    },
+                )
+                GlassPopupItem(
+                    text = systemLabel,
+                    selected = showSystem,
+                    onClick = {
+                        showSystem = !showSystem
+                        dismiss()
+                    },
+                )
             }
         },
     ) {
