@@ -31,11 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import kotlinx.coroutines.channels.Channel
-import me.aqnya.nekosu.data.AppGroup
-import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.AppRoute
+import me.aqnya.nekosu.ui.RouteGraphParams
 import me.aqnya.nekosu.ui.common.RootTabKey
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.common.rootTabsFor
@@ -44,28 +41,11 @@ import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteViewModel
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupViewModel
 import me.aqnya.nekosu.ui.viewmodel.RepoModuleLookupState
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
-import ui.feice.mochi.navigation.MochiNavigator
 
 @Composable
-internal fun Md3RouteGraph(
-    route: String,
-    navigator: MochiNavigator,
-    phase: NekoStatus.Phase,
-    grantedCount: Int,
-    moduleUpdateCount: Int?,
-    showBadges: Boolean,
-    moduleReloadEvents: Channel<Unit>,
-    onOpenGroup: (AppGroup) -> Unit,
-    onOpenModule: (RepoModule) -> Unit,
-    onOpenRepo: () -> Unit,
-    onOpenInstall: () -> Unit,
-    onOpenModuleAction: (String) -> Unit,
-    onOpenInstaller: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAbout: () -> Unit,
-    onOpenOpenSource: () -> Unit,
-    onModuleReload: () -> Unit,
-) {
+internal fun Md3RouteGraph(params: RouteGraphParams) {
+    val route = params.route
+    val navigator = params.navigator
     val hideKeyboard = rememberHideKeyboard()
     LaunchedEffect(route) {
         if (AppRoute.fromKey(route) != AppRoute.Main) hideKeyboard()
@@ -98,7 +78,7 @@ internal fun Md3RouteGraph(
         AppRoute.ModuleRepo -> {
             Md3ModuleRepoScreen(
                 onBack = { navigator.pop() },
-                onOpenModule = onOpenModule,
+                onOpenModule = params.onOpenModule,
             )
         }
 
@@ -117,7 +97,7 @@ internal fun Md3RouteGraph(
                         Md3ModuleRepoDetailScreen(
                             module = current.module,
                             onBack = { navigator.pop() },
-                            onOpenInstall = onOpenInstall,
+                            onOpenInstall = params.onOpenInstall,
                         )
                     }
 
@@ -133,7 +113,7 @@ internal fun Md3RouteGraph(
         AppRoute.ModuleInstall -> {
             Md3ModuleInstallScreen(
                 onExit = {
-                    onModuleReload()
+                    params.onModuleReload()
                     navigator.pop()
                 },
             )
@@ -162,7 +142,7 @@ internal fun Md3RouteGraph(
         AppRoute.About -> {
             Md3AboutScreen(
                 onBack = { navigator.pop() },
-                onOpenOpenSource = onOpenOpenSource,
+                onOpenOpenSource = params.onOpenOpenSource,
             )
         }
 
@@ -171,42 +151,21 @@ internal fun Md3RouteGraph(
         }
 
         else -> {
-            Md3MainTabs(
-                phase = phase,
-                grantedCount = grantedCount,
-                moduleUpdateCount = moduleUpdateCount,
-                showBadges = showBadges,
-                moduleReloadEvents = moduleReloadEvents,
-                onOpenGroup = onOpenGroup,
-                onOpenRepo = onOpenRepo,
-                onOpenInstall = onOpenInstall,
-                onOpenModuleAction = onOpenModuleAction,
-                onOpenInstaller = onOpenInstaller,
-                onOpenTheme = onOpenTheme,
-                onOpenAbout = onOpenAbout,
-            )
+            Md3MainTabs(params)
         }
     }
 }
 
 @Composable
-private fun Md3MainTabs(
-    phase: NekoStatus.Phase,
-    grantedCount: Int,
-    moduleUpdateCount: Int?,
-    showBadges: Boolean,
-    moduleReloadEvents: Channel<Unit>,
-    onOpenGroup: (AppGroup) -> Unit,
-    onOpenRepo: () -> Unit,
-    onOpenInstall: () -> Unit,
-    onOpenModuleAction: (String) -> Unit,
-    onOpenInstaller: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAbout: () -> Unit,
-) {
+private fun Md3MainTabs(params: RouteGraphParams) {
     val tabs =
-        remember(phase, grantedCount, moduleUpdateCount, showBadges) {
-            rootTabsFor(phase, grantedCount, moduleUpdateCount, showBadges)
+        remember(params.phase, params.grantedCount, params.moduleUpdateCount, params.showBadges) {
+            rootTabsFor(
+                params.phase,
+                params.grantedCount,
+                params.moduleUpdateCount,
+                params.showBadges,
+            )
         }
     var selectedKey by rememberSaveable { mutableStateOf(RootTabKey.Home) }
     LaunchedEffect(tabs) {
@@ -277,7 +236,7 @@ private fun Md3MainTabs(
                     RootTabKey.Home -> {
                         Md3HomeScreen(
                             functionalTabs = functionalTabs,
-                            onOpenInstaller = onOpenInstaller,
+                            onOpenInstaller = params.onOpenInstaller,
                             onOpenTab = { target ->
                                 if (tabs.any { it.key == target }) {
                                     selectedKey = target
@@ -287,22 +246,22 @@ private fun Md3MainTabs(
                     }
 
                     RootTabKey.SuperUser -> {
-                        Md3SuperUserScreen(onOpenApp = onOpenGroup)
+                        Md3SuperUserScreen(onOpenApp = params.onOpenGroup)
                     }
 
                     RootTabKey.Module -> {
                         Md3ModuleScreen(
-                            onOpenRepo = onOpenRepo,
-                            onOpenInstall = onOpenInstall,
-                            onOpenAction = onOpenModuleAction,
-                            reloadEvents = moduleReloadEvents,
+                            onOpenRepo = params.onOpenRepo,
+                            onOpenInstall = params.onOpenInstall,
+                            onOpenAction = params.onOpenModuleAction,
+                            reloadEvents = params.moduleReloadEvents,
                         )
                     }
 
                     RootTabKey.Settings -> {
                         Md3SettingsScreen(
-                            onOpenTheme = onOpenTheme,
-                            onOpenAbout = onOpenAbout,
+                            onOpenTheme = params.onOpenTheme,
+                            onOpenAbout = params.onOpenAbout,
                         )
                     }
                 }

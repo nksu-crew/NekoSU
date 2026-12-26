@@ -249,6 +249,7 @@
     <string name="settings_language">Language</string>
     <string name="language_system">Follow system</string>
     <string name="language_chinese">简体中文</string>
+    <string name="language_chinese_cat">猫语中文</string>
     <string name="language_english">English</string>
     <string name="language_restart_required">Language will take effect after the app restarts</string>
     <string name="settings_theme">Theme</string>
@@ -260,6 +261,7 @@
     <string name="theme_ui_mochi">Mochi</string>
     <string name="theme_ui_material3">Material 3</string>
     <string name="theme_ui_coui">COUI</string>
+    <string name="theme_ui_miuix">Miuix</string>
     <string name="theme_md3_section_palette">Material 3 Palette</string>
     <string name="theme_md3_dark_mode">Color mode</string>
     <string name="theme_md3_dark_mode_system">Follow system</string>
@@ -290,6 +292,7 @@
     <string name="theme_md3_seed_color_summary">Base color used when dynamic color is off</string>
     <string name="theme_md3_preview">Preview</string>
     <string name="theme_section_materials">Materials</string>
+    <string name="theme_miuix_glass_style_summary">Enable glass styling for the Miuix interface</string>
     <string name="theme_glass">Liquid glass</string>
     <string name="theme_glass_summary">Tab bar, top bar buttons, menus, and dialogs</string>
     <string name="theme_blur">Blur effects</string>
