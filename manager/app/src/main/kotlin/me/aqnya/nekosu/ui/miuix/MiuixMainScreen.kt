@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -100,41 +101,42 @@ internal fun MiuixMainTabs(params: RouteGraphParams) {
             }
         },
     ) { padding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(bottom = padding.calculateBottomPadding())
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-        ) {
-            when (selected.key) {
-                RootTabKey.Home -> {
-                    MiuixHomeScreen(
-                        functionalTabs = tabs.any { it.key == RootTabKey.SuperUser },
-                        onOpenInstaller = params.onOpenInstaller,
-                        onOpenTab = { key ->
-                            if (tabs.any { it.key == key }) selectedKey = key
-                        },
-                    )
-                }
+        CompositionLocalProvider(LocalMiuixBottomPadding provides padding.calculateBottomPadding()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+            ) {
+                when (selected.key) {
+                    RootTabKey.Home -> {
+                        MiuixHomeScreen(
+                            functionalTabs = tabs.any { it.key == RootTabKey.SuperUser },
+                            onOpenInstaller = params.onOpenInstaller,
+                            onOpenTab = { key ->
+                                if (tabs.any { it.key == key }) selectedKey = key
+                            },
+                        )
+                    }
 
-                RootTabKey.SuperUser -> {
-                    MiuixSuperUserScreen(onOpenApp = params.onOpenGroup)
-                }
+                    RootTabKey.SuperUser -> {
+                        MiuixSuperUserScreen(onOpenApp = params.onOpenGroup)
+                    }
 
-                RootTabKey.Module -> {
-                    MiuixModuleScreen(
-                        onOpenRepo = params.onOpenRepo,
-                        onOpenInstall = params.onOpenInstall,
-                        onOpenAction = params.onOpenModuleAction,
-                        reloadKey = reloadKey,
-                    )
-                }
+                    RootTabKey.Module -> {
+                        MiuixModuleScreen(
+                            onOpenRepo = params.onOpenRepo,
+                            onOpenInstall = params.onOpenInstall,
+                            onOpenAction = params.onOpenModuleAction,
+                            reloadKey = reloadKey,
+                        )
+                    }
 
-                RootTabKey.Settings -> {
-                    MiuixSettingsScreen(
-                        onOpenTheme = params.onOpenTheme,
-                        onOpenAbout = params.onOpenAbout,
-                    )
+                    RootTabKey.Settings -> {
+                        MiuixSettingsScreen(
+                            onOpenTheme = params.onOpenTheme,
+                            onOpenAbout = params.onOpenAbout,
+                        )
+                    }
                 }
             }
         }

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,8 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.data.AppearanceSettings
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -65,6 +69,8 @@ internal fun isMiuixGlassEnabled(context: Context): Boolean =
 
 val LocalMiuixBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
+val LocalMiuixBottomPadding = compositionLocalOf<Dp> { 0.dp }
+
 @Composable
 internal fun rememberMiuixBackdrop(context: Context): LayerBackdrop? {
     if (!isMiuixGlassEnabled(context) || !isRuntimeShaderSupported()) return null
@@ -97,6 +103,8 @@ internal fun MiuixPage(
     val scrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
     val backdrop = rememberMiuixBackdrop(context)
+    val layoutDirection = LocalLayoutDirection.current
+    val bottomPadding = LocalMiuixBottomPadding.current
     val listState = rememberLazyListState()
     val overlap =
         remember(listState, scrollBehavior) {
@@ -137,7 +145,13 @@ internal fun MiuixPage(
                             .overScrollTopAppBar(scrollBehavior)
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                     state = listState,
-                    contentPadding = padding,
+                    contentPadding =
+                        PaddingValues(
+                            start = padding.calculateStartPadding(layoutDirection),
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateEndPadding(layoutDirection),
+                            bottom = padding.calculateBottomPadding() + bottomPadding,
+                        ),
                     overscrollEffect = null,
                     content = content,
                 )
