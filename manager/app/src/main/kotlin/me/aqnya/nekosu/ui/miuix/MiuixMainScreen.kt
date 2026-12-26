@@ -47,7 +47,7 @@ internal fun rootTabIcon(key: RootTabKey): ImageVector =
     }
 
 @Composable
-fun MiuixMainTabs(params: RouteGraphParams) {
+internal fun MiuixMainTabs(params: RouteGraphParams) {
     val tabs =
         remember(params.phase, params.grantedCount, params.moduleUpdateCount, params.showBadges) {
             rootTabsFor(
