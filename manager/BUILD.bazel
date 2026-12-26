@@ -34,7 +34,7 @@ neko_rust_bundle(
 genrule(
     name = "libboot",
     srcs = [":rust_bundle"],
-    outs = ["libboot.so"],
-    cmd = "cp $(location :rust_bundle)/libboot.so $@",
+    outs = ["libboot.a"],
+    cmd = "cp $(location :rust_bundle)/libboot.a $@",
     visibility = ["//visibility:public"],
 )

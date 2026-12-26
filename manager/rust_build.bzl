@@ -48,7 +48,7 @@ cargo build --release --locked --target "$target" \
     --target-dir "$target_dir" --manifest-path manager/Cargo.toml
 
 mkdir -p "$out"
-cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
+cp "$target_dir/$target/release/libboot.a" "$out/libboot.a"
 """,
         mnemonic = "RustNeko",
         progress_message = "Building manager Rust boot patcher",
@@ -62,7 +62,7 @@ cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 
 neko_rust_bundle = rule(
     implementation = _neko_rust_bundle_impl,
-    doc = "Builds libboot.so from the manager Cargo workspace.",
+    doc = "Builds libboot.a from the manager Cargo workspace.",
     attrs = {
         "srcs": attr.label_list(
             allow_files = True,

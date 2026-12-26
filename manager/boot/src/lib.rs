@@ -3,9 +3,8 @@
 //!
 //! The patch logic (and its `bootparse` dependency) used to live inside
 //! `libjni.so`. It is split out so the boot-image patcher can evolve and be
-//! tested independently. `libneko.so` links this as a real shared object
-//! (`DT_NEEDED`) and calls the exported symbols below; the JNI bridge does not
-//! link a Rust rlib of this crate.
+//! tested independently. `libneko.so` statically links `libboot.a` and calls
+//! the exported symbols below; no separate `libboot` shared library is shipped.
 //!
 //! ABI contract:
 //! - paths are NUL-terminated UTF-8 (`*const c_char`);

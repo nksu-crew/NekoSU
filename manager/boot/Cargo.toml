@@ -7,11 +7,9 @@ license.workspace = true
 
 [lib]
 name = "boot"
-# cdylib is the shipped libboot.so (linked by libneko.so via DT_NEEDED). The
-# rlib target exists only to keep the crate usable as a Rust dependency; the
-# JNI bridge never `use`s it as a Rust crate, so its code is not statically
-# linked.
-crate-type = ["cdylib", "rlib"]
+# staticlib is linked into libneko.so; the rlib target keeps the crate usable
+# as a normal Rust dependency (for tests). No shared library is shipped.
+crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 anyhow.workspace = true

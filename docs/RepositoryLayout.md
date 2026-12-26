@@ -32,7 +32,7 @@ code by component and keep shared build support out of the component trees.
   `manager/app/src/main/cpp/kzcall/` and is statically linked into ncore and
   the JNI bridge.
 - `manager/boot/` is the Rust `init_boot` patcher crate in the manager Cargo
-  workspace; Bazel builds it as `libboot.so` via `//manager:libboot`.
+  workspace; Bazel builds it as `libboot.a` via `//manager:libboot`, linked into `libneko.so`.
 - `manager/app/src/main/cpp/third_party/` contains vendored native
   dependencies used by the manager binaries.
 - `manager/` also contains the Android manager application. Its previews and

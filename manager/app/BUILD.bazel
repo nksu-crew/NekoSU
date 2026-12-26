@@ -31,12 +31,12 @@ kt_compiler_plugin(
     ],
 )
 
-# Userspace runtime artifacts are built by the //manager Bazel targets.  The
-# JNI library is linked against libboot.so; libboot, libncore and the C++
-# runtime libraries are packaged into the APK.
+# Userspace runtime artifacts are built by the //manager Bazel targets. The JNI
+# library statically links libboot.a; libncore and the C++ runtime libraries are
+# packaged into the APK.
 cc_import(
     name = "libboot_prebuilt",
-    shared_library = "//manager:libboot",
+    static_library = "//manager:libboot",
     visibility = ["//visibility:public"],
 )
 
@@ -68,7 +68,6 @@ cc_import(
 cc_library(
     name = "jni_libs",
     deps = [
-        ":libboot_prebuilt",
         ":libinit_import",
         ":libneko_import",
         ":libncore_prebuilt",

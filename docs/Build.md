@@ -42,14 +42,14 @@ manager can still be authenticated by signing certificate and shared UID.
 The userspace binaries are built in the same Bazel build graph: the C++
 runtime `libncore.so` through
 `//manager/app/src/main/cpp/ncore:libncore.so`, and the Rust boot patcher
-`libboot.so` through `//manager:libboot` for `aarch64-linux-android` /
+`libboot.a` through `//manager:libboot` for `aarch64-linux-android` /
 `arm64-v8a`. The manager targets depend on them directly, so a manager build
 produces all native payloads without a separate artifact handoff. Bazel builds
 the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`), the standalone
 `su` executable (`libsu.so`) and the standalone `resetprop` executable
 (`libresetprop.so`) with the Android NDK toolchain via `rules_android_ndk`,
 then packages all native libraries from the `//manager` targets.
-`libneko.so` links against `libboot.so` and records it as `DT_NEEDED`.
+`libneko.so` statically links `libboot.a`; no separate `libboot.so` is packaged.
 
 The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
 `libncore.so` and `libsu.so` extracted from the manager APK, verifies both
@@ -76,7 +76,7 @@ verify only with `tools/signing/signing_key.pem` + `SIGNING_PASSWORD`
 - Android SDK with platform 37 installed (`ANDROID_HOME`),
 - Android NDK r29 (`ANDROID_NDK_HOME`),
 - a Rust toolchain (stable) with the `aarch64-linux-android` target and
-  `libclang` for bindgen (for `libboot.so`).
+  `libclang` for bindgen (for `libboot` / bootparse).
 
 CI also stages the kernel modules into `manager/app/src/main/assets/ko/`; when
 present they are packaged into `assets/ko/` for the init_boot installer.
