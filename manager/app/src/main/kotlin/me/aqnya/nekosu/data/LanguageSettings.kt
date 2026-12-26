@@ -21,7 +21,7 @@ enum class AppLanguage(
     ;
 
     companion object {
-        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.name == raw } ?: Chinese
+        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.name == raw } ?: System
     }
 }
 
