@@ -121,7 +121,6 @@ internal fun MiuixPage(
                 actions = actions,
             )
         },
-        popupHost = {},
     ) { padding ->
         Box(
             modifier =

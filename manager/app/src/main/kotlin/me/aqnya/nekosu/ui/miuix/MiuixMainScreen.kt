@@ -2,7 +2,9 @@ package me.aqnya.nekosu.ui.miuix
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,10 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.receiveAsFlow
 import me.aqnya.nekosu.ui.RouteGraphParams
 import me.aqnya.nekosu.ui.common.RootTab
@@ -66,32 +70,42 @@ internal fun MiuixMainTabs(params: RouteGraphParams) {
     val backdrop = rememberMiuixBackdrop(context)
 
     Scaffold(
-        modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
         bottomBar = {
-            GlassNavigationBar(
-                items =
-                    tabs.map { tab ->
-                        GlassNavigationItem(
-                            icon = rootTabIcon(tab.key),
-                            label = stringResource(tab.labelRes),
-                            badge =
-                                tab.badge?.let { badge ->
-                                    {
-                                        Badge {
-                                            Text(badge)
+            Box(Modifier.fillMaxWidth()) {
+                GlassNavigationBar(
+                    items =
+                        tabs.map { tab ->
+                            GlassNavigationItem(
+                                icon = rootTabIcon(tab.key),
+                                label = stringResource(tab.labelRes),
+                                badge =
+                                    tab.badge?.let { badge ->
+                                        {
+                                            Badge {
+                                                Text(badge)
+                                            }
                                         }
-                                    }
-                                },
-                        )
-                    },
-                selectedIndex = tabs.indexOf(selected),
-                onSelect = { index -> selectedKey = tabs[index].key },
-                backdrop = backdrop,
-            )
+                                    },
+                            )
+                        },
+                    selectedIndex = tabs.indexOf(selected),
+                    onSelect = { index -> selectedKey = tabs[index].key },
+                    backdrop = backdrop,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 24.dp)
+                            .widthIn(max = 400.dp),
+                )
+            }
         },
-        popupHost = {},
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = padding.calculateBottomPadding())
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+        ) {
             when (selected.key) {
                 RootTabKey.Home -> {
                     MiuixHomeScreen(
