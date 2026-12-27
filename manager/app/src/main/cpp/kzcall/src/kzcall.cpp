@@ -63,50 +63,41 @@ int driver_fd() {
 
 } // namespace
 
-static int kz_ioc_impl(uint32_t flag, const void *in, void *out, size_t size) {
+int kz_ioc(unsigned long cmd, void *arg) {
     int fd = driver_fd();
     if (fd < 0)
         return fd;
 
-    std::vector<uint8_t> buffer(8 + size);
-    memcpy(buffer.data(), &flag, sizeof(flag));
-    uint32_t len = static_cast<uint32_t>(size);
-    memcpy(buffer.data() + 4, &len, sizeof(len));
-    if (size && in)
-        memcpy(buffer.data() + 8, in, size);
-
-    int ret = static_cast<int>(ioctl(fd, IOC_CMD, buffer.data()));
+    int ret = static_cast<int>(ioctl(fd, cmd, arg));
     if (ret < 0)
         return -errno;
-    if (size && out)
-        memcpy(out, buffer.data() + 8, size);
     return ret;
 }
 
-int kz_ioc(uint32_t flag, void *data, size_t size) {
-    return kz_ioc_impl(flag, data, data, size);
-}
-
-int kz_set_manager_uid(uint32_t uid) {
-    return kz_ioc_impl(IOC_SET_MANAGER_UID, &uid, nullptr, sizeof(uid));
-}
+int kz_set_manager_uid(uint32_t uid) { return kz_ioc(IOC_SET_MANAGER_UID, &uid); }
 
 int kz_set_sepolicy(const std::vector<uint8_t> &payload) {
     if (payload.empty())
         return 0;
-    return kz_ioc_impl(IOC_SET_SEPOLICY, payload.data(), nullptr, payload.size());
+    if (payload.size() > UINT32_MAX)
+        return -E2BIG;
+    struct nksu_buf_cmd cmd = {};
+    cmd.data = static_cast<__u64>(reinterpret_cast<uintptr_t>(payload.data()));
+    cmd.size = static_cast<__u32>(payload.size());
+    return kz_ioc(IOC_SET_SEPOLICY, &cmd);
 }
 
-int kz_report_boot_complete(void) { return kz_ioc(IOC_MILESTONE, nullptr, 0); }
+int kz_report_boot_complete(void) { return kz_ioc(IOC_MILESTONE, nullptr); }
 
-int kz_set_init_pgrp(void) { return kz_ioc(IOC_SET_INIT_PGRP, nullptr, 0); }
+int kz_set_init_pgrp(void) { return kz_ioc(IOC_SET_INIT_PGRP, nullptr); }
 
 int kz_check_kernel_safemode(bool *enabled) {
-    int ret = kz_ioc(IOC_GET_SAFEMODE, nullptr, 0);
+    struct nksu_safemode_cmd cmd = {};
+    int ret = kz_ioc(IOC_GET_SAFEMODE, &cmd);
     if (ret < 0)
         return ret;
     if (enabled)
-        *enabled = (ret == 1);
+        *enabled = (cmd.enabled != 0);
     return 0;
 }
 

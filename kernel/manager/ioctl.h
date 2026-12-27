@@ -7,7 +7,7 @@
 #include <linux/build_bug.h>
 
 /*
- * The wire contract (flags, struct fmac_ioc, payload offsets and prctl
+ * The wire contract (standard ioctl commands, argument structs and prctl
  * opcodes) lives in the shared UAPI header so the kernel, the manager app and
  * ncore never drift apart.
  */

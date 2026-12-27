@@ -18,6 +18,6 @@ bool is_manager_uid(uid_t uid);
  * then grant the submitted UID the default profile and remember it as the
  * manager.  Only a genuine ncore may reach it.
  */
-int ioc_set_manager_uid(const void __user *data, size_t size);
+int ioc_set_manager_uid(const __u32 __user *data);
 
 #endif /* NKSU_MANAGER_H */

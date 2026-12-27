@@ -3,6 +3,7 @@
 #include <jni.h>
 
 #include <cerrno>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -24,28 +25,21 @@ using nekosu::jni::new_string;
 using nekosu::jni::patch_init_boot;
 using nekosu::jni::read_root_file;
 
-namespace
-{
-
-constexpr size_t kVersionBuf = 64;
-constexpr size_t kFeatureBuf = NKSU_FEATURE_TEXT_MAX;
-
-} // namespace
-
 extern "C" {
 
 JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeVersion(JNIEnv *env, jclass)
 {
-	uint8_t data[kVersionBuf] = {};
-	if (kz_ioc(IOC_GET_VERSION, data, sizeof(data)) < 0)
+	struct nksu_version_cmd cmd = {};
+	if (kz_ioc(IOC_GET_VERSION, &cmd) < 0)
 		return nullptr;
-	return new_string(env, cstr_to_string(data, sizeof(data)));
+	return new_string(env, cstr_to_string(reinterpret_cast<const uint8_t *>(cmd.version),
+					      sizeof(cmd.version)));
 }
 
 JNIEXPORT jboolean JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeAvailable(JNIEnv *, jclass)
 {
-	uint8_t data[kVersionBuf] = {};
-	return kz_ioc(IOC_GET_VERSION, data, sizeof(data)) >= 0 ? JNI_TRUE : JNI_FALSE;
+	struct nksu_version_cmd cmd = {};
+	return kz_ioc(IOC_GET_VERSION, &cmd) >= 0 ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeRemoveProfile(JNIEnv *, jclass,
@@ -57,7 +51,7 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeRemoveProfile(
 	}
 
 	uint32_t data = static_cast<uint32_t>(uid);
-	const int ret = kz_ioc(IOC_REMOVE_PROFILE, &data, sizeof(data));
+	const int ret = kz_ioc(IOC_REMOVE_PROFILE, &data);
 	if (ret < 0 && ret != -ENOENT) {
 		LOGE("remove profile failed uid=%d ret=%d", uid, ret);
 		return ret;
@@ -69,7 +63,10 @@ JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeListProfile
 										  jclass)
 {
 	std::vector<uint8_t> data(NKSU_PROFILE_TEXT_MAX, 0);
-	if (kz_ioc(IOC_GET_PROFILES, data.data(), data.size()) < 0)
+	struct nksu_buf_cmd cmd = {};
+	cmd.data = static_cast<__u64>(reinterpret_cast<uintptr_t>(data.data()));
+	cmd.size = static_cast<__u32>(data.size());
+	if (kz_ioc(IOC_GET_PROFILES, &cmd) < 0)
 		return nullptr;
 	return new_string(env, cstr_to_string(data.data(), data.size()));
 }
@@ -92,7 +89,7 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeSetProfile(JNI
 	std::strncpy(profile.domain, domain_chars.c_str(), sizeof(profile.domain) - 1);
 	profile.domain[sizeof(profile.domain) - 1] = '\0';
 
-	const int ret = kz_ioc(IOC_SET_PROFILE, &profile, sizeof(profile));
+	const int ret = kz_ioc(IOC_SET_PROFILE, &profile);
 	if (ret < 0) {
 		LOGE("set profile failed uid=%d ret=%d", uid, ret);
 		return ret;
@@ -103,10 +100,11 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeSetProfile(JNI
 JNIEXPORT jstring JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureList(JNIEnv *env,
 										 jclass)
 {
-	std::vector<uint8_t> data(kFeatureBuf, 0);
-	if (kz_ioc(IOC_FEATURE_LIST, data.data(), data.size()) < 0)
+	struct nksu_feature_list_cmd cmd = {};
+	if (kz_ioc(IOC_FEATURE_LIST, &cmd) < 0)
 		return nullptr;
-	return new_string(env, cstr_to_string(data.data(), data.size()));
+	return new_string(env, cstr_to_string(reinterpret_cast<const uint8_t *>(cmd.data),
+					      sizeof(cmd.data)));
 }
 
 JNIEXPORT jlong JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureGet(JNIEnv *, jclass,
@@ -114,7 +112,7 @@ JNIEXPORT jlong JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureGet(JN
 {
 	struct nksu_uapi_feature feat = {};
 	feat.key = static_cast<__u32>(id);
-	if (kz_ioc(IOC_FEATURE_GET, &feat, sizeof(feat)) < 0)
+	if (kz_ioc(IOC_FEATURE_GET, &feat) < 0)
 		return -1;
 	return static_cast<jlong>(feat.value);
 }
@@ -126,7 +124,7 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureSet(JNI
 	feat.key = static_cast<__u32>(id);
 	feat.value = static_cast<__u32>(value);
 
-	const int ret = kz_ioc(IOC_FEATURE_SET, &feat, sizeof(feat));
+	const int ret = kz_ioc(IOC_FEATURE_SET, &feat);
 	if (ret < 0) {
 		LOGE("set feature failed id=%d ret=%d", id, ret);
 		return ret;

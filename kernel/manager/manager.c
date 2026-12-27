@@ -67,13 +67,13 @@ static void revoke_manager(void)
 		pr_info("revoked manager UID %u\n", __kuid_val(old));
 }
 
-int ioc_set_manager_uid(const void __user *data, size_t size)
+int ioc_set_manager_uid(const __u32 __user *data)
 {
 	kuid_t kuid, previous;
 	u32 uid;
 	int ret;
 
-	if (size < sizeof(uid))
+	if (!data)
 		return -EINVAL;
 
 	if (copy_from_user(&uid, data, sizeof(uid)))

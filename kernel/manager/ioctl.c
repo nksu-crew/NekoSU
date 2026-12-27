@@ -26,11 +26,11 @@
 #include "lib/symbol/symbol_compat.h"
 #include "manager.h"
 
-static long ioc_sel_add_rule(const void __user *data, unsigned int size)
+static long ioc_sel_add_rule(const struct nksu_selrule __user *data)
 {
 	struct nksu_selrule arg;
 
-	if (!data || size < sizeof(arg))
+	if (!data)
 		return -EINVAL;
 
 	if (copy_from_user(&arg, data, sizeof(arg)))
@@ -46,12 +46,12 @@ static long ioc_sel_add_rule(const void __user *data, unsigned int size)
 				 arg.effect, (bool)arg.invert);
 }
 
-static long ioc_set_profile(const void __user *data, unsigned int size)
+static long ioc_set_profile(const struct nksu_profile __user *data)
 {
 	struct nksu_profile profile;
 	int ret;
 
-	if (size < sizeof(profile))
+	if (!data)
 		return -EINVAL;
 
 	if (copy_from_user(&profile, data, sizeof(profile)))
@@ -64,11 +64,11 @@ static long ioc_set_profile(const void __user *data, unsigned int size)
 	return ret;
 }
 
-static long ioc_remove_profile(const void __user *data, unsigned int size)
+static long ioc_remove_profile(const __u32 __user *data)
 {
 	unsigned int uid;
 
-	if (size < sizeof(uid))
+	if (!data)
 		return -EINVAL;
 	if (copy_from_user(&uid, data, sizeof(uid)))
 		return -EFAULT;
@@ -81,19 +81,26 @@ static long ioc_remove_profile(const void __user *data, unsigned int size)
  * with JNI instead of keeping its own copy, so the kernel stays the single
  * source of truth.  Returns the byte count, or a negative errno.
  */
-static long ioc_get_profiles(void __user *data, unsigned int size)
+static long ioc_get_profiles(const struct nksu_buf_cmd __user *arg)
 {
+	struct nksu_buf_cmd cmd;
+	void __user *data;
 	char *buf;
 	int len;
 
-	if (size == 0 || size > NKSU_PROFILE_TEXT_MAX)
+	if (!arg)
+		return -EINVAL;
+	if (copy_from_user(&cmd, arg, sizeof(cmd)))
+		return -EFAULT;
+	if (cmd.reserved || !cmd.data || cmd.size == 0 || cmd.size > NKSU_PROFILE_TEXT_MAX)
 		return -EINVAL;
 
-	buf = kvmalloc(size, GFP_KERNEL);
+	data = (void __user *)(unsigned long)cmd.data;
+	buf = kvmalloc(cmd.size, GFP_KERNEL);
 	if (!buf)
 		return -ENOMEM;
 
-	len = nksu_profile_to_text(buf, size);
+	len = nksu_profile_to_text(buf, cmd.size);
 	if (len >= 0 && copy_to_user(data, buf, (size_t)len))
 		len = -EFAULT;
 
@@ -102,36 +109,38 @@ static long ioc_get_profiles(void __user *data, unsigned int size)
 }
 
 /* Expose the module's build version so the manager can detect a stale LKM. */
-static long ioc_get_version(void __user *data, unsigned int size)
+static long ioc_get_version(struct nksu_version_cmd __user *data)
 {
 	const char *version = nksu_version();
 	size_t len = strlen(version) + 1;
 
-	if (!data || size < len)
+	if (!data)
+		return -EINVAL;
+	if (len > NKSU_VERSION_TEXT_MAX)
 		return -ENOSPC;
 
 	return copy_to_user(data, version, len) ? -EFAULT : 0;
 }
 
 /* Serialize the registered features for the manager's JNI query. */
-static long ioc_feature_list(void __user *data, unsigned int size)
+static long ioc_feature_list(struct nksu_feature_list_cmd __user *data)
 {
 	char *buf;
 	int len;
 
-	if (!data || size == 0 || size > NKSU_FEATURE_TEXT_MAX)
+	if (!data)
 		return -EINVAL;
 
-	buf = kzalloc(size, GFP_KERNEL);
+	buf = kzalloc(NKSU_FEATURE_TEXT_MAX, GFP_KERNEL);
 	if (!buf)
 		return -ENOMEM;
 
-	len = nksu_feature_render(buf, size - 1);
+	len = nksu_feature_render(buf, NKSU_FEATURE_TEXT_MAX - 1);
 	if (len < 0) {
 		kfree(buf);
 		return len;
 	}
-	buf[size - 1] = '\0';
+	buf[NKSU_FEATURE_TEXT_MAX - 1] = '\0';
 	if (copy_to_user(data, buf, (size_t)len + 1))
 		len = -EFAULT;
 
@@ -139,12 +148,12 @@ static long ioc_feature_list(void __user *data, unsigned int size)
 	return len;
 }
 
-static long ioc_feature_get(void __user *data, unsigned int size)
+static long ioc_feature_get(struct nksu_uapi_feature __user *data)
 {
 	struct nksu_uapi_feature feat;
 	int ret;
 
-	if (!data || size != sizeof(feat))
+	if (!data)
 		return -EINVAL;
 	if (copy_from_user(&feat, data, sizeof(feat)))
 		return -EFAULT;
@@ -153,16 +162,16 @@ static long ioc_feature_get(void __user *data, unsigned int size)
 	if (ret)
 		return ret;
 
-	if (copy_to_user((char __user *)data, &feat, sizeof(feat)))
+	if (copy_to_user(data, &feat, sizeof(feat)))
 		return -EFAULT;
 	return 0;
 }
 
-static long ioc_feature_set(void __user *data, unsigned int size)
+static long ioc_feature_set(const struct nksu_uapi_feature __user *data)
 {
 	struct nksu_uapi_feature feat;
 
-	if (!data || size != sizeof(feat))
+	if (!data)
 		return -EINVAL;
 	if (copy_from_user(&feat, data, sizeof(feat)))
 		return -EFAULT;
@@ -170,9 +179,16 @@ static long ioc_feature_set(void __user *data, unsigned int size)
 	return nksu_feature_set(feat.key, feat.value);
 }
 
-static long ioc_get_safemode(void)
+static long ioc_get_safemode(struct nksu_safemode_cmd __user *data)
 {
-	return nksu_safe_mode_requested() ? 1 : 0;
+	struct nksu_safemode_cmd out = {
+		.enabled = nksu_safe_mode_requested() ? 1 : 0,
+	};
+
+	if (!data)
+		return -EINVAL;
+
+	return copy_to_user(data, &out, sizeof(out)) ? -EFAULT : 0;
 }
 
 static long ioc_set_init_pgrp(void)
@@ -201,18 +217,33 @@ static long ioc_set_init_pgrp(void)
 	return err;
 }
 
-static long ioc_add_try_umount(const void __user *data, unsigned int size)
+static long ioc_add_try_umount(const struct nksu_umount_cmd __user *data)
 {
-	char path[256];
+	struct nksu_umount_cmd cmd;
 
-	if (!data || size == 0 || size > sizeof(path))
+	if (!data)
 		return -EINVAL;
-	memset(path, 0, sizeof(path));
-	if (copy_from_user(path, data, size))
+	if (copy_from_user(&cmd, data, sizeof(cmd)))
 		return -EFAULT;
-	if (!memchr(path, '\0', sizeof(path)))
+	if (!memchr(cmd.path, '\0', sizeof(cmd.path)))
 		return -EINVAL;
-	return nksu_umount_add(path, MNT_DETACH);
+	return nksu_umount_add(cmd.path, MNT_DETACH);
+}
+
+static long ioc_set_sepolicy(const struct nksu_buf_cmd __user *arg)
+{
+	struct nksu_buf_cmd cmd;
+	const void __user *data;
+
+	if (!arg)
+		return -EINVAL;
+	if (copy_from_user(&cmd, arg, sizeof(cmd)))
+		return -EFAULT;
+	if (cmd.reserved || !cmd.data || cmd.size == 0)
+		return -EINVAL;
+
+	data = (const void __user *)(unsigned long)cmd.data;
+	return sepolicy_apply_batch(data, cmd.size);
 }
 
 static long ioc_milestone(void)
@@ -223,49 +254,38 @@ static long ioc_milestone(void)
 
 static long fmac_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
-	struct fmac_ioc ioc;
-	const void __user *data;
-
-	if (_IOC_TYPE(cmd) != IOC_MAGIC || _IOC_NR(cmd) != IOC_CMD_NR)
-		return -ENOTTY;
-
-	if (copy_from_user(&ioc, (void __user *)arg, sizeof(ioc)))
-		return -EFAULT;
-
-	data = (const char __user *)arg + sizeof(ioc);
-
-	switch (ioc.flag) {
+	switch (cmd) {
 	case IOC_SEL_ADD_RULE:
-		return ioc_sel_add_rule(data, ioc.size);
+		return ioc_sel_add_rule((const struct nksu_selrule __user *)arg);
 	case IOC_SET_PROFILE:
-		return ioc_set_profile(data, ioc.size);
+		return ioc_set_profile((const struct nksu_profile __user *)arg);
 	case IOC_REMOVE_PROFILE:
-		return ioc_remove_profile(data, ioc.size);
+		return ioc_remove_profile((const __u32 __user *)arg);
 	case IOC_SET_SEPOLICY:
-		return sepolicy_apply_batch(data, ioc.size);
+		return ioc_set_sepolicy((const struct nksu_buf_cmd __user *)arg);
 	case IOC_GET_PROFILES:
-		return ioc_get_profiles((void __user *)data, ioc.size);
+		return ioc_get_profiles((const struct nksu_buf_cmd __user *)arg);
 	case IOC_GET_VERSION:
-		return ioc_get_version((void __user *)data, ioc.size);
+		return ioc_get_version((struct nksu_version_cmd __user *)arg);
 	case IOC_FEATURE_LIST:
-		return ioc_feature_list((void __user *)data, ioc.size);
+		return ioc_feature_list((struct nksu_feature_list_cmd __user *)arg);
 	case IOC_FEATURE_GET:
-		return ioc_feature_get((void __user *)data, ioc.size);
+		return ioc_feature_get((struct nksu_uapi_feature __user *)arg);
 	case IOC_FEATURE_SET:
-		return ioc_feature_set((void __user *)data, ioc.size);
+		return ioc_feature_set((const struct nksu_uapi_feature __user *)arg);
 	case IOC_GET_SAFEMODE:
-		return ioc_get_safemode();
+		return ioc_get_safemode((struct nksu_safemode_cmd __user *)arg);
 	case IOC_MILESTONE:
 		return ioc_milestone();
 	case IOC_SET_INIT_PGRP:
 		return ioc_set_init_pgrp();
 	case IOC_ADD_TRY_UMOUNT:
-		return ioc_add_try_umount(data, ioc.size);
+		return ioc_add_try_umount((const struct nksu_umount_cmd __user *)arg);
 	case IOC_WIPE_UMOUNT:
 		nksu_umount_wipe();
 		return 0;
 	case IOC_SET_MANAGER_UID:
-		return ioc_set_manager_uid(data, ioc.size);
+		return ioc_set_manager_uid((const __u32 __user *)arg);
 	default:
 		return -ENOTTY;
 	}
