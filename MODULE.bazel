@@ -148,7 +148,7 @@ maven.install(
         "com.materialkolor:material-color-utilities-android:6.1.0",
         "dev.drewhamilton.poko:poko-annotations:0.23.2",
         "dev.drewhamilton.poko:poko-annotations-jvm:0.23.2",
-        "com.github.nksu-crew.mochi-compose:mochi-compose:e279503",
+        "com.github.nksu-crew.mochi-compose:mochi-compose:0.7.0",
         "com.github.nksu-crew.mochi-compose:mochi-compose-android:e279503",
         "com.github.nksu-crew.mochi-compose:mochi-icons:0.7.0",
         "com.github.nksu-crew.mochi-compose:mochi-icons-android:0.7.0",
