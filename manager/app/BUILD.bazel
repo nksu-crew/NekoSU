@@ -192,13 +192,10 @@ android_binary(
     assets_dir = "src/main/assets",
     custom_package = "me.aqnya.nekosu",
     debug_key = "//tools/signing:debug_keystore",
-    deps = [
-        select({
-            ":full_themes": [":app_lib"],
-            "//conditions:default": [":app_lib_release"],
-        }),
-        ":jni_libs",
-    ],
+    deps = select({
+        ":full_themes": [":app_lib"],
+        "//conditions:default": [":app_lib_release"],
+    }) + [":jni_libs"],
     manifest = ":generated_manifest",
     proguard_generate_mapping = True,
     proguard_specs = [
