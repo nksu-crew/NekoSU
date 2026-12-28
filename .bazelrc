@@ -1,29 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Some build hosts only publish IPv4 DNS records for the module registry and
-# Maven/GitHub mirrors.  Prefer IPv4 inside the Bazel server JVM.
 startup --host_jvm_args=-Djava.net.preferIPv4Stack=true
 
-# The manager manifest is generated from the workspace status so versionName,
-# versionCode and the rotatable applicationId match the Gradle build contract.
+# Kernel metadata and the Gradle bridge share the same workspace status.
 build --workspace_status_command=tools/workspace_status.sh
-
-common --java_language_version=17
-common --tool_java_language_version=17
-common --java_runtime_version=remotejdk_21
-common --tool_java_runtime_version=remotejdk_21
-
-# The manager ships a single arm64-v8a ABI, matching the kernel module and
-# userspace artifacts.
-build --android_platforms=//:arm64-v8a
-
-# Android tools and protobuf require C++17 on the host as well as the target.
-build --cxxopt=-std=c++17
-build --host_cxxopt=-std=c++17
 
 # Kernel module builds invoke Kbuild with KDIR and the compiler from the
 # invoking environment; values are forwarded to the build action unchanged.
-# PATH must be forwarded so the DDK clang toolchain wins over the host clang.
 build --action_env=KDIR
 build --action_env=PATH
 build --action_env=ARCH
@@ -34,25 +17,35 @@ build --action_env=CLANG_PATH
 build --action_env=LIBCLANG_PATH
 build --action_env=KERNEL_SRC
 build --action_env=HOME
-build --action_env=ANDROID_NDK_HOME
-build --action_env=ANDROID_NDK_API_LEVEL
-build --action_env=NKSU_MANAGER_CERTHASH
-build --action_env=SIGNING_PASSWORD
-build --action_env=RUSTUP_HOME
-build --action_env=CARGO_HOME
-build --action_env=CARGO_TARGET_DIR
 build --action_env=CC
 build --action_env=HOSTCC
 build --action_env=HOSTCXX
-build --action_env=NKSU_DEBUG_FLAG
 build --action_env=CCACHE_DIR
 build --action_env=CCACHE_MAXSIZE
 build --action_env=CCACHE_BASEDIR
 build --action_env=CCACHE_NOHASHDIR
 build --action_env=CCACHE_UMASK
 
-common --incompatible_enable_proto_toolchain_resolution
-common --@protobuf//bazel/toolchains:prefer_prebuilt_protoc=true
-common --repo_env=ACCEPTED_ANDROID_SDK_LICENSE_VERSION=35
+# Manager builds delegate to Gradle; forward its environment to the action.
+build --action_env=ANDROID_HOME
+build --action_env=ANDROID_SDK_ROOT
+build --action_env=ANDROID_NDK_HOME
+build --action_env=ANDROID_NDK_API_LEVEL
+build --action_env=JAVA_HOME
+build --action_env=GRADLE_USER_HOME
+build --action_env=RUSTUP_HOME
+build --action_env=CARGO_HOME
+build --action_env=CARGO_TARGET_DIR
+build --action_env=VERSION_CHANNEL
+build --action_env=VERSION_NAME
+build --action_env=VERSION_NAME_OVERRIDE
+build --action_env=MANAGER_ID
+build --action_env=KEYSTORE_PASSWORD
+build --action_env=KEY_ALIAS
+build --action_env=KEY_PASSWORD
+build --action_env=SIGNING_PASSWORD
+build --action_env=NKSU_MANAGER_CERTHASH
+build --action_env=NKSU_DEBUG_FLAG
+build --action_env=REQUIRE_RELEASE_SIGNING
 
 test --test_output=errors

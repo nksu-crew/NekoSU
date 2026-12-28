@@ -1,109 +1,43 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load(":init_link.bzl", "static_android_binary")
-load("//tools/signing:sign.bzl", "nksu_signed_binary")
+load("//manager:gradle_build.bzl", "neko_gradle_artifact")
 
-cc_binary(
+filegroup(
+    name = "cpp_sources",
+    srcs = glob(
+        ["**"],
+        exclude = [
+            "BUILD.bazel",
+            "ncore/**",
+        ],
+    ) + ["//manager/app/src/main/cpp/ncore:ncore_sources"],
+    visibility = ["//visibility:public"],
+)
+
+neko_gradle_artifact(
     name = "libneko.so",
-    srcs = glob([
-        "jni/include/*.hpp",
-        "jni/src/*.cpp",
-    ]),
-    copts = [
-        "-std=c++20",
-        "-Wall",
-        "-Wextra",
-        "-Wno-unused-parameter",
-        "-fvisibility=hidden",
-        "-fno-exceptions",
-        "-fno-rtti",
-    ],
-    includes = ["jni/include"],
-    linkopts = [
-        "-llog",
-        "-Wl,--exclude-libs,ALL",
-        "-Wl,-s",
-    ],
-    linkshared = True,
+    bundle = "//manager/app:nekosu_release",
+    group = "libneko_so",
     visibility = ["//visibility:public"],
-    deps = [
-        "//manager:boot_headers",
-        "//:uapi_headers",
-        "//manager/app:libboot_prebuilt",
-        "//manager/app/src/main/cpp/kzcall:kzcall",
-        "//manager/app/src/main/cpp/third_party:nativehelper",
-    ],
 )
 
-static_android_binary(
+neko_gradle_artifact(
     name = "libinit.so",
-    srcs = glob([
-        "init/include/*.h",
-        "init/include/*.hpp",
-        "init/src/*.cpp",
-    ]),
-    copts = [
-        "-std=c++17",
-        "-fno-exceptions",
-        "-fno-rtti",
-    ],
-    includes = ["init/include"],
-    linkopts = [
-        "-static",
-        "-Wl,-s",
-    ],
+    bundle = "//manager/app:nekosu_release",
+    group = "libinit_so",
     visibility = ["//visibility:public"],
 )
 
-cc_binary(
-    name = "resetprop_unsigned",
-    srcs = ["resetprop/src/main.cpp"],
-    copts = [
-        "-std=c++20",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-fPIE",
-        "-fno-exceptions",
-        "-fno-rtti",
-    ],
-    deps = ["//:uapi_headers"],
-    linkopts = [
-        "-Wl,-s",
-    ],
-)
-
-nksu_signed_binary(
-    name = "libresetprop.so",
-    src = ":resetprop_unsigned",
-    output_name = "libresetprop.so",
-    signing_key = "//tools/signing:signing_key",
-    visibility = ["//visibility:public"],
-)
-
-cc_binary(
-    name = "libsu_unsigned",
-    srcs = [
-        "su/src/main.cpp",
-        "su/src/pty.cpp",
-        "su/src/pty.h",
-    ],
-    copts = [
-        "-std=c++17",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-fPIE",
-    ],
-    linkopts = [
-        "-Wl,-s",
-    ],
-)
-
-nksu_signed_binary(
+neko_gradle_artifact(
     name = "libsu.so",
-    src = ":libsu_unsigned",
-    signing_key = "//tools/signing:signing_key",
+    bundle = "//manager/app:nekosu_release",
+    group = "libsu_so",
+    visibility = ["//visibility:public"],
+)
+
+neko_gradle_artifact(
+    name = "libresetprop.so",
+    bundle = "//manager/app:nekosu_release",
+    group = "libresetprop_so",
     visibility = ["//visibility:public"],
 )

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
+import me.aqnya.nekosu.BuildConfig
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.GlassStyle
@@ -56,29 +57,31 @@ fun ThemeScreen(
         modifier = modifier,
         navigationIcon = { MochiBackButton(onClick = onBack) },
     ) {
-        item(key = "theme") {
-            MochiListSection(header = stringResource(R.string.theme_section_style)) {
-                MochiListPickerRow(
-                    stringResource(R.string.theme_ui_title),
-                    options =
-                        persistentListOf(
-                            *AppTheme.entries
-                                .map {
-                                    stringResource(
-                                        when (it) {
-                                            AppTheme.Mochi -> R.string.theme_ui_mochi
-                                            AppTheme.Material3 -> R.string.theme_ui_material3
-                                            AppTheme.Coui -> R.string.theme_ui_coui
-                                            AppTheme.Miuix -> R.string.theme_ui_miuix
-                                        },
-                                    )
-                                }.toTypedArray(),
-                        ),
-                    selectedIndex = AppTheme.entries.indexOf(appearance.theme),
-                    onSelect = { viewModel.setTheme(AppTheme.entries[it]) },
-                    leading = { Tile("color-palette", TileColors.Indigo) },
-                    leadingStyle = MochiListLeadingStyle.Tile,
-                )
+        if (BuildConfig.FULL_THEMES) {
+            item(key = "theme") {
+                MochiListSection(header = stringResource(R.string.theme_section_style)) {
+                    MochiListPickerRow(
+                        stringResource(R.string.theme_ui_title),
+                        options =
+                            persistentListOf(
+                                *AppTheme.entries
+                                    .map {
+                                        stringResource(
+                                            when (it) {
+                                                AppTheme.Mochi -> R.string.theme_ui_mochi
+                                                AppTheme.Material3 -> R.string.theme_ui_material3
+                                                AppTheme.Coui -> R.string.theme_ui_coui
+                                                AppTheme.Miuix -> R.string.theme_ui_miuix
+                                            },
+                                        )
+                                    }.toTypedArray(),
+                            ),
+                        selectedIndex = AppTheme.entries.indexOf(appearance.theme),
+                        onSelect = { viewModel.setTheme(AppTheme.entries[it]) },
+                        leading = { Tile("color-palette", TileColors.Indigo) },
+                        leadingStyle = MochiListLeadingStyle.Tile,
+                    )
+                }
             }
         }
         item(key = "materials") {

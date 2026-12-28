@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Out-of-tree Rust and local build outputs outside the Bazel graph.  Kernel
-# sources are part of the workspace through //kernel:nksu.
+# Out-of-tree Rust and local build outputs outside the Bazel graph.
 manager/target
 manager/app/build
+manager/app/.cxx
+manager/.gradle
 .git

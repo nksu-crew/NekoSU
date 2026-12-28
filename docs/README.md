@@ -32,10 +32,11 @@ Privileged operations are kept inside a small GKI kernel module, while policy
 decisions, module management, boot-image patching, and the manager-facing API
 live in userspace components written in C++ and Rust.
 
-The project is organised as a single Bazel workspace and follows a fast-fail
-design: failures are reported explicitly rather than silently ignored. The
-kernel module resolves unexported symbols dynamically so that `nksu` can be
-loaded with `insmod` without relying on the userspace tool.
+The manager is built with Gradle from `manager/`; Bazel remains the workspace
+entry for the kernel module and wraps the Gradle manager targets. The project
+follows a fast-fail design: failures are reported explicitly rather than
+silently ignored. The kernel module resolves unexported symbols dynamically so
+that `nksu` can be loaded with `insmod` without relying on the userspace tool.
 
 ## Requirements
 
@@ -58,12 +59,13 @@ loaded with `insmod` without relying on the userspace tool.
 
 ## Building from Source
 
-The project builds with Bazel 9.4.0 and Bzlmod. See
-[docs/Build.md](Build.md) for the full toolchain requirements and build
-instructions.
+The manager builds with the Gradle wrapper under `manager/`, and kernel builds
+use Bazel. See [docs/Build.md](Build.md) for the full toolchain requirements
+and build instructions.
 
 ```sh
-# Manager APK (optimized release configuration)
+# Manager APK (Gradle directly or through the Bazel wrapper)
+(cd manager && ./gradlew :app:assembleRelease)
 bazel build -c opt //manager/app:nekosu_release
 
 # Kernel module against a prepared kernel tree

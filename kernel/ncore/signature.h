@@ -6,7 +6,7 @@
 #include <linux/types.h>
 
 /*
- * ncore and su are built and signed by Bazel: the last 512 bytes of
+ * ncore, su and resetprop are built and signed by Gradle/CMake: the last 512 bytes of
  * libncore.so / libsu.so are an RSA-4096/SHA-256 PKCS#1 v1.5 signature over
  * everything before them.  These helpers verify that signature with a public
  * key pinned in the kernel, so only binaries built by the release signing key

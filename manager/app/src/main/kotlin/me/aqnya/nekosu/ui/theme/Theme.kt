@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
+import me.aqnya.nekosu.BuildConfig
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.GlassStyle
 import me.aqnya.nekosu.data.Md3ColorSpec
@@ -50,9 +51,9 @@ fun NekoSUTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAppTheme provides appearance.theme) {
         when (appearance.theme) {
             AppTheme.Mochi -> MochiAppTheme(content)
-            AppTheme.Material3 -> Md3AppTheme(content)
-            AppTheme.Coui -> CouiAppTheme(content)
-            AppTheme.Miuix -> MiuixAppTheme(content)
+            AppTheme.Material3 -> if (BuildConfig.FULL_THEMES) Md3AppTheme(content) else MochiAppTheme(content)
+            AppTheme.Coui -> if (BuildConfig.FULL_THEMES) CouiAppTheme(content) else MochiAppTheme(content)
+            AppTheme.Miuix -> if (BuildConfig.FULL_THEMES) MiuixAppTheme(content) else MochiAppTheme(content)
         }
     }
 }

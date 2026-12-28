@@ -2,6 +2,7 @@ package me.aqnya.nekosu.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import me.aqnya.nekosu.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,8 +27,13 @@ enum class AppTheme {
     Miuix,
     ;
 
+    val isAvailable: Boolean get() = this == Mochi || BuildConfig.FULL_THEMES
+
     companion object {
-        fun from(raw: String?): AppTheme = entries.firstOrNull { it.name == raw } ?: Mochi
+        fun from(raw: String?): AppTheme {
+            val theme = entries.firstOrNull { it.name == raw } ?: Mochi
+            return if (theme.isAvailable) theme else Mochi
+        }
     }
 }
 
@@ -136,8 +142,9 @@ class AppearanceSettings private constructor(
     val md3HighContrast: Boolean get() = _state.value.md3HighContrast
 
     fun updateTheme(value: AppTheme) {
-        prefs.edit().putString(KEY_THEME, value.name).apply()
-        _state.update { it.copy(theme = value) }
+        val theme = if (value.isAvailable) value else AppTheme.Mochi
+        prefs.edit().putString(KEY_THEME, theme.name).apply()
+        _state.update { it.copy(theme = theme) }
     }
 
     fun updateGlass(value: Boolean) {

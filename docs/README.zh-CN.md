@@ -30,7 +30,8 @@ NekoSU 是面向现代 Android 设备的内核级 root 实现。特权操作集�
 GKI 内核模块中，而策略决策、模块管理、启动镜像修补以及面向管理器的 API 则由
 C++ 与 Rust 实现的用户态组件承担。
 
-项目采用单一的 Bazel 工作区进行组织，并遵循快速失败（fast-fail）原则：任何
+管理器使用位于 `manager/` 的 Gradle 工程构建；Bazel 仍作为内核模块的构建入口，
+并通过包装目标调用 Gradle 构建管理器。项目遵循快速失败（fast-fail）原则：任何
 错误都会明确暴露，而不是被静默忽略。内核模块通过动态符号解析访问未导出符号，
 因此 `nksu` 可以直接通过 `insmod` 加载，无需依赖用户态工具。
 
@@ -53,11 +54,12 @@ C++ 与 Rust 实现的用户态组件承担。
 
 ## 从源码构建
 
-项目使用 Bazel 9.4.0 与 Bzlmod 构建。完整的工具链要求与构建说明请参阅
-[docs/Build.md](Build.md)。
+管理器使用 `manager/` 下的 Gradle Wrapper 构建，内核模块使用 Bazel 构建。完整的
+工具链要求与构建说明请参阅 [docs/Build.md](Build.md)。
 
 ```sh
-# 管理器 APK（优化后的发布配置）
+# 管理器 APK（直接使用 Gradle，或通过 Bazel 包装目标）
+(cd manager && ./gradlew :app:assembleRelease)
 bazel build -c opt //manager/app:nekosu_release
 
 # 针对已准备的内核源码树构建内核模块

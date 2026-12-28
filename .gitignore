@@ -15,6 +15,7 @@ ktlint
 # Bazel outputs (the workspace root is the repository root)
 /bazel-*
 .bazelrc.user
+MODULE.bazel.lock
 # Local kernel debug artifacts
 last_kmsg
 dmesg.log

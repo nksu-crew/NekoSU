@@ -1,49 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_kotlin//kotlin:core.bzl", "define_kt_toolchain")
-
-# The manager is arm64-v8a only; the kernel module and neko userspace runtime
-# are built for the same ABI.
-platform(
-    name = "arm64-v8a",
-    constraint_values = [
-        "@platforms//cpu:arm64",
-        "@platforms//os:android",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-# Match the JVM target used by the Bazel build (Java 21).  Keep kotlin-stdlib
-# only in jvm_runtime: rules_kotlin's default compile-time stdlib list also marks
-# it neverlink, so R8 receives the same stdlib jar as both program and library
-# and warns about every duplicated class.
-define_kt_toolchain(
-    name = "kotlin_toolchain",
-    jvm_target = "21",
-    jvm_stdlibs = [
-        "@rules_kotlin//kotlin/compiler:annotations",
-        "@rules_kotlin//kotlin/compiler:kotlin-stdlib-jdk7",
-        "@rules_kotlin//kotlin/compiler:kotlin-stdlib-jdk8",
-    ],
-)
-
-# UAPI headers are shared between the kernel module and the manager JNI
-# bridge.  Expose them as a normal cc_library so Bazel tracks them as inputs.
-cc_library(
-    name = "uapi_headers",
-    hdrs = [
-        "uapi/ioctl.h",
-        "uapi/selinux.h",
-        "uapi/version.h",
-    ],
-    includes = ["."],
-    visibility = ["//visibility:public"],
-)
-
-# File-only view for the kernel module.  Depending on the cc_library would
-# make a non-Android Kbuild environment resolve the registered C++ toolchains
-# (and therefore try to fetch the Android NDK).
+# Shared kernel/userspace UAPI headers.  The kernel target consumes the
+# filegroup directly; Gradle and the Bazel/Gradle bridge also consume them.
 filegroup(
     name = "uapi_kernel_headers",
     srcs = [
@@ -53,5 +11,3 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
-
-

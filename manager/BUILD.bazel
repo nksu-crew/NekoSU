@@ -1,23 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load(":rust_build.bzl", "neko_rust_bundle")
+load(":gradle_build.bzl", "neko_gradle_build")
 
-cc_library(
-    name = "boot_headers",
-    hdrs = [
-        "boot/include/boot.h",
-    ],
-    includes = [
-        "boot/include",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-neko_rust_bundle(
-    name = "rust_bundle",
+filegroup(
+    name = "gradle_sources",
     srcs = glob(
         [
+            "gradlew",
+            "gradlew.bat",
+            "gradle.properties",
+            "settings.gradle.kts",
+            "build.gradle.kts",
+            "gradle/**",
             "Cargo.toml",
             "Cargo.lock",
             "boot/**",
@@ -26,15 +20,18 @@ neko_rust_bundle(
             "target/**",
             "boot/target/**",
         ],
-        allow_empty = True,
-    ) + ["//:uapi_kernel_headers"],
+    ) + ["//manager/app:app_sources"],
     visibility = ["//visibility:public"],
 )
 
-genrule(
+neko_gradle_build(
     name = "libboot",
-    srcs = [":rust_bundle"],
-    outs = ["libboot.a"],
-    cmd = "cp $(location :rust_bundle)/libboot.a $@",
+    srcs = [
+        "//manager:gradle_sources",
+        "//tools:gradle_support",
+        "//:uapi_kernel_headers",
+    ],
+    outputs = ["libboot.a=app/build/generated/nekosu-libboot/libboot.a"],
+    task = ":app:buildLibboot",
     visibility = ["//visibility:public"],
 )

@@ -1,206 +1,44 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load("@rules_android//rules:rules.bzl", "android_binary")
-load("@rules_cc//cc:cc_import.bzl", "cc_import")
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
-load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
-load("//tools:proguard_channel.bzl", "channel_proguard_spec")
-load("//tools:version_manifest.bzl", "version_manifest")
+load("//manager:gradle_build.bzl", "neko_gradle_build")
 
-channel_proguard_spec(
-    name = "channel_proguard_spec",
-)
-
-version_manifest(
-    name = "generated_manifest",
-    template = "src/main/AndroidManifest.xml",
-)
-
-version_manifest(
-    name = "generated_library_manifest",
-    template = "src/main/AndroidManifestLibrary.xml",
-)
-
-kt_compiler_plugin(
-    name = "compose_compiler_plugin",
-    id = "androidx.compose.compiler.plugins.kotlin",
-    target_embedded_compiler = True,
-    deps = [
-        "@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable",
-    ],
-)
-
-# Userspace runtime artifacts are built by the //manager Bazel targets. The JNI
-# library statically links libboot.a; libncore and the C++ runtime libraries are
-# packaged into the APK.
-cc_import(
-    name = "libboot_prebuilt",
-    static_library = "//manager:libboot",
+filegroup(
+    name = "app_sources",
+    srcs = glob([
+        "build.gradle.kts",
+        "proguard*.pro",
+        "src/**",
+    ]) + ["//manager/app/src/main/cpp:cpp_sources"],
     visibility = ["//visibility:public"],
 )
 
-cc_import(
-    name = "libncore_prebuilt",
-    shared_library = "//manager/app/src/main/cpp/ncore:libncore.so",
-)
-
-cc_import(
-    name = "libneko_import",
-    shared_library = "//manager/app/src/main/cpp:libneko.so",
-)
-
-cc_import(
-    name = "libinit_import",
-    shared_library = "//manager/app/src/main/cpp:libinit.so",
-)
-
-cc_import(
-    name = "libsu_import",
-    shared_library = "//manager/app/src/main/cpp:libsu.so",
-)
-
-cc_import(
-    name = "libresetprop_import",
-    shared_library = "//manager/app/src/main/cpp:libresetprop.so",
-)
-
-cc_library(
-    name = "jni_libs",
-    deps = [
-        ":libinit_import",
-        ":libneko_import",
-        ":libncore_prebuilt",
-        ":libresetprop_import",
-        ":libsu_import",
-    ],
-)
-
-kt_android_library(
-    name = "app_lib",
-    srcs = glob(["src/main/kotlin/**/*.kt"]),
-    custom_package = "me.aqnya.nekosu",
-    manifest = ":generated_library_manifest",
-    plugins = [":compose_compiler_plugin"],
-    resource_files = glob(["src/main/res/**"]),
-    deps = [
-        "@maven//:androidx_activity_activity_compose",
-        "@maven//:androidx_compose_foundation_foundation",
-        "@maven//:androidx_compose_material_material_icons_core_android",
-        "@maven//:androidx_compose_material_material_icons_extended_android",
-        "@maven//:androidx_compose_material3_material3",
-        "@maven//:androidx_compose_runtime_runtime",
-        "@maven//:androidx_compose_ui_ui",
-        "@maven//:androidx_compose_ui_ui_tooling_preview_android",
-        "@maven//:androidx_core_core_ktx",
-        "@maven//:androidx_lifecycle_lifecycle_runtime_compose",
-        "@maven//:androidx_lifecycle_lifecycle_runtime_ktx",
-        "@maven//:androidx_lifecycle_lifecycle_viewmodel_compose",
-        "@maven//:androidx_webkit_webkit",
-        "@maven//:com_materialkolor_material_color_utilities_android",
-        "@maven//:com_github_nksu_crew_mochi_compose_mochi_compose_android",
-        "@maven//:com_github_nksu_crew_mochi_compose_mochi_icons_android",
-        "@maven//:io_github_suqi8_coui_kmp_coui_blur_android",
-        "@maven//:io_github_suqi8_coui_kmp_coui_icons_android",
-        "@maven//:io_github_suqi8_coui_kmp_coui_preference_android",
-        "@maven//:io_github_suqi8_coui_kmp_coui_ui_android",
-        "@maven//:io_github_kyant0_shapes_android",
-        "@maven//:top_yukonga_miuix_kmp_miuix_blur_android",
-        "@maven//:top_yukonga_miuix_kmp_miuix_glass_android",
-        "@maven//:top_yukonga_miuix_kmp_miuix_icons_symbol_android",
-        "@maven//:top_yukonga_miuix_kmp_miuix_material_android",
-        "@maven//:top_yukonga_miuix_kmp_miuix_preference_android",
-        "@maven//:top_yukonga_miuix_kmp_miuix_ui_android",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_collections_immutable_jvm",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_android",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
-    ],
-)
-
-config_setting(
-    name = "full_themes",
-    define_values = {"nksu_themes": "full"},
-)
-
-kt_android_library(
-    name = "app_lib_release",
-    srcs =
-        glob(
-            ["src/main/kotlin/**/*.kt"],
-            exclude = [
-                "src/main/kotlin/me/aqnya/nekosu/ui/AppRoot.kt",
-                "src/main/kotlin/me/aqnya/nekosu/ui/coui/**",
-                "src/main/kotlin/me/aqnya/nekosu/ui/md3/**",
-                "src/main/kotlin/me/aqnya/nekosu/ui/miuix/**",
-                "src/main/kotlin/me/aqnya/nekosu/ui/mochi/ThemeScreen.kt",
-                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Color.kt",
-                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Md3Theme.kt",
-                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Theme.kt",
-                "src/main/kotlin/me/aqnya/nekosu/ui/theme/Type.kt",
-            ],
-        ) + glob(["src/release/kotlin/**/*.kt"]),
-    custom_package = "me.aqnya.nekosu",
-    manifest = ":generated_library_manifest",
-    plugins = [":compose_compiler_plugin"],
-    resource_files = glob(["src/main/res/**"]),
-    deps = [
-        "@maven//:androidx_activity_activity_compose",
-        "@maven//:androidx_compose_foundation_foundation",
-        "@maven//:androidx_compose_material_material_icons_core_android",
-        "@maven//:androidx_compose_material_material_icons_extended_android",
-        "@maven//:androidx_compose_material3_material3",
-        "@maven//:androidx_compose_runtime_runtime",
-        "@maven//:androidx_compose_ui_ui",
-        "@maven//:androidx_compose_ui_ui_tooling_preview_android",
-        "@maven//:androidx_core_core_ktx",
-        "@maven//:androidx_lifecycle_lifecycle_runtime_compose",
-        "@maven//:androidx_lifecycle_lifecycle_runtime_ktx",
-        "@maven//:androidx_lifecycle_lifecycle_viewmodel_compose",
-        "@maven//:androidx_webkit_webkit",
-        "@maven//:com_materialkolor_material_color_utilities_android",
-        "@maven//:com_github_nksu_crew_mochi_compose_mochi_compose_android",
-        "@maven//:com_github_nksu_crew_mochi_compose_mochi_icons_android",
-        "@maven//:io_github_kyant0_shapes_android",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_collections_immutable_jvm",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_android",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
-    ],
-)
-
-android_binary(
+neko_gradle_build(
     name = "nekosu",
-    assets = glob(
-        ["src/main/assets/ko/*"],
-        allow_empty = True,
-    ),
-    assets_dir = "src/main/assets",
-    custom_package = "me.aqnya.nekosu",
-    debug_key = "//tools/signing:debug_keystore",
-    deps = [
-        ":app_lib",
-        ":jni_libs",
+    srcs = [
+        "//manager:gradle_sources",
+        "//tools:gradle_support",
+        "//:uapi_kernel_headers",
     ],
-    manifest = ":generated_manifest",
+    outputs = ["nekosu.apk=app/build/outputs/apk/debug/app-debug.apk"],
+    task = ":app:assembleDebug",
+    visibility = ["//visibility:public"],
 )
 
-android_binary(
+neko_gradle_build(
     name = "nekosu_release",
-    assets = glob(
-        ["src/main/assets/ko/*"],
-        allow_empty = True,
-    ),
-    assets_dir = "src/main/assets",
-    custom_package = "me.aqnya.nekosu",
-    debug_key = "//tools/signing:debug_keystore",
-    deps = select({
-        ":full_themes": [":app_lib"],
-        "//conditions:default": [":app_lib_release"],
-    }) + [":jni_libs"],
-    manifest = ":generated_manifest",
-    proguard_generate_mapping = True,
-    proguard_specs = [
-        ":channel_proguard_spec",
-        "proguard-rules.pro",
+    srcs = [
+        "//manager:gradle_sources",
+        "//tools:gradle_support",
+        "//:uapi_kernel_headers",
     ],
-    shrink_resources = True,
+    outputs = [
+        "nekosu_release.apk=app/build/outputs/apk/release/app-release.apk|app/build/outputs/apk/release/app-release-unsigned.apk",
+        "libneko.so=app/build/generated/nekosu-native/release/arm64-v8a/libneko.so",
+        "libinit.so=app/build/generated/nekosu-native/release/arm64-v8a/libinit.so",
+        "libncore.so=app/build/generated/nekosu-native/release/arm64-v8a/libncore.so",
+        "libsu.so=app/build/generated/nekosu-native/release/arm64-v8a/libsu.so",
+        "libresetprop.so=app/build/generated/nekosu-native/release/arm64-v8a/libresetprop.so",
+    ],
+    task = ":app:assembleRelease",
+    visibility = ["//visibility:public"],
 )

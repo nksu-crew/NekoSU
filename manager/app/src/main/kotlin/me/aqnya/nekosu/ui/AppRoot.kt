@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
+import me.aqnya.nekosu.BuildConfig
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.NekoStatus
@@ -68,9 +69,9 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus>? = null) {
             )
         when (appearance.theme) {
             AppTheme.Mochi -> MochiRouteGraph(params)
-            AppTheme.Material3 -> Md3RouteGraph(params)
-            AppTheme.Coui -> CouiRouteGraph(params)
-            AppTheme.Miuix -> MiuixRouteGraph(params)
+            AppTheme.Material3 -> if (BuildConfig.FULL_THEMES) Md3RouteGraph(params) else MochiRouteGraph(params)
+            AppTheme.Coui -> if (BuildConfig.FULL_THEMES) CouiRouteGraph(params) else MochiRouteGraph(params)
+            AppTheme.Miuix -> if (BuildConfig.FULL_THEMES) MiuixRouteGraph(params) else MochiRouteGraph(params)
         }
     }
 }

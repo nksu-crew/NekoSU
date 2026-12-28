@@ -4,7 +4,7 @@
  *
  * At boot the kernel walks /data/app for the signed libncore.so and libsu.so
  * that PackageManager extracted from the manager APK, verifies the RSA-4096
- * signatures appended by the Bazel build and installs the verified images as
+ * signatures appended by the Gradle/CMake build and installs the verified images as
  * /data/adb/ncore and /data/adb/su.  It then runs the verified ncore's
  * `install` command to extract the runtime assets and link the daemon.
  *

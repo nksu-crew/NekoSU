@@ -203,6 +203,9 @@ jobs:
         java-version: '25'
         distribution: 'temurin'
 
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v6
+
     - name: Set up Rust
       run: |
         set -euo pipefail
@@ -246,36 +249,23 @@ jobs:
         echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
         echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
 
-        need_build_tools=true
-        if [ -d "$sdk/build-tools/37.0.0" ]; then
-          need_build_tools=false
-        fi
-        need_platform=true
-        if ls -d "$sdk/platforms"/android-37* >/dev/null 2>&1; then
-          need_platform=false
-        fi
-        if [ "$need_build_tools" = true ] || [ "$need_platform" = true ]; then
+        missing=()
+        [ -d "$sdk/build-tools/37.0.0" ] || missing+=("build-tools;37.0.0")
+        [ -d "$sdk/platforms/android-37.2" ] || missing+=("platforms;android-37.2")
+        [ -x "$sdk/platform-tools/adb" ] || missing+=("platform-tools")
+        [ -x "$sdk/cmake/3.22.1/bin/cmake" ] || missing+=("cmake;3.22.1")
+
+        if [ "${#missing[@]}" -gt 0 ]; then
           sdkmanager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1 || true)"
           if [ -z "$sdkmanager" ]; then
             echo "::error::sdkmanager not found under $sdk/cmdline-tools" >&2
             exit 1
           fi
           yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
-          if [ "$need_build_tools" = true ]; then
-            "$sdkmanager" "build-tools;37.0.0"
-          fi
-          if [ "$need_platform" = true ]; then
-            for package in platforms\;android-37.1 platforms\;android-37 platforms\;android-37.2; do
-              if "$sdkmanager" "$package"; then
-                break
-              fi
-            done
-          fi
+          "$sdkmanager" "${missing[@]}"
         fi
-        if ! ls -d "$sdk/platforms"/android-37* >/dev/null 2>&1; then
-          echo "::error::Android platform 37 is not installed in $sdk/platforms" >&2
-          exit 1
-        fi
+        test -d "$sdk/platforms/android-37.2"
+        test -d "$sdk/build-tools/37.0.0"
         ls -1 "$sdk/platforms" "$sdk/build-tools"
 
     - name: Restore Bazel cache
@@ -425,28 +415,23 @@ jobs:
       env:
         VERSION_CHANNEL: ${{ steps.version.outputs.channel }}
         VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         NKSU_DEBUG_FLAG: ${{ (github.event_name != 'workflow_dispatch' || github.event.inputs.debug != 'false') && 'y' || 'n' }}
       run: |
         set -euo pipefail
-        sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-        args=(
-          "-c" "opt"
-          "--repo_env=ANDROID_HOME=$sdk"
-          "--repo_env=ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
-        )
-        if [ "$VERSION_CHANNEL" != "release" ]; then
-          args+=("--define=nksu_themes=full")
+        if [ "$VERSION_CHANNEL" != "canary" ]; then
+          export REQUIRE_RELEASE_SIGNING=true
         fi
-        args+=("//manager/app:nekosu_release")
         set +e
-        bazel build "${args[@]}" 2>&1 | tee /tmp/bazel-build.log
+        bazel build -c opt //manager/app:nekosu_release 2>&1 | tee /tmp/bazel-build.log
         status=${PIPESTATUS[0]}
         set -e
         if [ "$status" -ne 0 ]; then
-          # Surface compiler/R8 errors as check-run annotations; the raw log
-          # is not downloadable without repository admin rights.
-          grep -E '^(ERROR|WARNING): |error:' /tmp/bazel-build.log \
+          # Surface compiler/R8 and Gradle errors as check-run annotations.
+          grep -E '^(ERROR|WARNING): |error:|^e: |FAILURE:|What went wrong' /tmp/bazel-build.log \
             | head -60 \
             | while IFS= read -r line; do
                 echo "::error title=Bazel::$line"
@@ -474,7 +459,7 @@ jobs:
           manager/target
         key: cargo-manager-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-    - name: Sign release APK
+    - name: Collect release APK
       env:
         VERSION_CHANNEL: ${{ steps.version.outputs.channel }}
         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -486,8 +471,8 @@ jobs:
         mkdir -p "$out"
         rm -f "$out"/*.apk
 
-        unsigned="bazel-bin/manager/app/nekosu_release_unsigned.apk"
-        test -f "$unsigned"
+        built="bazel-bin/manager/app/nekosu_release.apk"
+        test -f "$built"
 
         has_release_signing=false
         if [ -f tools/signing/release.keystore ] \
@@ -502,23 +487,13 @@ jobs:
         fi
 
         sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-        apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-        zipalign="$(dirname "$apksigner")/zipalign"
-        aligned="$RUNNER_TEMP/nekosu-release-aligned.apk"
-        "$zipalign" -f -p 4 "$unsigned" "$aligned"
-
         if [ "$has_release_signing" = true ]; then
-          "$apksigner" sign \
-            --ks tools/signing/release.keystore \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass "pass:$KEYSTORE_PASSWORD" \
-            --key-pass "pass:$KEY_PASSWORD" \
-            --out "$out/nekosu-release.apk" \
-            "$aligned"
-          "$apksigner" verify "$out/nekosu-release.apk"
-          echo "signed $out/nekosu-release.apk"
+          apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          "$apksigner" verify "$built"
+          cp "$built" "$out/nekosu-release.apk"
+          echo "signed APK verified"
         else
-          cp "$aligned" "$out/nekosu-release-unsigned.apk"
+          cp "$built" "$out/nekosu-release-unsigned.apk"
           echo "release keystore unavailable; copied unsigned APK"
         fi
         ls -lh "$out"

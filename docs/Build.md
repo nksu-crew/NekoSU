@@ -2,81 +2,74 @@
 
 ### Manager
 
-The manager is built with Bazel (Bzlmod). The Bazel workspace root is the
-repository root, and the manager targets live under `//manager/app`.
+The manager is a normal Gradle project rooted at `manager/` (wrapper pinned to
+Gradle 9.9.4). The app's C++ native targets are built by CMake through AGP's
+`externalNativeBuild`, and the Rust `libboot.a` is built by the
+`:app:buildLibboot` Gradle task before CMake configures the JNI library.
+
+```sh
+cd manager
+./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
+```
+
+Bazel remains the repository's unified entry point for the kernel and provides
+wrapper targets that delegate to the same Gradle project:
 
 ```sh
 bazel build //manager/app:nekosu
-```
-
-The production target enables R8 and resource shrinking; CI builds it in the
-optimized configuration:
-
-```sh
 bazel build -c opt //manager/app:nekosu_release
+# Native payloads exposed individually:
+bazel build //manager/app/src/main/cpp/ncore:libncore.so //manager:libboot
 ```
 
-The release target only includes the Mochi theme. Canary and beta builds keep
-all themes with `--define=nksu_themes=full`.
-On non-release channels (`VERSION_CHANNEL` other than `release`, i.e. canary)
-R8 keeps shrinking but disables obfuscation and optimization (`-dontobfuscate`
-and `-dontoptimize` are generated into the R8 rules from the workspace status).
+The release target enables R8 and resource shrinking. The release channel
+(`VERSION_CHANNEL=release` or `-PversionChannel=release`) sets
+`BuildConfig.FULL_THEMES=false`, so the Kotlin code only wires up the Mochi
+theme and R8 removes the unused theme pages; canary and beta builds keep all
+themes. On non-release channels R8 keeps shrinking but disables obfuscation and
+optimization (`proguard-non-release.pro`).
 
-The APKs are written to `bazel-bin/manager/app/` (`nekosu.apk`,
-`nekosu_release.apk`, and the corresponding `_unsigned.apk` outputs). Bazel
-debug-signs the `.apk` files with `tools/signing/debug.keystore`; CI signs the
-unsigned release APK with the release keystore when it is available.
+The APKs are written to `manager/app/build/outputs/apk/` and, through the Bazel
+bridge, to `bazel-bin/manager/app/nekosu.apk` / `nekosu_release.apk`. Debug
+builds use `tools/signing/debug.keystore`; release builds are signed when
+`tools/signing/release.keystore` plus `KEYSTORE_PASSWORD`, `KEY_ALIAS` and
+`KEY_PASSWORD` are available, otherwise they remain unsigned.
 
-Version metadata comes from `.bazelrc`'s workspace status command
-(`tools/workspace_status.sh`), matching the previous Gradle contract:
+Version metadata:
 
-| Environment variable | Meaning |
+| Variable / property | Meaning |
 | --- | --- |
-| `VERSION_CHANNEL` | `canary` (default), `beta`, or `release` |
-| `VERSION_NAME` | Optional explicit `versionName` (used for release tags) |
-| `MANAGER_ID` | Optional application ID override (default `me.aqnya.nekosu`) |
+| `VERSION_CHANNEL` / `-PversionChannel` | `canary` (default), `beta`, or `release` |
+| `VERSION_NAME` / `-PversionNameOverride` | Optional explicit `versionName` (used for release tags) |
+| `MANAGER_ID` / `-PmanagerId` | Optional application ID override (default `me.aqnya.nekosu`) |
+| `REQUIRE_RELEASE_SIGNING` / `-PrequireReleaseSigning` | Fail if release signing material is missing |
 
-The manifest template is stamped by `//manager/app:generated_manifest` with
-the resulting `versionCode`, `versionName` and application ID. The Kotlin
-namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed so the
-manager can still be authenticated by signing certificate and shared UID.
+The Kotlin namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed
+so the manager can still be authenticated by signing certificate and shared
+UID.
 
-The userspace binaries are built in the same Bazel build graph: the C++
-runtime `libncore.so` through
-`//manager/app/src/main/cpp/ncore:libncore.so`, and the Rust boot patcher
-`libboot.a` through `//manager:libboot` for `aarch64-linux-android` /
-`arm64-v8a`. The manager targets depend on them directly, so a manager build
-produces all native payloads without a separate artifact handoff. Bazel builds
-the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`), the standalone
-`su` executable (`libsu.so`) and the standalone `resetprop` executable
-(`libresetprop.so`) with the Android NDK toolchain via `rules_android_ndk`,
-then packages all native libraries from the `//manager` targets.
-`libneko.so` statically links `libboot.a`; no separate `libboot.so` is packaged.
+The userspace binaries are built by the manager's CMake project: the C++
+runtime `libncore.so`, the JNI bridge `libneko.so` (which statically links the
+Rust `libboot.a`), the init wrapper `libinit.so`, the standalone `su` executable
+`libsu.so` and the standalone `resetprop` executable `libresetprop.so`.
+`libncore.so`, `libsu.so` and `libresetprop.so` are stripped at link time and
+signed after linking by `tools/signing/sign_binary.sh`, which appends the
+RSA-4096/SHA-256 signature verified by the kernel. AGP is configured to keep
+those `.so` files from being stripped again while packaging.
 
-The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
-`libncore.so` and `libsu.so` extracted from the manager APK, verifies both
-signatures and installs them as `/data/adb/ncore` and `/data/adb/su`, then runs
-`ncore install` to finish the runtime setup. The manager's bootstrap installer
-runs the same ncore `install` command for app updates; the kernel redirects
-`/system/bin/su` directly there. `ncore install` also installs the C++
-`libresetprop.so` payload from the manager package as
-`/data/adb/nksu/bin/resetprop`.
+Signing key selection follows `NKSU_DEBUG_FLAG` (default `y`): debug builds use
+the committed `tools/signing/debug_signing_key.pem`, while release builds (`n`)
+use `tools/signing/signing_key.pem` + `SIGNING_PASSWORD` (unsigned if the
+release key is absent).
 
-The binaries are built as part of the manager build; they can also be built
-standalone with `ANDROID_NDK_HOME=/path/to/ndk bazel build
-//manager/app/src/main/cpp/ncore:libncore.so //manager:libboot`. `libncore.so`
-must be signed by the same key as the kernel's ncore signature; the
-`//manager/app/src/main/cpp/ncore:libncore.so` and
-`//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096
-signature themselves.  Signing key selection follows `NKSU_DEBUG_FLAG`
-(default `y`): debug builds sign and verify only with the committed
-`tools/signing/debug_signing_key.pem`, while release builds (`n`) sign and
-verify only with `tools/signing/signing_key.pem` + `SIGNING_PASSWORD`
-(unsigned if the release key is absent). The manager build requires:
+The manager build requires:
 
-- Bazel 9.4.0 (pinned in `.bazelversion`),
-- Android SDK with platform 37 installed (`ANDROID_HOME`),
-- Android NDK r29 (`ANDROID_NDK_HOME`),
+- JDK 21 or newer (Gradle wrapper downloads Gradle 9.9.4),
+- Android SDK with platform 37.2 and build-tools 37.0.0 (`ANDROID_HOME`),
+- Android NDK r29 (`ANDROID_NDK_HOME`, Linux x86_64 host toolchain),
+- CMake 3.22+ and Ninja (SDK CMake package or `cmake.dir` in
+  `manager/local.properties`),
 - a Rust toolchain (stable) with the `aarch64-linux-android` target and
   `libclang` for bindgen (for `libboot` / bootparse).
 
@@ -85,9 +78,9 @@ present they are packaged into `assets/ko/` for the init_boot installer.
 
 ### Kernel module
 
-The LKM is built through the same Bazel workspace. `//kernel:nksu` is a thin
-wrapper around Linux Kbuild because each KMI needs its matching kernel headers,
-modpost and vermagic; Bazel still provides the unified build entry point.
+The LKM is built through the Bazel workspace. `//kernel:nksu` is a thin wrapper
+around Linux Kbuild because each KMI needs its matching kernel headers, modpost
+and vermagic; Bazel still provides the build entry point.
 
 ```sh
 KDIR=/path/to/prepared/kernel/tree bazel build //kernel:nksu
@@ -98,5 +91,5 @@ to build without debug mode. `KDIR` and the compiler environment (`CC`,
 `HOSTCC`, `HOSTCXX`) are forwarded to Kbuild through `.bazelrc`.
 
 CI builds the full KMI matrix with prebuilt DDK images published from
-[`nksu-crew/ddk`](https://github.com/nksu-crew/ddk) and the same Bazel
-target; see [.github/workflows/ko.yml](../.github/workflows/ko.yml).
+[`nksu-crew/ddk`](https://github.com/nksu-crew/ddk) and the same Bazel target;
+see [.github/workflows/ko.yml](../.github/workflows/ko.yml).

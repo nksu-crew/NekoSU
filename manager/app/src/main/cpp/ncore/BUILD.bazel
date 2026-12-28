@@ -1,56 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("//tools/signing:sign.bzl", "nksu_signed_binary")
-load(":version.bzl", "ncore_version_source")
+load("//manager:gradle_build.bzl", "neko_gradle_artifact")
 
-ncore_version_source(
-    name = "version_source",
+filegroup(
+    name = "ncore_sources",
+    srcs = glob(
+        ["**"],
+        exclude = ["BUILD.bazel"],
+    ),
+    visibility = ["//visibility:public"],
 )
 
-cc_binary(
-    name = "libncore_unsigned",
-    srcs = glob([
-        "include/*.hpp",
-        "src/*.cpp",
-    ]) + [
-        "assets/embedded_assets.S",
-        ":version_source",
-    ],
-    additional_compiler_inputs = [
-        "assets/banner",
-        "assets/installer.sh",
-        "bin/aarch64/busybox.zst",
-    ],
-    copts = [
-        "-std=c++20",
-        "-Wall",
-        "-Wextra",
-        "-fPIE",
-        "-fexceptions",
-    ],
-    includes = ["include"],
-    linkshared = False,
-    linkopts = [
-        "-llog",
-        "-Wl,--exclude-libs,ALL",
-        "-Wl,-s",
-    ],
-    deps = [
-        "//:uapi_headers",
-        "//manager/app/src/main/cpp/kzcall:kzcall",
-        "//manager/app/src/main/cpp/third_party:cli11",
-        "//manager/app/src/main/cpp/third_party:infback9",
-        "//manager/app/src/main/cpp/third_party:lzma_sdk",
-        "//manager/app/src/main/cpp/third_party:miniz",
-        "//manager/app/src/main/cpp/third_party:zstd",
-    ],
-)
-
-nksu_signed_binary(
+neko_gradle_artifact(
     name = "libncore.so",
-    src = ":libncore_unsigned",
-    output_name = "libncore.so",
-    signing_key = "//tools/signing:signing_key",
+    bundle = "//manager/app:nekosu_release",
+    group = "libncore_so",
     visibility = ["//visibility:public"],
 )
