@@ -88,11 +88,12 @@ def _neko_gradle_artifact_impl(ctx):
     files = group.to_list()
     if len(files) != 1:
         fail("output group '%s' has %d files, expected 1" % (ctx.attr.group, len(files)))
+    out = ctx.actions.declare_file(ctx.label.name)
     ctx.actions.symlink(
-        output = ctx.outputs.out,
+        output = out,
         target_file = files[0],
     )
-    return [DefaultInfo(files = depset([ctx.outputs.out]))]
+    return [DefaultInfo(files = depset([out]))]
 
 neko_gradle_build = rule(
     implementation = _neko_gradle_build_impl,
@@ -128,5 +129,4 @@ neko_gradle_artifact = rule(
             doc = "Output group name (destination with '.' and '/' replaced by '_').",
         ),
     },
-    outputs = {"out": "%{name}"},
 )
