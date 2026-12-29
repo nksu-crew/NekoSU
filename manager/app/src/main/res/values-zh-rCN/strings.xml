@@ -372,6 +372,8 @@
     <string name="installer_running">安装中…</string>
     <string name="installer_direct_current">写入当前 init_boot</string>
     <string name="installer_direct_inactive">写入非活动 init_boot</string>
+    <string name="installer_target_slot">目标槽位</string>
+    <string name="installer_direct_inactive_note">仅在 OTA 已将新镜像写入该非活动槽后使用；所选内核模块必须匹配该槽的新内核。本操作不会主动修改启动槽选择。</string>
     <string name="installer_direct_no_root">未检测到 root 或 init_boot 分区，仍可生成镜像后用 fastboot 刷入。</string>
     <string name="installer_direct_confirm_title">直接写入 init_boot？</string>
     <string name="installer_direct_confirm_message">将把补丁后的镜像写入 %1$s。请确认已备份原分区。</string>

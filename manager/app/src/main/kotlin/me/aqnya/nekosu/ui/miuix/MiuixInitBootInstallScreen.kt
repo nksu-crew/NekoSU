@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -17,6 +20,7 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.Reboot
 import me.aqnya.nekosu.data.RebootTarget
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
+import me.aqnya.nekosu.ui.common.InitBootInstallConfirmDialog
 import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -37,6 +41,7 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val session = state.session
     val scope = rememberCoroutineScope()
+    var showInstallConfirm by remember { mutableStateOf(false) }
     val backdrop = LocalMiuixBackdrop.current
     val pickImage =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -77,6 +82,11 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
     val kmiNames = state.kmiNames
     val koName = state.selectedKoName
     val canPatch = state.canPatch
+    val targetSlotNames =
+        listOf(
+            stringResource(R.string.installer_direct_current),
+            stringResource(R.string.installer_direct_inactive),
+        )
 
     MiuixPage(
         title = stringResource(R.string.installer_title),
@@ -91,6 +101,15 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
                         items = installMethodNames,
                         selectedIndex = state.selectedMethodIndex,
                         onSelectedIndexChange = viewModel::selectMethod,
+                    )
+                }
+                if (state.canChooseTargetSlot) {
+                    GlassDropdownPreference(
+                        title = stringResource(R.string.installer_target_slot),
+                        backdrop = backdrop,
+                        items = targetSlotNames,
+                        selectedIndex = if (state.targetInactive) 1 else 0,
+                        onSelectedIndexChange = { viewModel.selectTargetInactive(it == 1) },
                     )
                 }
                 ArrowPreference(
@@ -126,12 +145,30 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
                     stringResource(
                         if (state.selectedMethodIndex == 0) R.string.start_install else R.string.installer_generate,
                     ),
-                onClick = viewModel::startPatch,
+                onClick = {
+                    if (state.selectedMethodIndex == 0) {
+                        showInstallConfirm = true
+                    } else {
+                        viewModel.startPatch()
+                    }
+                },
                 enabled = canPatch,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
+    }
+
+    if (showInstallConfirm) {
+        InitBootInstallConfirmDialog(
+            targetPartition = state.targetPartitionName,
+            inactiveTarget = state.targetInactive,
+            onConfirm = {
+                showInstallConfirm = false
+                viewModel.startPatch()
+            },
+            onDismiss = { showInstallConfirm = false },
+        )
     }
 }
 

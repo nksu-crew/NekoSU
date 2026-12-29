@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import kotlinx.collections.immutable.persistentListOf
@@ -16,6 +19,7 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.Reboot
 import me.aqnya.nekosu.data.RebootTarget
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
+import me.aqnya.nekosu.ui.common.InitBootInstallConfirmDialog
 import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiButton
@@ -51,6 +55,7 @@ fun InitBootInstallScreen(
         }
 
     val scope = rememberCoroutineScope()
+    var showInstallConfirm by remember { mutableStateOf(false) }
 
     fun leave() {
         if (session.running) return
@@ -85,6 +90,11 @@ fun InitBootInstallScreen(
     val kmiNames = state.kmiNames
     val koName = state.selectedKoName
     val canPatch = state.canPatch
+    val targetSlotNames =
+        persistentListOf(
+            stringResource(R.string.installer_direct_current),
+            stringResource(R.string.installer_direct_inactive),
+        )
 
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.installer_title),
@@ -101,6 +111,14 @@ fun InitBootInstallScreen(
                         options = installMethodNames.toPersistentList(),
                         selectedIndex = state.selectedMethodIndex,
                         onSelect = viewModel::selectMethod,
+                    )
+                }
+                if (state.canChooseTargetSlot) {
+                    MochiListPickerRow(
+                        stringResource(R.string.installer_target_slot),
+                        options = targetSlotNames,
+                        selectedIndex = if (state.targetInactive) 1 else 0,
+                        onSelect = { viewModel.selectTargetInactive(it == 1) },
                     )
                 }
                 MochiListRow(
@@ -140,7 +158,13 @@ fun InitBootInstallScreen(
         }
         item(key = "patch") {
             MochiButton(
-                onClick = viewModel::startPatch,
+                onClick = {
+                    if (state.selectedMethodIndex == 0) {
+                        showInstallConfirm = true
+                    } else {
+                        viewModel.startPatch()
+                    }
+                },
                 enabled = canPatch,
                 style = MochiButtonStyle.Filled,
                 modifier = Modifier.fillMaxWidth(),
@@ -152,6 +176,18 @@ fun InitBootInstallScreen(
                 }
             }
         }
+    }
+
+    if (showInstallConfirm) {
+        InitBootInstallConfirmDialog(
+            targetPartition = state.targetPartitionName,
+            inactiveTarget = state.targetInactive,
+            onConfirm = {
+                showInstallConfirm = false
+                viewModel.startPatch()
+            },
+            onDismiss = { showInstallConfirm = false },
+        )
     }
 }
 

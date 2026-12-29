@@ -44,6 +44,7 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.Reboot
 import me.aqnya.nekosu.data.RebootTarget
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
+import me.aqnya.nekosu.ui.common.InitBootInstallConfirmDialog
 import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 
@@ -70,6 +71,7 @@ internal fun Md3InitBootInstallScreen(
             if (uri != null) viewModel.setLocalKo(uri)
         }
     val scope = rememberCoroutineScope()
+    var showInstallConfirm by remember { mutableStateOf(false) }
 
     fun leave() {
         if (session.running) return
@@ -103,6 +105,11 @@ internal fun Md3InitBootInstallScreen(
     val kmiNames = state.kmiNames
     val koName = state.selectedKoName
     val canPatch = state.canPatch
+    val targetSlotNames =
+        listOf(
+            stringResource(R.string.installer_direct_current),
+            stringResource(R.string.installer_direct_inactive),
+        )
     var showKmiDialog by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -208,6 +215,23 @@ internal fun Md3InitBootInstallScreen(
                 }
             }
 
+            if (state.canChooseTargetSlot) {
+                item(key = "target-slot") {
+                    Md3SectionHeader(stringResource(R.string.installer_target_slot))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        targetSlotNames.forEachIndexed { index, name ->
+                            SegmentedButton(
+                                selected = state.targetInactive == (index == 1),
+                                onClick = { viewModel.selectTargetInactive(index == 1) },
+                                shape = SegmentedButtonDefaults.itemShape(index, targetSlotNames.size),
+                            ) {
+                                Text(name)
+                            }
+                        }
+                    }
+                }
+            }
+
             if (state.selectedMethodIndex != 0) {
                 item(key = "image") {
                     Md3SectionHeader(stringResource(R.string.installer_section_image))
@@ -235,7 +259,13 @@ internal fun Md3InitBootInstallScreen(
 
             item(key = "patch") {
                 Button(
-                    onClick = viewModel::startPatch,
+                    onClick = {
+                        if (state.selectedMethodIndex == 0) {
+                            showInstallConfirm = true
+                        } else {
+                            viewModel.startPatch()
+                        }
+                    },
                     enabled = canPatch,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp),
                 ) {
@@ -257,6 +287,18 @@ internal fun Md3InitBootInstallScreen(
             selectedIndex = state.selectedKmiIndex,
             onSelect = viewModel::selectKmi,
             onDismiss = { showKmiDialog = false },
+        )
+    }
+
+    if (showInstallConfirm) {
+        InitBootInstallConfirmDialog(
+            targetPartition = state.targetPartitionName,
+            inactiveTarget = state.targetInactive,
+            onConfirm = {
+                showInstallConfirm = false
+                viewModel.startPatch()
+            },
+            onDismiss = { showInstallConfirm = false },
         )
     }
 }

@@ -23,13 +23,28 @@ data class InitBootUiState(
     val koCandidates: List<String> = emptyList(),
     val autoKo: String? = null,
     val currentKmi: String? = null,
+    val currentSlotSuffix: String? = null,
     val selectedKmiIndex: Int = 0,
     val selectedMethodIndex: Int = 1,
+    val targetInactive: Boolean = false,
     val imageUri: Uri? = null,
     val imageName: String? = null,
     val localKoUri: Uri? = null,
     val localKoName: String? = null,
 ) {
+    val canChooseTargetSlot: Boolean
+        get() = hasRoot && selectedMethodIndex == 0 && currentSlotSuffix != null
+
+    val targetSlotSuffix: String
+        get() {
+            val activeSlot = currentSlotSuffix ?: return ""
+            if (!targetInactive) return activeSlot
+            return if (activeSlot == "_a") "_b" else "_a"
+        }
+
+    val targetPartitionName: String
+        get() = "init_boot$targetSlotSuffix"
+
     val kmiNames: List<String>
         get() = koCandidates.map { it.removeSuffix("_nksu.ko") }
 
@@ -55,8 +70,10 @@ private data class InitBootConfig(
     val koCandidates: List<String> = emptyList(),
     val autoKo: String? = null,
     val currentKmi: String? = null,
+    val currentSlotSuffix: String? = null,
     val selectedKmiIndex: Int = 0,
     val selectedMethodIndex: Int = 1,
+    val targetInactive: Boolean = false,
     val imageUri: Uri? = null,
     val imageName: String? = null,
     val localKoUri: Uri? = null,
@@ -77,8 +94,10 @@ class InitBootInstallViewModel(
                 koCandidates = cfg.koCandidates,
                 autoKo = cfg.autoKo,
                 currentKmi = cfg.currentKmi,
+                currentSlotSuffix = cfg.currentSlotSuffix,
                 selectedKmiIndex = cfg.selectedKmiIndex,
                 selectedMethodIndex = cfg.selectedMethodIndex,
+                targetInactive = cfg.targetInactive,
                 imageUri = cfg.imageUri,
                 imageName = cfg.imageName,
                 localKoUri = cfg.localKoUri,
@@ -95,6 +114,7 @@ class InitBootInstallViewModel(
             val root = InitBootInstaller.hasRoot()
             val candidates = InitBootInstaller.koCandidates(appContext)
             val kmi = InitBootInstaller.currentKmi()
+            val slotSuffix = InitBootInstaller.currentSlotSuffix()
             val autoKo = InitBootInstaller.autoKo(appContext)
             val defaultIndex =
                 candidates
@@ -107,6 +127,7 @@ class InitBootInstallViewModel(
                     hasRoot = root,
                     koCandidates = candidates,
                     currentKmi = kmi,
+                    currentSlotSuffix = slotSuffix,
                     autoKo = autoKo,
                     selectedKmiIndex = defaultIndex,
                     selectedMethodIndex = if (root) 0 else it.selectedMethodIndex,
@@ -117,6 +138,10 @@ class InitBootInstallViewModel(
 
     fun selectMethod(index: Int) {
         config.update { it.copy(selectedMethodIndex = index) }
+    }
+
+    fun selectTargetInactive(inactive: Boolean) {
+        config.update { it.copy(targetInactive = inactive) }
     }
 
     fun selectKmi(index: Int) {
@@ -153,6 +178,7 @@ class InitBootInstallViewModel(
             current.selectedKoName,
             current.localKoUri,
             auto = current.selectedMethodIndex == 0,
+            targetInactive = current.targetInactive,
         )
     }
 

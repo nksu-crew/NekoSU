@@ -30,9 +30,10 @@ object InitBootInstallSession {
         koName: String?,
         koUri: Uri?,
         auto: Boolean,
+        targetInactive: Boolean = false,
     ) {
         start(context.applicationContext) { app, log ->
-            InitBootInstaller.installImage(app, imageUri, koName, koUri, log, auto)
+            InitBootInstaller.installImage(app, imageUri, koName, koUri, log, auto, targetInactive)
         }
     }
 

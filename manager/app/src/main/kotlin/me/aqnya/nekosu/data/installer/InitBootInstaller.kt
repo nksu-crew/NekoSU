@@ -78,25 +78,21 @@ object InitBootInstaller {
 
     fun newOutputImageName(): String = "$OUTPUT_PREFIX${randomToken()}$OUTPUT_SUFFIX"
 
-    private fun getSlotSuffix(): String =
+    fun currentSlotSuffix(): String? =
         runCatching {
             val clazz = Class.forName("android.os.SystemProperties")
             val get = clazz.getMethod("get", String::class.java)
             (get.invoke(null, "ro.boot.slot_suffix") as? String)?.trim().orEmpty()
         }.getOrDefault("")
+            .takeIf { it == "_a" || it == "_b" }
 
     private const val COLLECT_TIMEOUT_SECONDS = 120L
 
     private suspend fun writeFlashScript(
         context: Context,
         image: File,
+        partition: String,
     ): File {
-        val slot = getSlotSuffix().takeIf { it == "_a" || it == "_b" } ?: ""
-
-        val partition =
-            findViaShell("init_boot", slot, allowSlotless = slot.isEmpty())
-                ?: throw IllegalStateException("init_boot partition not found (slot='$slot')")
-
         val size = partitionSize(partition)
         if (size != null && image.length() > size) {
             throw IllegalStateException("image (${image.length()}B) exceeds partition ($size B)")
@@ -115,9 +111,8 @@ object InitBootInstaller {
         return script
     }
 
-    private suspend fun dumpCurrentPartition(
+    private suspend fun dumpPartition(
         context: Context,
-        slot: String,
         partition: String,
         onOutput: (String) -> Unit,
     ): File {
@@ -159,6 +154,7 @@ object InitBootInstaller {
         koUri: Uri?,
         onOutput: (String) -> Unit,
         auto: Boolean,
+        targetInactive: Boolean = false,
     ): String =
         withContext(Dispatchers.IO) {
             val dir = installDir(context)
@@ -166,14 +162,34 @@ object InitBootInstaller {
             val output = File(dir, newOutputImageName())
             var koFile: File? = null
             try {
+                val targetSlot =
+                    if (auto) {
+                        val activeSlot = currentSlotSuffix()
+                        when {
+                            !targetInactive -> activeSlot.orEmpty()
+                            activeSlot == "_a" -> "_b"
+                            activeSlot == "_b" -> "_a"
+                            else -> throw IllegalStateException(
+                                "cannot determine the active A/B slot; inactive-slot install is unavailable",
+                            )
+                        }
+                    } else {
+                        ""
+                    }
+                val targetPartition =
+                    if (auto) {
+                        findViaShell("init_boot", targetSlot, allowSlotless = targetSlot.isEmpty())
+                            ?: throw IllegalStateException(
+                                "init_boot partition not found for slot '${targetSlot.ifEmpty { "(slotless)" }}'",
+                            )
+                    } else {
+                        null
+                    }
                 staged =
                     if (auto) {
-                        val slot = getSlotSuffix().takeIf { it == "_a" || it == "_b" } ?: ""
-                        val partition =
-                            findViaShell("init_boot", slot, allowSlotless = slot.isEmpty())
-                                ?: throw IllegalStateException("init_boot partition not found (slot='$slot')")
-                        onOutput("Reading current init_boot partition…")
-                        dumpCurrentPartition(context, slot, partition, onOutput)
+                        val partition = requireNotNull(targetPartition)
+                        onOutput("Reading init_boot partition $partition…")
+                        dumpPartition(context, partition, onOutput)
                     } else {
                         val uri =
                             imageUri
@@ -199,7 +215,8 @@ object InitBootInstaller {
 
                 if (auto) {
                     onOutput("Flashing to partition…")
-                    val script = writeFlashScript(context, output)
+                    val script =
+                        writeFlashScript(context, output, requireNotNull(targetPartition))
                     val result =
                         RootShell.exec(
                             "sh ${quote(script.absolutePath)}",
