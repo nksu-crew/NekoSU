@@ -12,22 +12,6 @@ add_library(ncore_infback9 STATIC
 )
 target_include_directories(ncore_infback9 PUBLIC "${THIRD_PARTY}")
 
-add_library(ncore_zstd STATIC
-    "${THIRD_PARTY}/zstd/lib/common/debug.c"
-    "${THIRD_PARTY}/zstd/lib/common/entropy_common.c"
-    "${THIRD_PARTY}/zstd/lib/common/error_private.c"
-    "${THIRD_PARTY}/zstd/lib/common/fse_decompress.c"
-    "${THIRD_PARTY}/zstd/lib/common/pool.c"
-    "${THIRD_PARTY}/zstd/lib/common/threading.c"
-    "${THIRD_PARTY}/zstd/lib/common/xxhash.c"
-    "${THIRD_PARTY}/zstd/lib/common/zstd_common.c"
-    "${THIRD_PARTY}/zstd/lib/decompress/huf_decompress.c"
-    "${THIRD_PARTY}/zstd/lib/decompress/zstd_ddict.c"
-    "${THIRD_PARTY}/zstd/lib/decompress/zstd_decompress.c"
-    "${THIRD_PARTY}/zstd/lib/decompress/zstd_decompress_block.c"
-)
-target_include_directories(ncore_zstd PUBLIC "${THIRD_PARTY}/zstd/lib")
-
 add_library(ncore_lzma STATIC
     "${THIRD_PARTY}/lzmasdk/7zCrc.c"
     "${THIRD_PARTY}/lzmasdk/7zCrcOpt.c"
@@ -112,7 +96,6 @@ target_include_directories(ncore PRIVATE
     "${REPO_ROOT}"
     "${REPO_ROOT}/manager/app/src/main/cpp/kzcall/include"
     "${THIRD_PARTY}"
-    "${THIRD_PARTY}/zstd/lib"
     "${CMAKE_CURRENT_BINARY_DIR}/generated"
 )
 target_compile_features(ncore PRIVATE cxx_std_20)
@@ -138,7 +121,6 @@ target_link_libraries(ncore PRIVATE
     kzcall
     ncore_miniz
     ncore_infback9
-    ncore_zstd
     ncore_lzma
     log
     z

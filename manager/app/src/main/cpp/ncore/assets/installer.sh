@@ -364,7 +364,6 @@ install_module() {
   mount_partitions
   api_level_arch_detect
 
-  # Setup busybox and binaries
   if $BOOTMODE; then
     boot_actions
   else

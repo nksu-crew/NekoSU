@@ -46,7 +46,12 @@ internal val openSourceLicenses =
         OpenSourceLicense("Kyant Shapes", "Kyant", "Apache-2.0", "https://github.com/Kyant0/Shapes"),
         OpenSourceLicense("Poko Annotations", "Drew Hamilton", "Apache-2.0", "https://github.com/drewhamilton/Poko"),
         OpenSourceLicense("KernelSU", "tiann", "GPL-3.0-or-later", "https://github.com/tiann/KernelSU"),
-        OpenSourceLicense("BusyBox", "BusyBox", "GPL-2.0-only", "https://busybox.net/"),
+        OpenSourceLicense(
+            "Toybox",
+            "Android Open Source Project",
+            "0BSD",
+            "https://android.googlesource.com/platform/external/toybox/",
+        ),
         OpenSourceLicense(
             "Android Open Source Project",
             "Google",

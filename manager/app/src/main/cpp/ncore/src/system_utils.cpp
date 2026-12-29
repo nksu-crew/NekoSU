@@ -26,19 +26,6 @@ namespace fs = std::filesystem;
 
 namespace nc {
 
-void ensure_binary(const std::string &path, const void *data, size_t size,
-                   bool ignore_if_exist) {
-    if (ignore_if_exist && path_exists(path))
-        return;
-    auto parent = fs::path(path).parent_path();
-    if (!parent.empty())
-        ensure_dir_exists(parent.string());
-    remove_file_quiet(path);
-    write_binary_file(path, data, size);
-    if (chmod(path.c_str(), 0755) != 0)
-        throw std::runtime_error("chmod failed for " + path + ": " + strerror(errno));
-}
-
 void switch_mnt_ns(int pid) {
     std::string path = "/proc/" + std::to_string(pid) + "/ns/mnt";
     int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
@@ -218,7 +205,7 @@ void install() {
         throw std::runtime_error("chmod " + std::string(kDaemonPath) + " failed: " +
                                  strerror(errno));
     lsetfilecon(kDaemonPath, "u:object_r:nksu_file:s0");
-    ensure_binaries(false);
+    ensure_toybox_link();
     std::string lib_dir = manager_native_lib_dir();
     install_payload(lib_dir, "libsu.so", "su", kSuPath);
     install_payload(lib_dir, "libresetprop.so", "resetprop", kResetpropPath);

@@ -369,8 +369,8 @@ void exec_script_impl(const std::string &path, ScriptWait wait, bool null_stdin,
     sigset_t original_sigmask = sigchld.previous;
 
     SpawnSpec spec;
-    spec.program = kBusyboxPath;
-    spec.args = {"sh", path};
+    spec.program = kSystemShellPath;
+    spec.args = {path};
     spec.set_cwd = true;
     spec.cwd = dirname_of(path);
     spec.env_overrides = get_common_script_envs(validated_module_id);
@@ -430,7 +430,8 @@ void exec_install_script(const std::string &module_file, bool is_metamodule,
     env.emplace_back("OUTFD", "1");
     env.emplace_back("ZIPFILE", realpath);
 
-    int status = run_command_status(kBusyboxPath, {"sh", "-c", install_script}, std::nullopt, env);
+    int status =
+        run_command_status(kSystemShellPath, {"-c", install_script}, std::nullopt, env);
     if (!detail::status_success(status)) {
         throw std::runtime_error("Failed to install module script: " +
                                  detail::status_description(status));
@@ -620,14 +621,19 @@ get_common_script_envs(const std::optional<std::string> &module_id) {
         bin_dir.pop_back();
 
     std::vector<std::pair<std::string, std::string>> envs;
-    envs.emplace_back("ASH_STANDALONE", "1");
     envs.emplace_back("KSU", "true");
     envs.emplace_back("KSU_KERNEL_VER_CODE", "30000");
     envs.emplace_back("KSU_VER_CODE", std::to_string(version_code()));
     envs.emplace_back("KSU_VER", version_name());
     envs.emplace_back("KSU_UAPI_VER", std::to_string(kKernelSuUapiVersion));
     envs.emplace_back("KSU_RUNTIME_MODE", runtime_mode());
-    envs.emplace_back("PATH", path_value + ":" + bin_dir);
+    const std::string system_path =
+        "/system/bin:/system/xbin:/vendor/bin:/product/bin:/system_ext/bin";
+    std::string script_path = system_path;
+    if (!path_value.empty())
+        script_path += ":" + path_value;
+    script_path += ":" + bin_dir;
+    envs.emplace_back("PATH", script_path);
 
     if (module_id) {
         try {
@@ -929,9 +935,9 @@ std::string install_module_to_system(const std::string &zip) {
     std::cout << kAssetBanner << '\n';
 
     try {
-        ensure_binaries(false);
+        ensure_toybox_link();
     } catch (const std::exception &e) {
-        throw std::runtime_error("Failed to extract assets: " + std::string(e.what()));
+        throw std::runtime_error("Failed to link system toybox: " + std::string(e.what()));
     }
 
     try {

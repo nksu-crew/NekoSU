@@ -7,7 +7,6 @@ NekoSU's Android manager and userspace runtime.
   - `include/` — public headers shared across the runtime subsystems
   - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, manager/ABX scanning, assets and system helpers
   - `assets/` — installer script, banner and `.incbin` asset definitions
-  - `bin/aarch64/busybox.zst` — bundled BusyBox, compressed with zstd -22 --ultra
 - `app/src/main/cpp/CMakeLists.txt` — CMake project building all native binaries:
   - `libncore.so` — C++ runtime
   - `libneko.so` — JNI bridge, statically linking the C++ boot patcher and `kzcall`
@@ -15,7 +14,7 @@ NekoSU's Android manager and userspace runtime.
   - `libsu.so` — standalone su executable
   - `libresetprop.so` — standalone resetprop executable
 - `app/src/main/cpp/kzcall/` — kernel control-channel wrapper (`libkzcall`), statically linked into ncore and the JNI bridge (`libneko.so`) so it is not shipped as a separate artifact
-- `app/src/main/cpp/third_party/` — vendored dependencies: CLI11 2.7.2 (BSD-3-Clause), miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, the LZMA SDK (public domain) for LZMA/XZ, and zstd (BSD-3-Clause) for busybox decompression
+- `app/src/main/cpp/third_party/` — vendored dependencies: CLI11 2.7.2 (BSD-3-Clause), miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, and the LZMA SDK (public domain) for LZMA/XZ
 - `app/src/main/cpp/jni/` — the JNI bridge and C++ `init_boot` patcher. The
   patcher exports the small C ABI (`nksu_boot_patch_init_boot` /
   `nksu_boot_free_string`) declared by

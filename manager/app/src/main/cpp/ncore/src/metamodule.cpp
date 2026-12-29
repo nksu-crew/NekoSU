@@ -225,7 +225,7 @@ void exec_metauninstall_script(const std::string &module_id) {
     auto envs = get_common_script_envs(get_metamodule_id());
     envs.emplace_back("MODULE_ID", module_id);
 
-    int status = run_command_status(kBusyboxPath, {"sh", *metauninstall_path},
+    int status = run_command_status(kSystemShellPath, {*metauninstall_path},
                                     dirname_of(*metauninstall_path), envs);
     if (!detail::status_success(status)) {
         throw std::runtime_error("Metamodule metauninstall.sh failed for module " + module_id +
@@ -244,7 +244,7 @@ void exec_mount_script(const std::string &module_dir) {
     auto envs = get_common_script_envs(get_metamodule_id());
     envs.emplace_back("MODULE_DIR", module_dir);
 
-    int status = run_command_status(kBusyboxPath, {"sh", *mount_script}, std::nullopt, envs);
+    int status = run_command_status(kSystemShellPath, {*mount_script}, std::nullopt, envs);
     if (!detail::status_success(status)) {
         throw std::runtime_error("Metamodule mount script failed with status: " +
                                  detail::status_description(status));

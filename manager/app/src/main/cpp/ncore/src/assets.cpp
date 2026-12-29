@@ -2,32 +2,45 @@
 #include "assets.hpp"
 
 #include "defs.hpp"
-#include "system_utils.hpp"
+#include "util.hpp"
 
-#include "zstd.h"
+#include <unistd.h>
 
-#include <cstdint>
-#include <limits>
+#include <filesystem>
 #include <stdexcept>
-#include <vector>
+#include <string>
 
 namespace nc {
 
-void ensure_binaries(bool ignore_if_exist) {
-    unsigned long long raw_size =
-        ZSTD_getFrameContentSize(kAssetBusyboxZstd, kAssetBusyboxZstdLen);
-    if (raw_size == ZSTD_CONTENTSIZE_ERROR || raw_size == ZSTD_CONTENTSIZE_UNKNOWN ||
-        raw_size > std::numeric_limits<size_t>::max())
-        throw std::runtime_error("cannot determine decompressed busybox size");
-    std::vector<uint8_t> raw(static_cast<size_t>(raw_size));
-    size_t result = ZSTD_decompress(raw.data(), raw.size(), kAssetBusyboxZstd,
-                                    kAssetBusyboxZstdLen);
-    if (ZSTD_isError(result))
-        throw std::runtime_error(std::string("cannot decompress busybox: ") +
-                                 ZSTD_getErrorName(result));
-    if (result != raw.size())
-        throw std::runtime_error("decompressed busybox size mismatch");
-    ensure_binary(kBusyboxPath, raw.data(), raw.size(), ignore_if_exist);
+void ensure_toybox_link() {
+    if (::access(kSystemToyboxPath, X_OK) != 0)
+        throw std::runtime_error(std::string("system toybox is unavailable: ") +
+                                 kSystemToyboxPath);
+
+    ensure_dir_exists(kBinaryDir);
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(kToyboxPath, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        throw std::runtime_error("cannot inspect toybox link: " + ec.message());
+
+    if (!ec && std::filesystem::is_symlink(status)) {
+        const auto target = std::filesystem::read_symlink(kToyboxPath, ec);
+        if (ec)
+            throw std::runtime_error("cannot read toybox link: " + ec.message());
+        if (target == kSystemToyboxPath)
+            return;
+    }
+
+    if (!ec && status.type() != std::filesystem::file_type::not_found) {
+        std::filesystem::remove(kToyboxPath, ec);
+        if (ec)
+            throw std::runtime_error("cannot replace stale toybox link: " + ec.message());
+    }
+
+    ec.clear();
+    std::filesystem::create_symlink(kSystemToyboxPath, kToyboxPath, ec);
+    if (ec)
+        throw std::runtime_error("cannot link system toybox: " + ec.message());
 }
 
 } // namespace nc

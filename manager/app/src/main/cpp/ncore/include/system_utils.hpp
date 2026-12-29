@@ -6,9 +6,6 @@
 
 namespace nc {
 
-void ensure_binary(const std::string &path, const void *data, size_t size,
-                   bool ignore_if_exist);
-
 void switch_mnt_ns(int pid);
 void switch_cgroups();
 void ensure_module_cgroup();

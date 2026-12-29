@@ -262,7 +262,7 @@ void clean_trash() {
             if (fd > STDERR_FILENO)
                 ::close(fd);
         }
-        ::execl(kBusyboxPath, kBusyboxPath, "rm", "-rf", old.c_str(),
+        ::execl(kToyboxPath, kToyboxPath, "rm", "-rf", old.c_str(),
                 static_cast<char *>(nullptr));
         ::_exit(127);
     }

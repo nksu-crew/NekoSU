@@ -282,7 +282,7 @@ void clean_trash() {
         return;
     }
     try {
-        (void)spawn_process(kBusyboxPath, {kBusyboxPath, "rm", "-rf", old}, false, nullptr, -1,
+        (void)spawn_process(kToyboxPath, {kToyboxPath, "rm", "-rf", old}, false, nullptr, -1,
                             true, false, false);
     } catch (const std::exception &e) {
         LOGW("Failed to spawn trash removal: %s", e.what());
@@ -400,7 +400,7 @@ void metamodule_exec_mount_script(const std::string &module_dir) {
     overrides.emplace_back("MODULE_DIR", module_dir);
     auto env_storage = build_env_storage(overrides);
     auto envp = build_envp(env_storage);
-    pid_t pid = spawn_process(kBusyboxPath, {kBusyboxPath, "sh", *script}, false, envp.data(), -1,
+    pid_t pid = spawn_process(kSystemShellPath, {kSystemShellPath, *script}, false, envp.data(), -1,
                               false, false, false);
     int status = wait_pid_status(pid);
     if (!wait_status_success(status))
@@ -459,9 +459,9 @@ void post_fs_data_impl() {
     const std::string module_dir = kModuleDir;
 
     try {
-        ensure_binaries(true);
+        ensure_toybox_link();
     } catch (const std::exception &e) {
-        throw std::runtime_error(std::string("Failed to extract bin assets: ") + e.what());
+        throw std::runtime_error(std::string("Failed to link system toybox: ") + e.what());
     }
 
     clean_trash();

@@ -21,7 +21,9 @@ inline constexpr const char *kLogDir = "/data/adb/nksu/log/";
 inline constexpr const char *kDaemonPath = "/data/adb/ncore";
 inline constexpr const char *kSuPath = "/data/adb/su";
 inline constexpr const char *kResetpropPath = "/data/adb/nksu/bin/resetprop";
-inline constexpr const char *kBusyboxPath = "/data/adb/nksu/bin/busybox";
+inline constexpr const char *kToyboxPath = "/data/adb/nksu/bin/toybox";
+inline constexpr const char *kSystemToyboxPath = "/system/bin/toybox";
+inline constexpr const char *kSystemShellPath = "/system/bin/sh";
 inline constexpr const char *kDaemonLinkPath = "/data/adb/nksu/bin/ncore";
 
 inline constexpr const char *kModuleDir = "/data/adb/modules/";
