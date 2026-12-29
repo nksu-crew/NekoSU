@@ -8,8 +8,6 @@ get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." AB
 
 set(NKSU_DEBUG_FLAG "y" CACHE STRING "Selects the native payload signing key (y=debug, n=release)")
 set(NKSU_MANAGER_CERTHASH "" CACHE STRING "SHA-256 of the manager signing certificate")
-set(NKSU_LIBBOOT_A "${REPO_ROOT}/manager/app/build/generated/nekosu-libboot/libboot.a"
-    CACHE FILEPATH "Static Rust libboot.a to link into libneko.so")
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(NKSU_VARIANT "debug")
@@ -19,11 +17,6 @@ endif()
 
 set(NKSU_NATIVE_STAGE_DIR
     "${REPO_ROOT}/manager/app/build/generated/nekosu-native/${NKSU_VARIANT}/arm64-v8a")
-
-if(NOT EXISTS "${NKSU_LIBBOOT_A}")
-    message(FATAL_ERROR
-        "libboot.a not found at ${NKSU_LIBBOOT_A}; run the buildLibboot Gradle task first")
-endif()
 
 function(nksu_stage_target target)
     add_custom_command(TARGET ${target} POST_BUILD
@@ -48,8 +41,8 @@ function(nksu_sign_and_stage_target target)
 endfunction()
 
 add_subdirectory(kzcall)
+add_subdirectory(ncore)
 add_subdirectory(init)
 add_subdirectory(jni)
 add_subdirectory(su)
 add_subdirectory(resetprop)
-add_subdirectory(ncore)

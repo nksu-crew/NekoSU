@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Out-of-tree Rust and local build outputs outside the Bazel graph.
-manager/target
+# Local build outputs outside the Bazel graph.
 manager/app/build
 manager/app/.cxx
 manager/.gradle

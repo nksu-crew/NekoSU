@@ -4,8 +4,8 @@
 
 The manager is a normal Gradle project rooted at `manager/` (wrapper pinned to
 Gradle 9.9.4). The app's C++ native targets are built by CMake through AGP's
-`externalNativeBuild`, and the Rust `libboot.a` is built by the
-`:app:buildLibboot` Gradle task before CMake configures the JNI library.
+`externalNativeBuild`; the C++ init_boot patcher is compiled directly into
+`libneko.so` by CMake.
 
 ```sh
 cd manager
@@ -20,7 +20,7 @@ wrapper targets that delegate to the same Gradle project:
 bazel build //manager/app:nekosu
 bazel build -c opt //manager/app:nekosu_release
 # Native payloads exposed individually:
-bazel build //manager/app/src/main/cpp/ncore:libncore.so //manager:libboot
+bazel build //manager/app/src/main/cpp/ncore:libncore.so
 ```
 
 The release target enables R8 and resource shrinking. The release channel
@@ -50,8 +50,8 @@ so the manager can still be authenticated by signing certificate and shared
 UID.
 
 The userspace binaries are built by the manager's CMake project: the C++
-runtime `libncore.so`, the JNI bridge `libneko.so` (which statically links the
-Rust `libboot.a`), the init wrapper `libinit.so`, the standalone `su` executable
+runtime `libncore.so`, the JNI bridge `libneko.so` (including the C++ init_boot
+patcher), the init wrapper `libinit.so`, the standalone `su` executable
 `libsu.so` and the standalone `resetprop` executable `libresetprop.so`.
 `libncore.so`, `libsu.so` and `libresetprop.so` are stripped at link time and
 signed after linking by `tools/signing/sign_binary.sh`, which appends the
@@ -70,8 +70,7 @@ The manager build requires:
 - Android NDK r29 (`ANDROID_NDK_HOME`, Linux x86_64 host toolchain),
 - CMake 3.22+ and Ninja (SDK CMake package or `cmake.dir` in
   `manager/local.properties`),
-- a Rust toolchain (stable) with the `aarch64-linux-android` target and
-  `libclang` for bindgen (for `libboot` / bootparse).
+- a C++ toolchain provided by the Android NDK.
 
 CI also stages the kernel modules into `manager/app/src/main/assets/ko/`; when
 present they are packaged into `assets/ko/` for the init_boot installer.

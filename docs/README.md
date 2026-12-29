@@ -6,7 +6,7 @@
   <h1>NekoSU</h1>
 
   <p><strong>Kernel-level root for Android.</strong><br>
-  A Compose manager, a C++ userspace runtime, a Rust boot-image patcher, and a
+  A Compose manager, a C++ userspace runtime and boot-image patcher, and a
   GKI kernel module.</p>
 
   <p>
@@ -30,7 +30,7 @@
 NekoSU is a kernel-assisted root implementation for modern Android devices.
 Privileged operations are kept inside a small GKI kernel module, while policy
 decisions, module management, boot-image patching, and the manager-facing API
-live in userspace components written in C++ and Rust.
+live in the C++ userspace runtime and Android manager.
 
 The manager is built with Gradle from `manager/`; Bazel remains the workspace
 entry for the kernel module and wraps the Gradle manager targets. The project
@@ -74,7 +74,8 @@ KDIR=/path/to/kernel/tree bazel build //kernel:nksu
 
 ## Credits
 
-Boot image parsing is provided by the pinned `bootparse` dependency.
+Boot image parsing and patching are implemented in
+`manager/app/src/main/cpp/jni/`.
 Third-party components under `manager/app/src/main/cpp/third_party/` retain
 their original licenses.
 

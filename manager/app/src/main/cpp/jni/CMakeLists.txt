@@ -1,6 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-add_library(boot STATIC IMPORTED)
-set_target_properties(boot PROPERTIES IMPORTED_LOCATION "${NKSU_LIBBOOT_A}")
+add_library(boot STATIC
+    src/init_boot.cpp
+)
+set_target_properties(boot PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(boot PRIVATE
+    include
+    "${REPO_ROOT}/manager/app/src/main/cpp/third_party/lzmasdk"
+)
+target_compile_features(boot PRIVATE cxx_std_20)
+target_compile_options(boot PRIVATE -Wall -Wextra -fno-exceptions -fno-rtti)
+target_link_libraries(boot PRIVATE ncore_lzma z)
 
 add_library(neko SHARED
     src/boot.cpp
@@ -12,7 +21,6 @@ add_library(neko SHARED
 target_include_directories(neko PRIVATE
     include
     "${REPO_ROOT}"
-    "${REPO_ROOT}/manager/boot/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/../third_party"
 )
 target_compile_features(neko PRIVATE cxx_std_20)
@@ -25,5 +33,5 @@ target_compile_options(neko PRIVATE
     -fno-rtti
 )
 target_link_options(neko PRIVATE -Wl,--exclude-libs,ALL -Wl,-s)
-target_link_libraries(neko PRIVATE boot kzcall log)
+target_link_libraries(neko PRIVATE boot kzcall log z)
 nksu_stage_target(neko)

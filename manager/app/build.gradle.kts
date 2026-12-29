@@ -143,37 +143,6 @@ val nksuDebugFlag: String =
     System.getenv("NKSU_DEBUG_FLAG")?.trim()?.takeIf { it.isNotEmpty() } ?: "y"
 val managerCertHash: String =
     System.getenv("NKSU_MANAGER_CERTHASH")?.trim() ?: ""
-val cargoTargetDir: String =
-    System.getenv("CARGO_TARGET_DIR")?.trim()?.takeIf { it.isNotEmpty() }
-        ?: repoRoot.resolve("manager/target").absolutePath
-val libbootOut = layout.buildDirectory.file("generated/nekosu-libboot/libboot.a")
-val libbootOutPath = repoRoot.resolve("manager/app/build/generated/nekosu-libboot/libboot.a")
-
-val buildLibboot by tasks.registering(Exec::class) {
-    group = "native"
-    description = "Builds the Rust init_boot patcher (libboot.a) for arm64-v8a"
-    workingDir(repoRoot)
-    commandLine("bash", repoRoot.resolve("tools/build_libboot.sh").absolutePath)
-    environment("CARGO_TARGET_DIR", cargoTargetDir)
-    inputs.property("ndkHome", ndkHome ?: "")
-    inputs.property("cargoTargetDir", cargoTargetDir)
-    inputs.files(
-        repoRoot.resolve("manager/Cargo.toml"),
-        repoRoot.resolve("manager/Cargo.lock"),
-        repoRoot.resolve("tools/build_libboot.sh"),
-    )
-    inputs.dir(repoRoot.resolve("manager/boot"))
-    outputs.file(libbootOut)
-}
-
-tasks.configureEach {
-    if (name.startsWith("configureCMake") || name.startsWith("buildCMake") ||
-        name.startsWith("externalNativeBuild")
-    ) {
-        dependsOn(buildLibboot)
-    }
-}
-
 android {
     namespace = "me.aqnya.nekosu"
     compileSdk {
@@ -221,7 +190,6 @@ android {
                         "-DANDROID_STL=c++_static",
                         "-DNKSU_MANAGER_CERTHASH=$managerCertHash",
                         "-DNKSU_DEBUG_FLAG=$nksuDebugFlag",
-                        "-DNKSU_LIBBOOT_A=${libbootOutPath.absolutePath}",
                     ),
                 )
             }

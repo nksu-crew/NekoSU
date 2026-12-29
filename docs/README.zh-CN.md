@@ -6,7 +6,7 @@
   <h1>NekoSU</h1>
 
   <p><strong>面向 Android 的内核级 root 实现。</strong><br>
-  Compose 管理器、C++ 用户态运行时、Rust 启动镜像修补器以及 GKI 内核模块。</p>
+  Compose 管理器、C++ 用户态运行时及启动镜像修补器，以及 GKI 内核模块。</p>
 
   <p>
     <a href="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml"><img src="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml/badge.svg" alt="Build"></a>
@@ -28,7 +28,7 @@
 
 NekoSU 是面向现代 Android 设备的内核级 root 实现。特权操作集中于一个小型
 GKI 内核模块中，而策略决策、模块管理、启动镜像修补以及面向管理器的 API 则由
-C++ 与 Rust 实现的用户态组件承担。
+C++ 用户态组件承担。
 
 管理器使用位于 `manager/` 的 Gradle 工程构建；Bazel 仍作为内核模块的构建入口，
 并通过包装目标调用 Gradle 构建管理器。项目遵循快速失败（fast-fail）原则：任何
@@ -68,7 +68,8 @@ KDIR=/path/to/kernel/tree bazel build //kernel:nksu
 
 ## 致谢
 
-启动镜像解析由固定版本的 `bootparse` 依赖提供。`manager/app/src/main/cpp/third_party/`
+启动镜像解析和修补逻辑位于 `manager/app/src/main/cpp/jni/`。
+`manager/app/src/main/cpp/third_party/`
 下的第三方组件保留其原始许可证。
 
 ## 许可证

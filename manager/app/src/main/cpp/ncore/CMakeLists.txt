@@ -47,6 +47,7 @@ add_library(ncore_lzma STATIC
 )
 target_include_directories(ncore_lzma PUBLIC "${THIRD_PARTY}")
 target_compile_definitions(ncore_lzma PRIVATE Z7_ST)
+set_target_properties(ncore_lzma PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 find_package(Git QUIET)
 set(NKSU_GIT_COMMIT_COUNT "0")

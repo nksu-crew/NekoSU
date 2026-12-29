@@ -21,9 +21,6 @@ last_kmsg
 dmesg.log
 logcat.log
 
-# Rust host check artifacts
-manager/target/
-
 # Out-of-tree kernel module build artifacts
 kernel/*.o
 kernel/**/*.o
@@ -39,9 +36,6 @@ kernel/Module.symvers
 
 # Userspace init debug log
 pinit.log
-
-# Cargo build output
-target/
 
 # CI-staged kernel modules for the init_boot installer
 manager/app/src/main/assets/ko/

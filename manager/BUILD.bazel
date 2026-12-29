@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load(":gradle_build.bzl", "neko_gradle_build")
-
 filegroup(
     name = "gradle_sources",
     srcs = glob(
@@ -12,26 +10,7 @@ filegroup(
             "settings.gradle.kts",
             "build.gradle.kts",
             "gradle/**",
-            "Cargo.toml",
-            "Cargo.lock",
-            "boot/**",
-        ],
-        exclude = [
-            "target/**",
-            "boot/target/**",
         ],
     ) + ["//manager/app:app_sources"],
-    visibility = ["//visibility:public"],
-)
-
-neko_gradle_build(
-    name = "libboot",
-    srcs = [
-        "//manager:gradle_sources",
-        "//tools:gradle_support",
-        "//:uapi_kernel_headers",
-    ],
-    outputs = ["libboot.a=app/build/generated/nekosu-libboot/libboot.a"],
-    task = ":app:buildLibboot",
     visibility = ["//visibility:public"],
 )

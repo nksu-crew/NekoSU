@@ -10,7 +10,6 @@ exports_files(
 filegroup(
     name = "gradle_support",
     srcs = [
-        "build_libboot.sh",
         "signing/debug.keystore",
         "signing/debug_signing_key.pem",
         "signing/sign_binary.sh",

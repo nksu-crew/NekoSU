@@ -12,24 +12,10 @@ val repoRoot = rootDir.parentFile
  * Whole-repository formatting:
  *   cd manager && ./gradlew formatAll
  *
- * Kotlin is handled by the app's ktlint plugin, Rust by rustfmt and the
- * kernel/uapi C sources by clang-format.  Android XML is deliberately left
- * out: there is no lossless, project-independent XML formatter in this setup.
+ * Kotlin is handled by the app's ktlint plugin and the kernel/uapi C sources by
+ * clang-format. Android XML is deliberately left out: there is no lossless,
+ * project-independent XML formatter in this setup.
  */
-tasks.register("formatRust") {
-    group = "formatting"
-    description = "Format every Rust crate with rustfmt"
-    doLast {
-        providers
-            .exec {
-                workingDir = repoRoot.resolve("manager")
-                commandLine("cargo", "fmt")
-            }.result
-            .get()
-            .assertNormalExitValue()
-    }
-}
-
 tasks.register("formatKernel") {
     group = "formatting"
     description = "Format tracked C/C++ sources and headers with clang-format"
@@ -58,6 +44,6 @@ tasks.register("formatKernel") {
 
 tasks.register("formatAll") {
     group = "formatting"
-    description = "Format Kotlin, Rust, C and C++ sources"
-    dependsOn(":app:ktlintFormat", "formatRust", "formatKernel")
+    description = "Format Kotlin, C and C++ sources"
+    dependsOn(":app:ktlintFormat", "formatKernel")
 }
