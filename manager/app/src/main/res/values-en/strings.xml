@@ -354,7 +354,7 @@
     <string name="installer_direct_current">Write current init_boot</string>
     <string name="installer_direct_inactive">Write inactive init_boot</string>
     <string name="installer_target_slot">Target slot</string>
-    <string name="installer_direct_inactive_note">Use this only after the OTA has written its new image to the inactive slot. Select a kernel module matching that slot's kernel. This does not explicitly change the boot-slot selection.</string>
+    <string name="installer_direct_inactive_note">Use this only after the OTA has written its new image to the inactive slot. Select a kernel module matching that slot\'s kernel. This does not explicitly change the boot-slot selection.</string>
     <string name="installer_direct_no_root">No root or init_boot partition detected; you can still generate an image and flash it with fastboot.</string>
     <string name="installer_direct_confirm_title">Write init_boot directly?</string>
     <string name="installer_direct_confirm_message">The patched image will be written to %1$s. Make sure the original partition is backed up.</string>
