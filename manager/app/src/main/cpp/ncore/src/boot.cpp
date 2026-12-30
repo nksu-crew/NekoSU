@@ -447,13 +447,19 @@ void post_fs_data_impl() {
         ScriptWait::until(std::chrono::steady_clock::now() + kBootStageTimeout);
 
     if (safe_mode) {
-        LOGW("safe mode, skip common post-fs-data.d scripts");
-    } else {
+        LOGW("safe mode, skip post-fs-data scripts and disable all modules!");
         try {
-            exec_common_scripts("post-fs-data.d", wait);
+            disable_all_modules();
         } catch (const std::exception &e) {
-            LOGW("exec common post-fs-data scripts failed: %s", e.what());
+            LOGW("disable all modules failed: %s", e.what());
         }
+        return;
+    }
+
+    try {
+        exec_common_scripts("post-fs-data.d", wait);
+    } catch (const std::exception &e) {
+        LOGW("exec common post-fs-data scripts failed: %s", e.what());
     }
 
     const std::string module_dir = kModuleDir;
@@ -465,16 +471,6 @@ void post_fs_data_impl() {
     }
 
     clean_trash();
-
-    if (safe_mode) {
-        LOGW("safe mode, skip post-fs-data scripts and disable all modules!");
-        try {
-            disable_all_modules();
-        } catch (const std::exception &e) {
-            LOGW("disable all modules failed: %s", e.what());
-        }
-        return;
-    }
 
     try {
         handle_updated_modules();

@@ -88,6 +88,7 @@ struct Request {
 };
 
 std::optional<Request> take_request(const std::string &staged_dir);
+void swap(const std::string &module_id);
 bool apply(const std::string &module_id, bool is_metamodule, const Request &request);
 void clean_trash();
 
@@ -101,7 +102,6 @@ std::optional<std::string> get_metamodule_id();
 bool has_metamodule();
 // nullopt: safe; value: blocked, true = metamodule disabled, false = pending changes.
 std::optional<bool> check_install_safety();
-void ensure_symlink(const std::string &module_path);
 void remove_symlink();
 std::string get_install_script(bool is_metamodule, const std::string &installer_content,
                                const std::string &install_module_script);

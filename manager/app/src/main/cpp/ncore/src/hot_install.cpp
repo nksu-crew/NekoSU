@@ -9,6 +9,7 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -18,7 +19,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <vector>
 
@@ -101,7 +104,7 @@ std::optional<std::string> check(const std::string &module_id, bool is_metamodul
     return check_run_script(path_join(kModuleUpdateDir, module_id), *request.run_script);
 }
 
-std::string stash(const std::string &live_dir, const std::string &module_id) {
+std::string trash_path(const std::string &module_id) {
     ensure_dir_exists(kHotInstallTrashDir);
     struct timespec ts{};
     unsigned long long nanos = 0;
@@ -109,32 +112,34 @@ std::string stash(const std::string &live_dir, const std::string &module_id) {
         nanos = static_cast<unsigned long long>(ts.tv_sec) * 1000000000ULL +
                 static_cast<unsigned long long>(ts.tv_nsec);
     }
-    std::string target =
-        path_join(kHotInstallTrashDir, module_id + "." + std::to_string(nanos));
-    if (::rename(live_dir.c_str(), target.c_str()) != 0) {
-        throw std::runtime_error("Failed to move " + live_dir + ": " + ::strerror(errno));
-    }
-    return target;
+    return path_join(kHotInstallTrashDir, module_id + "." + std::to_string(nanos));
 }
+
+} // namespace
 
 void swap(const std::string &module_id) {
-    std::string staged_dir = path_join(kModuleUpdateDir, module_id);
-    std::string live_dir = path_join(kModuleDir, module_id);
+    const auto staged = path_join(kModuleUpdateDir, module_id);
+    const auto live = path_join(kModuleDir, module_id);
 
-    std::optional<std::string> stashed;
-    if (detail::fs_exists(live_dir))
-        stashed = stash(live_dir, module_id);
-
-    if (::rename(staged_dir.c_str(), live_dir.c_str()) != 0) {
-        int saved = errno;
-        if (stashed) {
-            if (::rename(stashed->c_str(), live_dir.c_str()) != 0) {
-                LOGW("Failed to restore %s: %s", live_dir.c_str(), ::strerror(errno));
-            }
-        }
-        throw std::runtime_error("Failed to move " + staged_dir + ": " + ::strerror(saved));
+    // Only the old live tree may carry the pending update marker. After an
+    // interrupted exchange the next boot must never swap the old tree back.
+    std::filesystem::remove(path_join(staged, kUpdateFileName));
+    if (!std::filesystem::exists(live)) {
+        std::filesystem::rename(staged, live);
+        return;
     }
+
+    const auto trash = trash_path(module_id);
+    if (::syscall(SYS_renameat2, AT_FDCWD, staged.c_str(), AT_FDCWD, live.c_str(),
+                  RENAME_EXCHANGE) != 0)
+        throw std::system_error(errno, std::generic_category(), "exchange module " + module_id);
+
+    // The exchange committed the update. Cleanup failure cannot roll it back.
+    if (::rename(staged.c_str(), trash.c_str()) != 0)
+        LOGW("Failed to move old module %s to trash: %s", staged.c_str(), ::strerror(errno));
 }
+
+namespace {
 
 void remove_dir_all_checked(const std::string &path) {
     std::error_code ec;
@@ -169,12 +174,12 @@ bool apply(const std::string &module_id, bool is_metamodule, const Request &requ
     std::optional<std::string> run_script;
     try {
         run_script = check(module_id, is_metamodule, request);
-        swap(module_id);
     } catch (const std::exception &e) {
         std::cout << "- Hot install skipped: " << e.what() << "\n";
         std::cout << "- Reboot to apply the module\n";
         return false;
     }
+    swap(module_id);
     LOGI("Module %s hot installed", module_id.c_str());
 
     const std::string live_dir = path_join(kModuleDir, module_id);

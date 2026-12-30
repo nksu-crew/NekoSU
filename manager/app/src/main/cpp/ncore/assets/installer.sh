@@ -56,8 +56,7 @@ is_mounted() {
 abort() {
   ui_print "$1"
   $BOOTMODE || recovery_cleanup
-  [ ! -z $MODPATH ] && rm -rf $MODPATH
-  rm -rf $TMPDIR
+  # ncore owns the staging tree and cleans it on every exit.
   exit 1
 }
 
@@ -293,21 +292,23 @@ check_managed_features() {
 }
 
 set_perm() {
-  chown $2:$3 $1 || return 1
-  chmod $4 $1 || return 1
-  local CON=$5
-  [ -z $CON ] && CON=u:object_r:system_file:s0
-  chcon $CON $1 || return 1
+  chown "$2:$3" "$1" || return 1
+  chmod "$4" "$1" || return 1
+  chcon "${5:-u:object_r:system_file:s0}" "$1" || return 1
 }
 
-set_perm_recursive() {
-  find $1 -type d 2>/dev/null | while read dir; do
-    set_perm $dir $2 $3 $4 $6
+set_perm_recursive() (
+  set -o pipefail
+  [ -d "$1" ] || return 0
+  # Do not follow module symlinks when changing permissions.
+  find "$1" -type d -o -type f | while IFS= read -r file; do
+    if [ -d "$file" ]; then
+      set_perm "$file" "$2" "$3" "$4" "$6" || exit 1
+    else
+      set_perm "$file" "$2" "$3" "$5" "$6" || exit 1
+    fi
   done
-  find $1 -type f -o -type l 2>/dev/null | while read file; do
-    set_perm $file $2 $3 $5 $6
-  done
-}
+)
 
 mktouch() {
   mkdir -p ${1%/*} 2>/dev/null
@@ -315,9 +316,13 @@ mktouch() {
   chmod 644 $1
 }
 
+mark_replace() {
+  mkdir -p "$1" && touch "$1/.replace"
+}
+
 mark_remove() {
   mkdir -p ${1%/*} 2>/dev/null
-  mknod $1 c 0 0
+  mknod "$1" c 0 0 || return 1
   chmod 644 $1
 }
 
@@ -330,12 +335,6 @@ request_zip_size_check() {
 }
 
 boot_actions() { return; }
-
-# Require ZIPFILE to be set
-is_legacy_script() {
-  unzip -l "$ZIPFILE" install.sh | grep -q install.sh
-  return $?
-}
 
 handle_partition() {
     # if /system/vendor is a symlink, we need to move it out of $MODPATH/system
@@ -350,97 +349,105 @@ handle_partition() {
         ui_print "- Handle partition /$1"
         # we create a symlink if module want to access $MODPATH/system/$1
         # but it doesn't always work(ie. write it in post-fs-data.sh would fail because it is readonly)
-        mv -f $MODPATH/system/$1 $MODPATH/$1 && ln -sf ../$1 $MODPATH/system/$1
+        mv -f "$MODPATH/system/$1" "$MODPATH/$1" && ln -sf "../$1" "$MODPATH/system/$1" ||
+          abort "! Cannot relocate $1"
     fi
 }
 
-# Require OUTFD, ZIPFILE to be set
+# ncore validates the ID and extracts the archive into a private staging tree.
 install_module() {
-  rm -rf $TMPDIR
-  mkdir -p $TMPDIR
-  chcon u:object_r:system_file:s0 $TMPDIR
-  cd $TMPDIR
+  case "$KSU_MODULE" in
+    ''|[!a-zA-Z]*|*[!a-zA-Z0-9._-]*|?) abort "! Invalid module ID" ;;
+  esac
+  [ -n "$NKSU_INSTALL_ROOT" ] && [ "$TMPDIR" = "$NKSU_INSTALL_ROOT/tmp" ] ||
+    abort "! Invalid install directory"
+  MODID=$KSU_MODULE
+  local MODULEROOT="$NKSU_INSTALL_ROOT/modules_update"
+  MODPATH="$MODULEROOT/$MODID"
+  [ -f "$MODPATH/module.prop" ] || abort "! Missing module.prop"
+  chcon u:object_r:system_file:s0 "$TMPDIR" || abort "! Cannot label temporary directory"
+  cd "$TMPDIR" || abort "! Cannot enter temporary directory"
 
   mount_partitions
   api_level_arch_detect
+  boot_actions
+  cp -af "$MODPATH/module.prop" "$TMPDIR/" || abort "! Cannot copy module.prop"
+  MODNAME=$(grep_prop name "$TMPDIR/module.prop")
+  MODAUTH=$(grep_prop author "$TMPDIR/module.prop")
+  check_managed_features "$TMPDIR/module.prop"
 
-  if $BOOTMODE; then
-    boot_actions
-  else
-    recovery_actions
-  fi
-
-  # Extract prop file
-  unzip -o "$ZIPFILE" module.prop -d $TMPDIR >&2
-  [ ! -f $TMPDIR/module.prop ] && abort "! Unable to extract zip file!"
-
-  local MODDIRNAME=modules
-  $BOOTMODE && MODDIRNAME=modules_update
-  local MODULEROOT=$NVBASE/$MODDIRNAME
-  MODID=`grep_prop id $TMPDIR/module.prop`
-  MODNAME=`grep_prop name $TMPDIR/module.prop`
-  MODAUTH=`grep_prop author $TMPDIR/module.prop`
-  MODPATH=$MODULEROOT/$MODID
-
-  # Check managed features
-  check_managed_features $TMPDIR/module.prop
-
-  # Create mod paths
-  rm -rf $MODPATH
-  mkdir -p $MODPATH
-
-  if is_legacy_script; then
-    unzip -oj "$ZIPFILE" module.prop install.sh uninstall.sh 'common/*' -d $TMPDIR >&2
+  if [ -f "$MODPATH/install.sh" ]; then
+    cp -af "$MODPATH/install.sh" "$TMPDIR/" || abort "! Cannot copy install.sh"
+    if [ -f "$MODPATH/uninstall.sh" ]; then
+      cp -af "$MODPATH/uninstall.sh" "$TMPDIR/" || abort "! Cannot copy uninstall.sh"
+    fi
+    if [ -d "$MODPATH/common" ]; then
+      for file in "$MODPATH"/common/*; do
+        [ -f "$file" ] || continue
+        cp -af "$file" "$TMPDIR/" || abort "! Cannot copy $file"
+      done
+    fi
+    mv "$MODPATH" "$TMPDIR/source" && mkdir "$MODPATH" || abort "! Cannot stage legacy module"
 
     # Load install script
-    . $TMPDIR/install.sh
+    . "$TMPDIR/install.sh" || abort "! Cannot load install.sh"
 
     # Callbacks
     print_modname
-    on_install
+    on_install || abort "! on_install failed"
 
-    [ -f $TMPDIR/uninstall.sh ] && cp -af $TMPDIR/uninstall.sh $MODPATH/uninstall.sh
-    $SKIPMOUNT && touch $MODPATH/skip_mount
-    $PROPFILE && cp -af $TMPDIR/system.prop $MODPATH/system.prop
-    cp -af $TMPDIR/module.prop $MODPATH/module.prop
-    $POSTFSDATA && cp -af $TMPDIR/post-fs-data.sh $MODPATH/post-fs-data.sh
-    $LATESTARTSERVICE && cp -af $TMPDIR/service.sh $MODPATH/service.sh
+    if [ -f "$TMPDIR/uninstall.sh" ]; then
+      cp -af "$TMPDIR/uninstall.sh" "$MODPATH/" || abort "! Cannot install uninstall.sh"
+    fi
+    if [ "$SKIPMOUNT" = true ]; then touch "$MODPATH/skip_mount" || abort "! Cannot mark skip_mount"; fi
+    if [ "$PROPFILE" = true ]; then
+      cp -af "$TMPDIR/system.prop" "$MODPATH/" || abort "! Cannot install system.prop"
+    fi
+    cp -af "$TMPDIR/module.prop" "$MODPATH/" || abort "! Cannot install module.prop"
+    if [ "$POSTFSDATA" = true ]; then
+      cp -af "$TMPDIR/post-fs-data.sh" "$MODPATH/" || abort "! Cannot install post-fs-data.sh"
+    fi
+    if [ "$LATESTARTSERVICE" = true ]; then
+      cp -af "$TMPDIR/service.sh" "$MODPATH/" || abort "! Cannot install service.sh"
+    fi
 
     ui_print "- Setting permissions"
-    set_permissions
+    set_permissions || abort "! set_permissions failed"
   else
     print_title "$MODNAME" "by $MODAUTH"
     print_title "Powered by NekoSU"
 
-    unzip -o "$ZIPFILE" customize.sh -d $MODPATH >&2
-
-    if ! grep -q '^SKIPUNZIP=1$' $MODPATH/customize.sh 2>/dev/null; then
-      ui_print "- Extracting module files"
-      unzip -o "$ZIPFILE" -x 'META-INF/*' -d $MODPATH >&2
+    if grep -q '^SKIPUNZIP=1$' "$MODPATH/customize.sh" 2>/dev/null; then
+      mv "$MODPATH" "$TMPDIR/source" && mkdir "$MODPATH" &&
+        cp -af "$TMPDIR/source/customize.sh" "$MODPATH/" || abort "! Cannot stage customize.sh"
+    else
+      rm -rf "$MODPATH/META-INF" || abort "! Cannot remove META-INF"
 
       # Default permissions
-      set_perm_recursive $MODPATH 0 0 0755 0644
-      set_perm_recursive $MODPATH/preinit 0 0 0755 0755
-      set_perm_recursive $MODPATH/system/bin 0 2000 0755 0755
-      set_perm_recursive $MODPATH/system/xbin 0 2000 0755 0755
-      set_perm_recursive $MODPATH/system/system_ext/bin 0 2000 0755 0755
-      set_perm_recursive $MODPATH/system/vendor 0 2000 0755 0755 u:object_r:vendor_file:s0
+      set_perm_recursive $MODPATH 0 0 0755 0644 || abort "! Cannot set permissions"
+      set_perm_recursive $MODPATH/preinit 0 0 0755 0755 || abort "! Cannot set permissions"
+      set_perm_recursive $MODPATH/system/bin 0 2000 0755 0755 || abort "! Cannot set permissions"
+      set_perm_recursive $MODPATH/system/xbin 0 2000 0755 0755 || abort "! Cannot set permissions"
+      set_perm_recursive $MODPATH/system/system_ext/bin 0 2000 0755 0755 || abort "! Cannot set permissions"
+      set_perm_recursive $MODPATH/system/vendor 0 2000 0755 0755 u:object_r:vendor_file:s0 || abort "! Cannot set permissions"
     fi
 
     # Load customization script
-    [ -f $MODPATH/customize.sh ] && . $MODPATH/customize.sh
+    if [ -f "$MODPATH/customize.sh" ]; then
+      . "$MODPATH/customize.sh" || abort "! customize.sh failed"
+    fi
   fi
 
   # Handle replace folders
   for TARGET in $REPLACE; do
     ui_print "- Replace target: $TARGET"
-    mark_replace $MODPATH$TARGET
+    mark_replace "$MODPATH$TARGET" || abort "! Cannot mark $TARGET for replacement"
   done
 
   # Handle remove files
   for TARGET in $REMOVE; do
     ui_print "- Remove target: $TARGET"
-    mark_remove $MODPATH$TARGET
+    mark_remove "$MODPATH$TARGET" || abort "! Cannot mark $TARGET for removal"
   done
 
   handle_partition vendor
@@ -448,30 +455,15 @@ install_module() {
   handle_partition product
   handle_partition odm
 
-  if $BOOTMODE; then
-    mktouch $NVBASE/modules/$MODID/update
-    rm -rf $NVBASE/modules/$MODID/remove 2>/dev/null
-    rm -rf $NVBASE/modules/$MODID/disable 2>/dev/null
-    cp -af $MODPATH/module.prop $NVBASE/modules/$MODID/module.prop
-
-    # Tell ncore to apply the module right away
-    if [ "$MODULE_HOT_INSTALL_REQUEST" = "true" ]; then
-      echo "$MODULE_HOT_RUN_SCRIPT" > $MODPATH/.ksu_hot_install
-    else
-      rm -f $MODPATH/.ksu_hot_install
-    fi
+  if [ "$MODULE_HOT_INSTALL_REQUEST" = "true" ]; then
+    echo "$MODULE_HOT_RUN_SCRIPT" > "$MODPATH/.ksu_hot_install" || abort "! Cannot request hot install"
+  else
+    rm -f "$MODPATH/.ksu_hot_install" || abort "! Cannot clear hot install request"
   fi
 
-  # Remove stuff that doesn't belong to modules and clean up any empty directories
-  rm -rf \
-  $MODPATH/system/placeholder $MODPATH/customize.sh \
-  $MODPATH/README.md $MODPATH/.git*
-  rmdir -p $MODPATH 2>/dev/null
-
-  cd /
-  $BOOTMODE || recovery_cleanup
-  rm -rf $TMPDIR
-
+  rm -rf "$MODPATH/system/placeholder" "$MODPATH/customize.sh" \
+    "$MODPATH/README.md" "$MODPATH"/.git* || abort "! Cannot clean module"
+  cd / || abort "! Cannot leave temporary directory"
   ui_print "- Done"
 }
 
@@ -485,7 +477,6 @@ install_module() {
 [ -z $BOOTMODE ] && BOOTMODE=false
 
 NVBASE=/data/adb
-TMPDIR=/dev/tmp
 POSTFSDATAD=$NVBASE/post-fs-data.d
 SERVICED=$NVBASE/service.d
 

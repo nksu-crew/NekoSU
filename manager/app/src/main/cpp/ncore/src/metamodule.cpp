@@ -141,37 +141,6 @@ std::optional<bool> check_install_safety() {
     return std::optional<bool>(has_disable && !has_update && !has_remove);
 }
 
-void ensure_symlink(const std::string &module_path) {
-    const std::string symlink_path = trim_trailing_slash(kMetamoduleDir);
-
-    LOGI("Creating metamodule symlink: %s -> %s", symlink_path.c_str(), module_path.c_str());
-
-    if (detail::fs_exists(symlink_path) || detail::fs_is_symlink(symlink_path)) {
-        LOGI("Removing old metamodule symlink/path");
-        if (detail::fs_is_symlink(symlink_path)) {
-            if (::unlink(symlink_path.c_str()) != 0) {
-                throw std::runtime_error("Failed to remove old symlink: " +
-                                         std::string(::strerror(errno)));
-            }
-        } else {
-            if (!is_dir(symlink_path)) {
-                throw std::runtime_error("Failed to remove old directory: Not a directory");
-            }
-            std::error_code ec;
-            std::filesystem::remove_all(symlink_path, ec);
-            if (ec) {
-                throw std::runtime_error("Failed to remove old directory: " + ec.message());
-            }
-        }
-    }
-
-    if (::symlink(module_path.c_str(), symlink_path.c_str()) != 0) {
-        throw std::runtime_error("Failed to create symlink to " + module_path + ": " +
-                                 ::strerror(errno));
-    }
-    LOGI("Metamodule symlink created successfully");
-}
-
 void remove_symlink() {
     const std::string symlink_path = trim_trailing_slash(kMetamoduleDir);
     if (!detail::fs_is_symlink(symlink_path))
@@ -212,7 +181,7 @@ std::string get_install_script(bool is_metamodule, const std::string &installer_
         throw std::runtime_error("Failed to read metamodule metainstall.sh: " +
                                  std::string(e.what()));
     }
-    return installer_content + "\n" + metamodule_content + "\nexit 0\n";
+    return installer_content + "\n" + metamodule_content + "\n";
 }
 
 void exec_metauninstall_script(const std::string &module_id) {

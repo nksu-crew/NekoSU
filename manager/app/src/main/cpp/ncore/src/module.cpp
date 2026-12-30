@@ -3,6 +3,7 @@
 #include "module_internal.hpp"
 
 #include "assets.hpp"
+#include "install_transaction.hpp"
 #include "defs.hpp"
 #include "log.hpp"
 #include "preinit.hpp"
@@ -24,6 +25,8 @@
 #include <fcntl.h>
 #include <iostream>
 #include <map>
+#include <memory>
+#include <sys/file.h>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -62,56 +65,6 @@ void remove_dir_all_checked(const std::string &path) {
     std::filesystem::remove_all(path, ec);
     if (ec)
         throw std::runtime_error("Failed to remove " + path + ": " + ec.message());
-}
-
-void copy_file_simple(const std::string &from, const std::string &to) {
-    int in = ::open(from.c_str(), O_RDONLY | O_CLOEXEC);
-    if (in < 0)
-        throw std::runtime_error("Failed to copy " + from + ": " + ::strerror(errno));
-    struct stat st{};
-    if (::fstat(in, &st) != 0) {
-        int err = errno;
-        ::close(in);
-        throw std::runtime_error("Failed to copy " + from + ": " + ::strerror(err));
-    }
-    int out = ::open(to.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-    if (out < 0) {
-        int err = errno;
-        ::close(in);
-        throw std::runtime_error("Failed to copy " + from + ": " + ::strerror(err));
-    }
-    char buf[16384];
-    for (;;) {
-        ssize_t n;
-        do {
-            n = ::read(in, buf, sizeof(buf));
-        } while (n < 0 && errno == EINTR);
-        if (n < 0) {
-            int err = errno;
-            ::close(in);
-            ::close(out);
-            throw std::runtime_error("Failed to copy " + from + ": " + ::strerror(err));
-        }
-        if (n == 0)
-            break;
-        ssize_t off = 0;
-        while (off < n) {
-            ssize_t w;
-            do {
-                w = ::write(out, buf + off, static_cast<size_t>(n - off));
-            } while (w < 0 && errno == EINTR);
-            if (w < 0) {
-                int err = errno;
-                ::close(in);
-                ::close(out);
-                throw std::runtime_error("Failed to copy " + from + ": " + ::strerror(err));
-            }
-            off += w;
-        }
-    }
-    ::fchmod(out, static_cast<mode_t>(st.st_mode & 07777));
-    ::close(in);
-    ::close(out);
 }
 
 std::string format_humansize_decimal(uint64_t size) {
@@ -412,7 +365,7 @@ void exec_script_impl(const std::string &path, ScriptWait wait, bool null_stdin,
 }
 
 void exec_install_script(const std::string &module_file, bool is_metamodule,
-                         const std::string &module_id) {
+                         const std::string &module_id, const std::string &work) {
     std::string realpath;
     try {
         realpath = canonicalize_path_checked(module_file);
@@ -421,12 +374,14 @@ void exec_install_script(const std::string &module_file, bool is_metamodule,
     }
 
     std::string installer_content(kAssetInstaller);
-    std::string install_module_script =
-        installer_content + "\n" + "install_module" + "\n" + "exit 0" + "\n";
+    std::string install_module_script = installer_content + "\ninstall_module\n";
     std::string install_script = metamodule::get_install_script(
         is_metamodule, installer_content, install_module_script);
 
     auto env = get_common_script_envs(module_id);
+    env.emplace_back("BOOTMODE", "true");
+    env.emplace_back("NKSU_INSTALL_ROOT", work);
+    env.emplace_back("TMPDIR", path_join(work, "tmp"));
     env.emplace_back("OUTFD", "1");
     env.emplace_back("ZIPFILE", realpath);
 
@@ -451,8 +406,8 @@ void foreach_active_module(
 
 std::map<std::string, std::string> next_boot_modules() {
     std::map<std::string, std::optional<std::string>> modules;
-    const char *src_dirs[] = {kModuleUpdateDir, kModuleDir};
-    for (const char *src_dir : src_dirs) {
+    const std::string src_dirs[] = {kModuleUpdateDir, kModuleDir};
+    for (const auto &src_dir : src_dirs) {
         std::vector<std::string> names;
         try {
             names = detail::list_dir_names(src_dir);
@@ -462,6 +417,10 @@ std::map<std::string, std::string> next_boot_modules() {
         for (const auto &name : names) {
             std::string module_path = path_join(src_dir, name);
             if (!is_dir(module_path))
+                continue;
+            if (src_dir == kModuleUpdateDir &&
+                (!is_file(path_join(path_join(kModuleDir, name), kUpdateFileName)) ||
+                 !is_file(path_join(module_path, "module.prop"))))
                 continue;
             if (detail::fs_exists(path_join(module_path, kDisableFileName)) ||
                 detail::fs_exists(path_join(module_path, kRemoveFileName))) {
@@ -900,31 +859,21 @@ void handle_updated_modules() {
         if (name.empty())
             return;
         std::string module_dir = path_join(kModuleDir, name);
-        bool disabled = false;
-        bool removed = false;
-        if (detail::fs_exists(module_dir)) {
-            disabled = detail::fs_exists(path_join(module_dir, kDisableFileName));
-            removed = detail::fs_exists(path_join(module_dir, kRemoveFileName));
-            remove_dir_all_checked(module_dir);
-        }
-        if (::rename(updated_module.c_str(), module_dir.c_str()) != 0) {
-            throw std::runtime_error("Failed to rename " + updated_module + " -> " + module_dir +
-                                     ": " + ::strerror(errno));
-        }
-        if (removed) {
-            std::string path = path_join(module_dir, kRemoveFileName);
-            try {
-                ensure_file_exists(path);
-            } catch (const std::exception &e) {
-                LOGW("Failed to create %s: %s", path.c_str(), e.what());
+        try {
+            validate_module_id(name);
+            if (!is_file(path_join(module_dir, kUpdateFileName)) ||
+                !is_file(path_join(updated_module, "module.prop"))) {
+                LOGW("Skipping incomplete module update: %s", name.c_str());
+                return;
             }
-        } else if (disabled) {
-            std::string path = path_join(module_dir, kDisableFileName);
-            try {
-                ensure_file_exists(path);
-            } catch (const std::exception &e) {
-                LOGW("Failed to create %s: %s", path.c_str(), e.what());
+            // Preserve installer flags as well as changes made to the live module.
+            for (const char *flag : {kDisableFileName, kRemoveFileName}) {
+                if (std::filesystem::exists(path_join(module_dir, flag)))
+                    ensure_file_exists(path_join(updated_module, flag));
             }
+            hot_install::swap(name);
+        } catch (const std::exception &e) {
+            LOGE("Failed to update module %s: %s", name.c_str(), e.what());
         }
     });
 }
@@ -938,17 +887,6 @@ std::string install_module_to_system(const std::string &zip) {
         ensure_toybox_link();
     } catch (const std::exception &e) {
         throw std::runtime_error("Failed to link system toybox: " + std::string(e.what()));
-    }
-
-    try {
-        ensure_dir_exists(kWorkingDir);
-    } catch (const std::exception &e) {
-        throw std::runtime_error("Failed to create working dir: " + std::string(e.what()));
-    }
-    try {
-        ensure_dir_exists(kBinaryDir);
-    } catch (const std::exception &e) {
-        throw std::runtime_error("Failed to create bin dir: " + std::string(e.what()));
     }
 
     std::string zip_path = zip;
@@ -1009,7 +947,7 @@ std::string install_module_to_system(const std::string &zip) {
         }
     }
 
-    std::string updated_dir = path_join(kModuleUpdateDir, module_id);
+    const auto pending = path_join(kModuleUpdateDir, module_id);
 
     if (is_metamodule) {
         LOGI("Installing metamodule: %s", module_id.c_str());
@@ -1051,10 +989,13 @@ std::string install_module_to_system(const std::string &zip) {
     ensure_dir_exists(kModuleUpdateDir);
     setsyscon(kModuleUpdateDir);
 
-    std::cout << "- Installing to " << updated_dir << "\n";
-    ensure_clean_dir(updated_dir);
-    LOGI("target dir: %s", updated_dir.c_str());
-
+    InstallTransaction tx(kWorkingDir);
+    const auto work = tx.root().string();
+    const auto updated_dir = path_join(path_join(work, "modules_update"), module_id);
+    ensure_dir_exists(path_join(work, "tmp"));
+    ensure_dir_exists(updated_dir);
+    setsyscon(updated_dir);
+    std::cout << "- Installing to " << pending << "\n";
     std::cout << "- Extracting module files\n";
     zip_extract_all(zip, updated_dir);
     remove_file_quiet(path_join(updated_dir, kHotInstallMarker));
@@ -1069,33 +1010,57 @@ std::string install_module_to_system(const std::string &zip) {
     }
 
     std::cout << "- Running module installer\n";
-    exec_install_script(zip, is_metamodule, module_id);
+    exec_install_script(zip, is_metamodule, module_id, work);
+    const auto prop = path_join(updated_dir, "module.prop");
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(prop)))
+        throw std::runtime_error("Installer did not produce a regular module.prop");
+    const auto installed = read_module_prop(updated_dir);
+    if (!installed.contains("id") || trim(installed.at("id")) != module_id)
+        throw std::runtime_error("Installed module.prop does not match " + module_id);
 
     auto request = hot_install::take_request(updated_dir);
-    if (request && hot_install::apply(module_id, is_metamodule, *request)) {
-        std::cout << "- Module installed successfully, no reboot required!\n";
-        LOGI("Module %s installed successfully!", module_id.c_str());
+    const auto module_dir = path_join(kModuleDir, module_id);
+    ensure_dir_exists(kModuleDir);
+    const bool disabled = std::filesystem::exists(path_join(module_dir, kDisableFileName)) ||
+                          std::filesystem::exists(path_join(updated_dir, kDisableFileName)) ||
+                          std::filesystem::exists(path_join(updated_dir, kRemoveFileName));
+    if (std::filesystem::is_symlink(module_dir))
+        throw std::runtime_error("Module directory is a symlink: " + module_dir);
+    tx.publish(updated_dir, pending);
+    if (request && !disabled && hot_install::apply(module_id, is_metamodule, *request)) {
+        tx.commit();
         return module_id;
     }
 
-    std::string module_dir = path_join(kModuleDir, module_id);
-    remove_file_quiet(path_join(module_dir, kHotInstallMarker));
-    ensure_dir_exists(module_dir);
-    copy_file_simple(path_join(updated_dir, "module.prop"),
-                     path_join(module_dir, "module.prop"));
-    ensure_file_exists(path_join(module_dir, kUpdateFileName));
-
-    if (is_metamodule) {
-        std::cout << "- Creating metamodule symlink\n";
-        metamodule::ensure_symlink(module_dir);
+    // Publish metadata only after the installer and its output have been checked.
+    const auto metadata = tx.root() / "metadata";
+    std::filesystem::create_directory(metadata);
+    std::filesystem::copy_file(path_join(pending, "module.prop"), metadata / "module.prop");
+    ensure_file_exists((metadata / kUpdateFileName).string());
+    if (std::filesystem::exists(module_dir)) {
+        tx.publish(metadata / "module.prop", path_join(module_dir, "module.prop"));
+        tx.publish(metadata / kUpdateFileName, path_join(module_dir, kUpdateFileName));
+        tx.stash(path_join(module_dir, kRemoveFileName));
+        tx.stash(path_join(module_dir, kHotInstallMarker));
+    } else {
+        tx.publish(metadata, module_dir);
     }
-
-    std::cout << "- Module installed successfully!\n";
-    LOGI("Module %s installed successfully!", module_id.c_str());
+    if (is_metamodule) {
+        const auto link = tx.root() / "metamodule";
+        std::filesystem::create_symlink(module_dir, link);
+        tx.publish(link, std::filesystem::path(kMetamoduleDir).parent_path());
+    }
+    tx.commit();
     return module_id;
 }
 
 void install_module(const std::string &zip) {
+    // Updates share live metadata and the preinit output, even for different IDs.
+    ensure_dir_exists(kWorkingDir);
+    std::unique_ptr<DIR, decltype(&::closedir)> lock(::opendir(kWorkingDir), ::closedir);
+    if (!lock || ::flock(::dirfd(lock.get()), LOCK_EX | LOCK_NB) != 0)
+        throw std::system_error(errno, std::generic_category(), "lock module installation");
+
     std::string module_id;
     try {
         module_id = install_module_to_system(zip);
@@ -1106,8 +1071,10 @@ void install_module(const std::string &zip) {
     try {
         regenerate_preinit();
     } catch (const std::exception &e) {
-        LOGW("regenerate preinit failed: %s", e.what());
+        throw std::runtime_error("Module " + module_id +
+                                 " installed but preinit sync failed: " + e.what());
     }
+    std::cout << "- Module installed successfully!\n";
     auto status = preinit_status_of(module_id);
     if (status && status->first != "ok") {
         std::cout << "! preinit will not take effect: " << status->first << " "
@@ -1131,11 +1098,7 @@ void undo_uninstall_module(const std::string &id) {
         LOGI("Removed the remove mark for module %s", id.c_str());
     }
 
-    try {
-        regenerate_preinit();
-    } catch (const std::exception &e) {
-        LOGW("regenerate preinit failed: %s", e.what());
-    }
+    regenerate_preinit();
 }
 
 void uninstall_module(const std::string &id) {
@@ -1155,11 +1118,7 @@ void uninstall_module(const std::string &id) {
 
     LOGI("Module %s marked for removal", id.c_str());
 
-    try {
-        regenerate_preinit();
-    } catch (const std::exception &e) {
-        LOGW("regenerate preinit failed: %s", e.what());
-    }
+    regenerate_preinit();
 }
 
 void run_action(const std::string &id) {
@@ -1184,11 +1143,7 @@ void enable_module(const std::string &id) {
         LOGI("Module %s enabled", id.c_str());
     }
 
-    try {
-        regenerate_preinit();
-    } catch (const std::exception &e) {
-        LOGW("regenerate preinit failed: %s", e.what());
-    }
+    regenerate_preinit();
 }
 
 void disable_module(const std::string &id) {
@@ -1203,20 +1158,12 @@ void disable_module(const std::string &id) {
 
     LOGI("Module %s disabled", id.c_str());
 
-    try {
-        regenerate_preinit();
-    } catch (const std::exception &e) {
-        LOGW("regenerate preinit failed: %s", e.what());
-    }
+    regenerate_preinit();
 }
 
 void disable_all_modules() {
     mark_all_modules(kDisableFileName);
-    try {
-        regenerate_preinit();
-    } catch (const std::exception &e) {
-        LOGW("regenerate preinit failed: %s", e.what());
-    }
+    regenerate_preinit();
 }
 
 std::map<std::string, std::string> read_module_prop(const std::string &module_path) {
