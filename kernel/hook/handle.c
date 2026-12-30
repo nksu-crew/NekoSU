@@ -48,7 +48,7 @@ long handle_prctl_hooks(struct pt_regs *regs)
 
 	switch (option) {
 	case NKSU_PRCTL_GET_CTL_FD:
-		if (fmac_ctlfd_get() < 0)
+		if (fmac_manager_ctlfd_get() < 0)
 			pr_err_ratelimited("cannot attach control fd\n");
 		return 1;
 

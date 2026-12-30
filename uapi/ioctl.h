@@ -92,7 +92,7 @@ struct nksu_umount_cmd {
 #define IOC_SET_INIT_PGRP _IO(IOC_MAGIC, 20)
 #define IOC_ADD_TRY_UMOUNT _IOW(IOC_MAGIC, 21, struct nksu_umount_cmd)
 #define IOC_WIPE_UMOUNT _IO(IOC_MAGIC, 22)
-#define IOC_SET_MANAGER_UID _IOW(IOC_MAGIC, 24, __u32)
+/* 24 reserved: userspace may no longer assign the manager UID. */
 #define IOC_REMOVE_PROFILE _IOW(IOC_MAGIC, 25, __u32)
 
 #define NKSU_PRCTL_GET_CTL_FD 203

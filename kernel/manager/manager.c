@@ -1,35 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/*
- * Manager authorization.
- *
- * Trust is anchored in the signed ncore image rather than in the manager APK:
- * ncore (whose executable is verified against the pinned signing key) reports
- * the manager package's UID through IOC_SET_MANAGER_UID and the kernel grants
- * that UID the default profile.
- */
+/* The package database and the build-time APK certificate pin determine the manager. */
 #include "klog.h"
 #include "guards.h"
 #include "manager/manager.h"
-#include "ncore/signature.h"
+#include "manager/abx.h"
+#include "ncore/file_ops.h"
 #include "ncore/daemon.h"
+#include <crypto/hash.h>
 #include <linux/module.h>
 #include <linux/fs.h>
-#include <linux/uaccess.h>
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/kernel.h>
 #include <linux/mm.h>
 #include <linux/sched.h>
 #include <linux/cred.h>
-#include <linux/mutex.h>
 #include <linux/rcupdate.h>
 #include <linux/uidgid.h>
 #include "privilege/profile.h"
 #include "hook/handle.h"
+#include "lib/symbol/symbol_compat.h"
 
 static int mark_zygote(void);
 
-static DEFINE_MUTEX(manager_lock);
 static kuid_t manager_kuid = INVALID_UID;
 
 bool is_manager(void)
@@ -46,85 +39,103 @@ bool is_manager_uid(uid_t uid)
 	return uid_valid(kuid) && __kuid_val(kuid) == uid;
 }
 
-/*
- * Drop the current manager's kernel identity and its profile entry.  Called
- * when the verified ncore reports a different manager UID or when the new
- * profile cannot be installed.
- */
-static void revoke_manager(void)
+void nksu_manager_revoke(void)
 {
 	kuid_t old = READ_ONCE(manager_kuid);
-	int ret;
-
-	if (!uid_valid(old))
-		return;
 
 	WRITE_ONCE(manager_kuid, INVALID_UID);
-	ret = nksu_profile_clear(__kuid_val(old));
-	if (ret && ret != -ENOENT)
-		pr_err("cannot revoke UID %u profile: %d\n", __kuid_val(old), ret);
-	else
+	if (uid_valid(old))
 		pr_info("revoked manager UID %u\n", __kuid_val(old));
 }
 
-int ioc_set_manager_uid(const __u32 __user *data)
+struct cert_check {
+	struct shash_desc *desc;
+	int error;
+};
+
+static bool match_cert(const u8 *cert, size_t len, void *ctx)
 {
-	kuid_t kuid, previous;
-	u32 uid;
+	struct cert_check *check = ctx;
+	u8 digest[32];
+	char hex[sizeof(digest) * 2 + 1];
+
+	if (check->error || !len)
+		return false;
+	check->error = crypto_shash_init(check->desc);
+	if (!check->error)
+		check->error = crypto_shash_update(check->desc, cert, len);
+	if (!check->error)
+		check->error = crypto_shash_final(check->desc, digest);
+	if (check->error)
+		return false;
+
+	snprintf(hex, sizeof(hex), "%*phN", (int)sizeof(digest), digest);
+	return !strcasecmp(hex, NKSU_MANAGER_CERTHASH);
+}
+
+static int find_manager(struct abx_package *pkg)
+{
+	struct file *file __free(nksu_filp) = NULL;
+	void *data __free(nksu_kvfree) = NULL;
+	struct crypto_shash *tfm;
+	struct cert_check check = {};
+	enum abx_result result;
+	size_t len;
 	int ret;
 
-	if (!data)
+	if (sizeof(NKSU_MANAGER_CERTHASH) != 65)
+		return -ENOKEY;
+	file = filp_open(NKSU_PACKAGES_DIR "/" NKSU_PACKAGES_NAME, O_RDONLY | O_NOFOLLOW, 0);
+	if (IS_ERR(file))
+		return PTR_ERR(file) == -ENOENT ? -ENODATA : PTR_ERR(file);
+	if (!S_ISREG(file_inode(file)->i_mode))
 		return -EINVAL;
-
-	if (copy_from_user(&uid, data, sizeof(uid)))
-		return -EFAULT;
-
-	kuid = KUIDT_INIT(uid);
-	if (!uid_valid(kuid))
-		return -EINVAL;
-
-	/*
-	 * Only a genuine ncore may name the manager UID.  Its executable is
-	 * verified against the pinned signing key; anything else that happens
-	 * to inherit the control fd (a module script, a forked helper) is
-	 * rejected here.
-	 */
-	ret = nksu_ncore_verify_caller();
-	if (ret) {
-		pr_err("refusing manager UID %u: caller is not signed ncore: %d\n", uid, ret);
+	ret = nksu_kfile_read_all(file, &data, &len);
+	if (ret)
 		return ret;
-	}
 
-	mutex_lock(&manager_lock);
-	previous = READ_ONCE(manager_kuid);
-	if (!uid_eq(kuid, previous)) {
-		WRITE_ONCE(manager_kuid, INVALID_UID);
-		if (uid_valid(previous)) {
-			ret = nksu_profile_clear(__kuid_val(previous));
-			if (ret && ret != -ENOENT)
-				pr_warn("cannot revoke previous UID %u profile: %d\n",
-					__kuid_val(previous), ret);
+	tfm = crypto_alloc_shash("sha256", 0, 0);
+	if (IS_ERR(tfm))
+		return PTR_ERR(tfm);
+	check.desc = kmalloc(sizeof(*check.desc) + crypto_shash_descsize(tfm), GFP_KERNEL);
+	if (!check.desc) {
+		crypto_free_shash(tfm);
+		return -ENOMEM;
+	}
+	check.desc->tfm = tfm;
+	result = abx_find_package_by_cert(data, len, match_cert, &check, pkg);
+	kfree(check.desc);
+	crypto_free_shash(tfm);
+	if (check.error)
+		return check.error;
+	if (result == ABX_PARSE_ERROR)
+		return -EBADMSG;
+	if (result == ABX_PACKAGE_NOT_FOUND)
+		return -ENODATA;
+	/* packages.xml stores the primary user app ID, including sharedUserId. */
+	if (!pkg->has_uid || pkg->uid < 10000 || pkg->uid > 19999)
+		return -EINVAL;
+	return 0;
+}
+
+int nksu_manager_refresh(void)
+{
+	struct abx_package pkg;
+	int ret = find_manager(&pkg);
+
+	if (ret) {
+		nksu_manager_revoke();
+		return ret == -ENODATA ? 0 : ret;
+	}
+	if (!is_manager_uid(pkg.uid)) {
+		WRITE_ONCE(manager_kuid, KUIDT_INIT(pkg.uid));
+		ret = mark_zygote();
+		if (ret) {
+			nksu_manager_revoke();
+			return ret;
 		}
-		WRITE_ONCE(manager_kuid, kuid);
+		pr_info("verified manager %s UID %u\n", pkg.name, pkg.uid);
 	}
-
-	ret = nksu_profile_set_default(uid);
-	if (ret) {
-		pr_err("cannot grant profile to manager UID %u: %d\n", uid, ret);
-		revoke_manager();
-		mutex_unlock(&manager_lock);
-		return ret;
-	}
-	mutex_unlock(&manager_lock);
-
-	/*
-	 * The manager process and the zygote/app pool need the tracepoint mark
-	 * before they can reach the prctl/profile hooks.
-	 */
-	if (mark_zygote())
-		pr_warn("cannot mark the manager/zygote processes\n");
-
-	pr_info("manager UID %u verified and authorized\n", uid);
 	return 0;
 }
 
@@ -218,7 +229,7 @@ static int mark_zygote(void)
 		 * is enabled).  Match their short comm first so a failed cmdline
 		 * read cannot silently leave the whole app pool unmarked.
 		 */
-		if (is_manager_uid(uid) || nksu_profile_has_uid(uid)) {
+		if (nksu_profile_has_uid(uid)) {
 			label = "authorized process";
 		} else if (!strncmp(p->comm, "zygote", 6) || !strncmp(p->comm, "usap", 4) ||
 			   strstr(p->comm, "app_process")) {

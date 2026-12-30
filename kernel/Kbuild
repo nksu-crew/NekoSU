@@ -3,7 +3,7 @@
 nksu-y += core.o
 nksu-y += boot/component.o boot/hook_init.o boot/init_rc.o boot/safe_mode.o
 nksu-y += hook/handle.o hook/syscall.o hook/get_arg.o hook/patch.o hook/lsm_hook.o
-nksu-y += manager/manager.o manager/ioctl.o manager/feature.o
+nksu-y += manager/manager.o manager/abx.o manager/ioctl.o manager/feature.o
 nksu-y += mount/umount.o
 nksu-y += ncore/app_scan.o ncore/bootstrap.o ncore/file_ops.o ncore/shutdown.o ncore/signature.o ncore/daemon.o
 nksu-y += privilege/privilege.o privilege/profile.o privilege/profile_store.o privilege/ns.o
@@ -13,6 +13,14 @@ nksu-y += selinux/rule.o selinux/rule_file.o selinux/selinux.o selinux/policy.o 
 nksu-y += lib/btf/btf_parser.o lib/btf/layout_resolve.o
 
 obj-$(CONFIG_NKSU) += nksu.o
+
+# Unsigned builds cannot authorize a manager.
+ifeq ($(strip $(NKSU_MANAGER_CERTHASH)),)
+$(warning NKSU_MANAGER_CERTHASH is unset; manager authorization disabled)
+else ifneq ($(shell printf '%s' '$(NKSU_MANAGER_CERTHASH)' | grep -Ex '[[:xdigit:]]{64}'),$(NKSU_MANAGER_CERTHASH))
+$(error NKSU_MANAGER_CERTHASH must contain 64 hex digits)
+endif
+ccflags-y += -DNKSU_MANAGER_CERTHASH=\"$(NKSU_MANAGER_CERTHASH)\"
 
 ifeq ($(CONFIG_NKSU_DEBUG),y)
 	ccflags-y += -DCONFIG_NKSU_DEBUG=1

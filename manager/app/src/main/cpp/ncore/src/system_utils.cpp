@@ -133,8 +133,8 @@ bool is_safe_mode() {
 }
 
 std::string manager_native_lib_dir() {
-    std::string cert_hex = resolve_cert_hash("");
-    CertHash cert_hash = parse_cert_hash(cert_hex);
+    // The installer only uses the certificate to locate trusted native payloads.
+    CertHash cert_hash = parse_cert_hash(manager_cert_hash());
     Package pkg = verify_package_signature(kPackagesXmlPath, cert_hash);
     if (pkg.native_lib_path.empty())
         throw std::runtime_error("manager package " + pkg.name + " has no native library path");

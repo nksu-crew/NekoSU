@@ -2,8 +2,6 @@
 #include "manager.hpp"
 
 #include "defs.hpp"
-#include "kzcall.hpp"
-#include "log.hpp"
 #include "util.hpp"
 
 #include <sys/stat.h>
@@ -11,7 +9,6 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
-#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -208,8 +205,7 @@ bool read_attr(AbxReader &r, uint8_t typ, const std::vector<uint8_t> &aname,
                bool is_cert, std::optional<std::vector<uint8_t>> &cert,
                std::optional<std::vector<uint8_t>> &name_attr,
                std::optional<std::vector<uint8_t>> &code_attr,
-               std::optional<std::vector<uint8_t>> &nlib_attr, uint32_t &shared_uid,
-               uint32_t &own_uid, bool &shared_seen, bool &own_seen) {
+               std::optional<std::vector<uint8_t>> &nlib_attr) {
     switch (typ) {
     case kAbxTypeBytesHex:
     case kAbxTypeBytesBase64: {
@@ -241,23 +237,7 @@ bool read_attr(AbxReader &r, uint8_t typ, const std::vector<uint8_t> &aname,
         return true;
     }
     case kAbxTypeInt:
-    case kAbxTypeIntHex: {
-        if (r.buf.size() - r.pos < 4)
-            return false;
-        uint32_t v = (static_cast<uint32_t>(r.buf[r.pos]) << 24) |
-                     (static_cast<uint32_t>(r.buf[r.pos + 1]) << 16) |
-                     (static_cast<uint32_t>(r.buf[r.pos + 2]) << 8) |
-                     static_cast<uint32_t>(r.buf[r.pos + 3]);
-        r.pos += 4;
-        if (bytes_equal(aname, "sharedUserId")) {
-            shared_uid = v;
-            shared_seen = true;
-        } else if (bytes_equal(aname, "userId")) {
-            own_uid = v;
-            own_seen = true;
-        }
-        return true;
-    }
+    case kAbxTypeIntHex:
     case kAbxTypeFloat:
         if (r.buf.size() - r.pos < 4)
             return false;
@@ -323,10 +303,6 @@ AbxOutcome find_package_by_cert(const std::vector<uint8_t> &buf,
             std::optional<std::vector<uint8_t>> name_attr;
             std::optional<std::vector<uint8_t>> code_attr;
             std::optional<std::vector<uint8_t>> nlib_attr;
-            uint32_t shared_uid = 0;
-            uint32_t own_uid = 0;
-            bool shared_seen = false;
-            bool own_seen = false;
             while (true) {
                 size_t save = r.pos;
                 auto ev2 = r.read_byte();
@@ -343,8 +319,7 @@ AbxOutcome find_package_by_cert(const std::vector<uint8_t> &buf,
                 if (!aname)
                     return {AbxOutcomeKind::ParseError, {}};
                 if (!read_attr(r, typ2, *aname, is_cert, cert, name_attr,
-                               code_attr, nlib_attr, shared_uid, own_uid,
-                               shared_seen, own_seen))
+                               code_attr, nlib_attr))
                     return {AbxOutcomeKind::ParseError, {}};
             }
             bool is_pkg = pkg_depth < 0 && bytes_equal(*tag_name, "package");
@@ -360,8 +335,6 @@ AbxOutcome find_package_by_cert(const std::vector<uint8_t> &buf,
                     code_attr.value_or(std::vector<uint8_t>{}), 255);
                 pkg.native_lib_path = truncate_to_string(
                     nlib_attr.value_or(std::vector<uint8_t>{}), 255);
-                pkg.uid = shared_seen ? shared_uid : own_uid;
-                pkg.has_uid = shared_seen || own_seen;
             }
             if (is_sigs)
                 sigs_depth = depth;
@@ -429,28 +402,6 @@ std::optional<uint8_t> hex_nibble(char b) {
     return std::nullopt;
 }
 
-std::optional<uint32_t> parse_u32_rust(const std::string &s) {
-    if (s.empty())
-        return std::nullopt;
-    size_t i = 0;
-    if (s[0] == '+') {
-        i = 1;
-        if (i == s.size())
-            return std::nullopt;
-    }
-    uint64_t value = 0;
-    for (; i < s.size(); i++) {
-        char c = s[i];
-        if (c < '0' || c > '9')
-            return std::nullopt;
-        uint64_t digit = static_cast<uint64_t>(c - '0');
-        if (value > (UINT32_MAX - digit) / 10)
-            return std::nullopt;
-        value = value * 10 + digit;
-    }
-    return static_cast<uint32_t>(value);
-}
-
 } // namespace
 
 CertHash parse_cert_hash(const std::string &hex) {
@@ -505,125 +456,6 @@ Package verify_package_signature(const std::string &packages_xml,
         throw std::runtime_error("cannot parse " + packages_xml);
     }
     throw std::runtime_error("cannot parse " + packages_xml);
-}
-
-std::optional<uint32_t> get_uid_from_packages_list(const std::string &packages_list,
-                                                   const std::string &package_name) {
-    std::ifstream in(packages_list, std::ios::binary);
-    if (!in)
-        return std::nullopt;
-    std::string content((std::istreambuf_iterator<char>(in)),
-                        std::istreambuf_iterator<char>());
-    size_t start = 0;
-    while (start <= content.size()) {
-        if (start == content.size() && start > 0 &&
-            content.back() == '\n')
-            break;
-        size_t end = content.find('\n', start);
-        std::string line;
-        bool had_newline = end != std::string::npos;
-        if (!had_newline) {
-            line = content.substr(start);
-            start = content.size() + 1;
-        } else {
-            line = content.substr(start, end - start);
-            start = end + 1;
-        }
-        if (had_newline && !line.empty() && line.back() == '\r')
-            line.pop_back();
-        // Rust `line.split(' ')`: only ASCII spaces delimit fields.
-        size_t sp = line.find(' ');
-        std::string first = sp == std::string::npos ? line : line.substr(0, sp);
-        if (first != package_name)
-            continue;
-        if (sp == std::string::npos)
-            continue;
-        size_t sp2 = line.find(' ', sp + 1);
-        std::string second =
-            sp2 == std::string::npos ? line.substr(sp + 1)
-                                     : line.substr(sp + 1, sp2 - sp - 1);
-        auto uid = parse_u32_rust(second);
-        if (uid)
-            return uid;
-    }
-    return std::nullopt;
-}
-
-std::pair<std::string, std::string>
-resolve_packages_paths(const std::optional<std::string> &packages_xml) {
-    std::string xml = packages_xml.has_value() ? *packages_xml : kPackagesXmlPath;
-    std::string list;
-    if (xml.empty() || xml == "/") {
-        list = kPackagesListPath;
-    } else {
-        size_t end = xml.size();
-        while (end > 1 && xml[end - 1] == '/')
-            end--;
-        std::string trimmed = xml.substr(0, end);
-        size_t slash = trimmed.rfind('/');
-        if (slash == std::string::npos)
-            list = "packages.list";
-        else if (slash == 0)
-            list = "/packages.list";
-        else
-            list = trimmed.substr(0, slash) + "/packages.list";
-    }
-    return {xml, list};
-}
-
-void run_manager_scan(const std::string &cert_hash,
-                      const std::optional<std::string> &packages_xml) {
-    CertHash hash = parse_cert_hash(cert_hash);
-    auto paths = resolve_packages_paths(packages_xml);
-    const std::string &xml = paths.first;
-    const std::string &list = paths.second;
-    Package pkg = verify_package_signature(xml, hash);
-    uint32_t uid;
-    if (pkg.has_uid) {
-        uid = pkg.uid;
-    } else {
-        auto found = get_uid_from_packages_list(list, pkg.name);
-        if (!found)
-            throw std::runtime_error("could not find UID for " + pkg.name);
-        uid = *found;
-    }
-    LOGI("Manager package: %s", pkg.name.c_str());
-    LOGI("  uid:         %u", uid);
-    LOGI("  codePath:    %s", pkg.code_path.c_str());
-    LOGI("  nativeLib:   %s", pkg.native_lib_path.c_str());
-    LOGI("  cert length: %zu bytes", pkg.cert.size());
-    const int ret = kz_set_manager_uid(uid);
-    if (ret < 0)
-        throw std::runtime_error("set manager UID failed: " + std::to_string(ret));
-}
-
-std::string resolve_cert_hash(const std::string &cli_hash) {
-    std::string cli = trim(cli_hash);
-    if (!cli.empty())
-        return cli;
-    const char *raw_pinned = manager_cert_hash();
-    std::string pinned = trim(raw_pinned ? raw_pinned : "");
-    if (!pinned.empty())
-        return pinned;
-    throw std::runtime_error(
-        "manager cert hash is required: pass it as an argument, or set "
-        "NKSU_MANAGER_CERTHASH at build time");
-}
-
-void run_boot_scan() {
-    std::string hash;
-    try {
-        hash = resolve_cert_hash("");
-    } catch (const std::exception &e) {
-        LOGW("manager scan skipped: %s", e.what());
-        return;
-    }
-    try {
-        run_manager_scan(hash, std::nullopt);
-        LOGI("manager authorized through the kernel");
-    } catch (const std::exception &e) {
-        LOGW("manager scan failed: %s", e.what());
-    }
 }
 
 } // namespace nc

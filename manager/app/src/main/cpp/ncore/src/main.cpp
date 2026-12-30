@@ -2,7 +2,6 @@
 #include "boot.hpp"
 #include "defs.hpp"
 #include "log.hpp"
-#include "manager.hpp"
 #include "module.hpp"
 #include "resetprop.hpp"
 #include "selinux.hpp"
@@ -86,16 +85,6 @@ int main(int argc, char **argv) {
         auto *cmd_soft_reboot = app.add_subcommand("soft-reboot", "Emulate a userspace soft reboot");
         auto *cmd_install = app.add_subcommand("install", "Install the ncore userspace component");
 
-        // manager
-        auto *manager = app.add_subcommand("manager", "Manager recognition and /data/adb/ncore bootstrap");
-        manager->require_subcommand(1);
-        auto *manager_scan = manager->add_subcommand("scan", "Find the manager package by signing certificate and print its details");
-        std::string manager_cert_hash;
-        std::string manager_packages_xml;
-        manager_scan->add_option("cert_hash", manager_cert_hash, "SHA-256 of the manager's DER signing certificate (64 hex chars)");
-        auto *manager_packages_xml_opt = manager_scan->add_option(
-            "--packages-xml", manager_packages_xml, "Override packages.xml path (default: /data/system/packages.xml)");
-
         // resetprop: pass every argument through untouched
         auto *resetprop = app.add_subcommand("resetprop", "Resetprop - Magisk-compatible system property tool");
         resetprop->set_help_flag("");
@@ -150,12 +139,6 @@ int main(int argc, char **argv) {
             nc::soft_reboot();
         } else if (app.got_subcommand(cmd_install)) {
             nc::install();
-        } else if (app.got_subcommand(manager)) {
-            std::string resolved = nc::resolve_cert_hash(manager_cert_hash);
-            std::optional<std::string> packages_xml;
-            if (manager_packages_xml_opt->count() > 0)
-                packages_xml = manager_packages_xml;
-            nc::run_manager_scan(resolved, packages_xml);
         }
         return 0;
     } catch (const std::exception &e) {

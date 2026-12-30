@@ -22,7 +22,7 @@ int nksu_profile_store_load(void);
 /*
  * Serialize the current table to the snapshot file.  Suppressed while a load
  * is in progress and until the boot-time load has been attempted, so an early
- * manager grant can never overwrite the saved snapshot with an empty table.
+ * profile update can never overwrite the saved snapshot with an empty table.
  * Safe to call from process context.
  */
 void nksu_profile_store_save(void);

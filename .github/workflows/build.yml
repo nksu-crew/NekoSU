@@ -57,12 +57,39 @@ permissions:
   packages: read
 
 jobs:
+  # Derive the public pin once. Only the digest goes to the kernel builders.
+  certificate:
+    runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.cert.outputs.sha256 }}
+    steps:
+    - id: cert
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ -z "$KEYSTORE_BASE64" ]]; then
+          echo "::warning::No signing certificate. Manager authorization will be disabled."
+          exit 0
+        fi
+        keystore=$(mktemp)
+        trap 'rm -f "$keystore"' EXIT
+        printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+        hash=$(keytool -exportcert -keystore "$keystore" -storepass:env KEYSTORE_PASSWORD \
+          -alias "${KEY_ALIAS:?missing signing alias}" | sha256sum | cut -d ' ' -f1)
+        echo "sha256=$hash" >> "$GITHUB_OUTPUT"
+
   # The KO matrix runs in parallel, one Docker image per KMI. Its modules are
   # both published as workflow artifacts and staged into the manager's assets,
   # so the init_boot installer can bundle the matching nksu.ko.
   ko:
+    needs: certificate
     uses: ./.github/workflows/ko.yml
     with:
+      manager_cert_hash: ${{ needs.certificate.outputs.sha256 }}
       debug: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.debug != 'false' }}
 
   # Every matrix leg and every commit leaves ko, ccache and Bazel cache
@@ -152,7 +179,7 @@ jobs:
         PY
 
   build:
-    needs: [ko]
+    needs: [ko, certificate]
     runs-on: ubuntu-latest
     env:
       BAZEL_VERSION: 9.4.0
@@ -160,6 +187,7 @@ jobs:
       NDK_VERSION: r29
       ANDROID_NDK_API_LEVEL: "28"
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
+      NKSU_MANAGER_CERTHASH: ${{ needs.certificate.outputs.sha256 }}
       KO_OUTPUT_DIR: manager/app/src/main/assets/ko
 
     steps:
@@ -167,6 +195,9 @@ jobs:
       with:
         fetch-depth: 0
         submodules: recursive
+
+    - name: Test binary package reader
+      run: python3 tools/tests/manager_abx.py
 
     - name: Download kernel modules
       uses: actions/download-artifact@v8
@@ -287,49 +318,6 @@ jobs:
           echo "signing key unavailable; native payloads stay unsigned"
           rm -f tools/signing/signing_key.pem
         fi
-
-    - name: Derive manager cert hash
-      id: certhash
-      env:
-        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      run: |
-        set -euo pipefail
-        keystore=tools/signing/release.keystore
-        if [ ! -f "$keystore" ]; then
-          echo "::warning::release keystore missing; NKSU_MANAGER_CERTHASH will be empty"
-          echo "NKSU_MANAGER_CERTHASH=" >> "$GITHUB_ENV"
-          echo "value=" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-
-        if [ -z "${KEYSTORE_PASSWORD:-}" ]; then
-          echo "::error::KEYSTORE_PASSWORD is not set but $keystore exists"
-          exit 1
-        fi
-
-        args=(-list -v -keystore "$keystore" -storepass "$KEYSTORE_PASSWORD")
-        if [ -n "${KEY_ALIAS:-}" ]; then
-          args+=(-alias "$KEY_ALIAS")
-        fi
-
-        out="$(keytool "${args[@]}" 2>/dev/null || true)"
-        hash="$(printf '%s\n' "$out" \
-          | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*\([0-9A-Fa-f:]*\).*/\1/p' \
-          | head -n1 \
-          | tr -d ':' \
-          | tr 'A-F' 'a-f')"
-    
-        if [ "${#hash}" -ne 64 ]; then
-          echo "::error::failed to extract SHA-256 from $keystore (got '$hash')"
-          echo "--- keytool output ---"
-          printf '%s\n' "$out"
-          exit 1
-        fi
-
-        echo "NKSU_MANAGER_CERTHASH=$hash" >> "$GITHUB_ENV"
-        echo "value=$hash" >> "$GITHUB_OUTPUT"
-        echo "manager cert hash: $hash"
 
     - name: Determine version channel
       id: version

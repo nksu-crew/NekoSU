@@ -29,7 +29,6 @@
 #include "defs.hpp"
 #include "kzcall.hpp"
 #include "log.hpp"
-#include "manager.hpp"
 #include "module.hpp"
 #include "preinit.hpp"
 #include "selinux.hpp"
@@ -410,14 +409,6 @@ void metamodule_exec_mount_script(const std::string &module_dir) {
 }
 
 void post_fs_data_impl() {
-    // Let the kernel verify this ncore image and authorize the manager package
-    // before any module or app can run. Best effort.
-    try {
-        run_boot_scan();
-    } catch (const std::exception &e) {
-        LOGW("manager scan failed: %s", e.what());
-    }
-
     set_umask(0);
 
     try {

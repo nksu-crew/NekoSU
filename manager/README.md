@@ -5,7 +5,7 @@ NekoSU's Android manager and userspace runtime.
 - `app/src/main/cpp/ncore/` — C++ userspace runtime.
   It talks to the kernel through the NekoSU UAPI ioctl interface (`uapi/ioctl.h`):
   - `include/` — public headers shared across the runtime subsystems
-  - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, manager/ABX scanning, assets and system helpers
+  - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, installer payload discovery, assets and system helpers
   - `assets/` — installer script, banner and `.incbin` asset definitions
 - `app/src/main/cpp/CMakeLists.txt` — CMake project building all native binaries:
   - `libncore.so` — C++ runtime
@@ -40,6 +40,23 @@ ncore bootstrap installs the verified `libncore.so` as `/data/adb/ncore` and
 setup. The manager's bootstrap installer runs the same `install` command. The
 kernel redirects `/system/bin/su` there directly. `libresetprop.so` is installed
 as `/data/adb/nksu/bin/resetprop` by `ncore install`.
+
+## Manager identity
+
+The kernel checks the APK signing certificate against `NKSU_MANAGER_CERTHASH`
+on startup and after changes to `/data/system/packages.xml`. The manager UID
+comes from the matching ABX package entry. The kernel revokes this identity
+when the record disappears or the database cannot be verified.
+
+For local builds, export `NKSU_MANAGER_CERTHASH` as the 64 hexadecimal digits
+of the SHA-256 digest of the DER signing certificate before building both
+the kernel module and the APK. An empty pin disables manager authorization.
+The installer uses the same pin to locate native payloads. Deploy the updated
+kernel and ncore together because the UID registration ioctl has been retired.
+
+Run `python3 tools/tests/manager_abx.py` from the repository root for host
+tests. Its optional `--device SHA256 PACKAGE UID` arguments check a binary
+packages.xml supplied on standard input.
 
 Local manager builds need the Android NDK (`ANDROID_NDK_HOME`), JDK 21+ and
 CMake/Ninja:

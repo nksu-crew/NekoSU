@@ -22,6 +22,7 @@
 #include "ncore/signature.h"
 #include "boot/safe_mode.h"
 #include "manager/feature.h"
+#include "manager/manager.h"
 #include "privilege/profile.h"
 #include "privilege/profile_store.h"
 #include <linux/module.h>
@@ -41,7 +42,6 @@
 #include <linux/jiffies.h>
 #include <linux/atomic.h>
 #include <linux/fsnotify_backend.h>
-#include <linux/task_work.h>
 #include <linux/cred.h>
 #include <linux/capability.h>
 #include <linux/workqueue.h>
@@ -55,9 +55,7 @@
 #include "lib/spawn/spawn.h"
 #include "lib/symbol/symbol_compat.h"
 
-#define PKGWATCH_DIR "/data/system"
-#define PKGWATCH_NAME "packages.xml"
-#define PKGWATCH_MASK (FS_MOVE | FS_CLOSE_WRITE | FS_EVENT_ON_CHILD)
+#define PKGWATCH_MASK (FS_MOVE | FS_CLOSE_WRITE | FS_DELETE | FS_EVENT_ON_CHILD)
 
 static struct fsnotify_group *pkgwatch_group;
 static struct fsnotify_mark *pkgwatch_mark;
@@ -74,41 +72,10 @@ bool is_daemon_ready(void)
 	return READ_ONCE(daemon_ready);
 }
 
-/*
- * Serialize bootstraps: the initial one from ncore_boot_init() and one
- * task_work per packages.xml change can overlap.
- */
+/* Serialize the initial scan with package changes. */
 static DEFINE_MUTEX(bootstrap_mutex);
-
-/* Set when this boot installed the image; drives the manager-scan retry. */
-static bool ncore_installed;
-static bool manager_scan_done;
 static bool profile_snapshot_loaded;
 static bool feature_snapshot_loaded;
-
-static void pkgwatch_observer_exit(void);
-
-/*
- * init's `on post-fs-data` exec of /data/adb/ncore is what runs the manager
- * scan on a normal boot, and it has already run (and failed) by the time a
- * fresh install gets here.  Spawn just that scan so the manager is authorized
- * on this boot instead of the next one.  nksu_spawn() re-verifies the image
- * before executing it, exactly like init's exec would have.
- */
-static int spawn_manager_scan(void)
-{
-	char *argv[] = { (char *)NKSU_DAEMON_BOOT_PATH, (char *)"manager", (char *)"scan", NULL };
-	char *envp[] = { (char *)"PATH=/sbin:/system/sbin:/system/bin:/system/xbin", NULL };
-	const struct nksu_spawn_args args = {
-		.path = NKSU_DAEMON_BOOT_PATH,
-		.argv = argv,
-		.envp = envp,
-		.domain = DOMAIN_CTX,
-		.wait = NKSU_SPAWN_WAIT_PROC,
-	};
-
-	return nksu_spawn(&args);
-}
 
 /*
  * Run the verified ncore's installer to extract runtime assets, link the
@@ -134,30 +101,25 @@ static int spawn_ncore_install(void)
  * Install /data/adb/ncore from the signed libncore.so PackageManager extracted
  * under /data/app.  The image is only trusted after its appended signature
  * verifies, and the whole operation runs with a cred borrowed from the nksu
- * domain because the triggering context (a kthread, or system_server's rename
- * task_work) cannot reach /data itself.
+ * domain to access /data.
  */
 static int ncore_bootstrap(void)
 {
 	const struct cred *old;
-	int ret = 0;
+	int ret = 0, scan_ret;
 
 	guard(nksu_mutex)(&bootstrap_mutex);
 
 	old = nksu_borrow_creds_begin();
 	if (!old) {
+		nksu_manager_revoke();
 		pr_err("cannot borrow credentials for the ncore bootstrap\n");
 		return -ENOMEM;
 	}
 
-	/*
-	 * packages.xml appearing is the first reliable "/data is ready" signal,
-	 * the same trigger the ncore bootstrap uses.  Restore the kernel-owned
-	 * profile and feature snapshots once here, before any manager scan can
-	 * mutate the tables.  Do not attempt this earlier: /data/adb is not
-	 * mounted yet.
-	 */
-	if (nksu_kfile_exists(PKGWATCH_DIR "/" PKGWATCH_NAME)) {
+	/* Restore snapshots only once /data is available. */
+	if ((!profile_snapshot_loaded || !feature_snapshot_loaded) &&
+	    nksu_kfile_exists(NKSU_PACKAGES_DIR "/" NKSU_PACKAGES_NAME)) {
 		if (!READ_ONCE(profile_snapshot_loaded)) {
 			int load_ret;
 
@@ -183,6 +145,13 @@ static int ncore_bootstrap(void)
 		}
 	}
 
+	/* The watch outlives image installation. Always check the current file. */
+	scan_ret = nksu_manager_refresh();
+	if (scan_ret)
+		pr_err("manager revalidation failed: %d\n", scan_ret);
+	if (READ_ONCE(daemon_ready))
+		goto out;
+
 	if (nksu_kfile_exists(NKSU_DAEMON_BOOT_PATH)) {
 		int ncore_verify = nksu_ncore_verify_path(NKSU_DAEMON_BOOT_PATH);
 		int su_verify = nksu_ncore_verify_path(NKSU_DAEMON_SU_PATH);
@@ -193,18 +162,6 @@ static int ncore_bootstrap(void)
 		} else {
 			pr_info("ncore exists, skip!");
 			WRITE_ONCE(daemon_ready, true);
-			WRITE_ONCE(pkgwatch_shutdown, true);
-			pkgwatch_observer_exit();
-
-			/*
-			 * The image may have been installed earlier in this boot,
-			 * before PackageManagerService wrote packages.xml.  The
-			 * observer has just fired on that write, so the manager is
-			 * discoverable now: retry the scan the install could not
-			 * complete.
-			 */
-			if (ncore_installed && !manager_scan_done)
-				manager_scan_done = spawn_manager_scan() == 0;
 			goto out;
 		}
 	}
@@ -225,23 +182,10 @@ static int ncore_bootstrap(void)
 	nksu_relabel_path(NKSU_DAEMON_SU_PATH);
 	WRITE_ONCE(daemon_ready, true);
 
-	/*
-	 * init's post-fs-data exec ran before the image existed, so the
-	 * manager was never authorized on this boot.  Run the installer and
-	 * scan now: the scan only needs packages.xml, and the observer retries
-	 * if that file was not ready yet.
-	 */
-	ncore_installed = true;
 	ret = spawn_ncore_install();
 	if (ret)
 		pr_warn("ncore install after bootstrap failed: %d\n", ret);
 	ret = 0;
-
-	manager_scan_done = spawn_manager_scan() == 0;
-	if (manager_scan_done)
-		pr_info("manager authorized for this boot\n");
-	else
-		pr_warn("manager scan after install failed, will retry on the next packages.xml write\n");
 
 out:
 	nksu_borrow_creds_end(old);
@@ -258,22 +202,9 @@ out:
 }
 
 /*
- * packages.xml observer.
- *
- * PackageManagerService republishes /data/system/packages.xml whenever the set
- * of installed packages changes.  It normally writes a reserve copy and renames
- * it into place; some boot paths instead rewrite the file directly.  Watch the
- * completed rename and close-for-write events rather than FS_CREATE: a create
- * can fire while the writer still has an empty or partial file.  The callback
- * runs under the fsnotify SRCU lock and the rename's directory locks, while the
- * bootstrap sleeps and reads files, so the work is deferred with task_work:
- * it then runs in the renamer's context and finishes before the rename
- * returns.
- *
- * packages.xml is also the earliest reliable "/data is mounted" signal, since
- * it is rewritten during boot before zygote starts.
+ * The parent directory survives atomic replacements. A work item coalesces
+ * bursts and rereads the current path outside fsnotify and rename locks.
  */
-
 static void pkgwatch_work_fn(struct work_struct *work)
 {
 	if (!READ_ONCE(pkgwatch_shutdown))
@@ -283,49 +214,12 @@ static void pkgwatch_work_fn(struct work_struct *work)
 
 static DECLARE_WORK(pkgwatch_work, pkgwatch_work_fn);
 
-static void pkgwatch_task_work(struct callback_head *cb)
-{
-	/* Runs after exit_fs() if the task is exiting; path lookups would oops. */
-	if (!READ_ONCE(pkgwatch_shutdown) && !(current->flags & PF_EXITING))
-		ncore_bootstrap();
-
-	kfree(cb);
-	module_put(THIS_MODULE);
-}
-
 static void pkgwatch_defer_bootstrap(void)
 {
-	struct callback_head *cb;
-
-	if (READ_ONCE(pkgwatch_shutdown))
+	if (READ_ONCE(pkgwatch_shutdown) || !try_module_get(THIS_MODULE))
 		return;
-
-	if (!try_module_get(THIS_MODULE)) {
-		pr_warn_ratelimited("cannot pin module for the ncore bootstrap\n");
-		return;
-	}
-
-	if (!(current->flags & PF_KTHREAD)) {
-		/*
-		 * The fsnotify callback may run under rename locks.  Allocate
-		 * atomically and never run the sleeping bootstrap inline; on
-		 * failure fall back to the workqueue, which can be cancelled at
-		 * exit.
-		 */
-		cb = kzalloc(sizeof(*cb), GFP_ATOMIC);
-		if (cb) {
-			init_task_work(cb, pkgwatch_task_work);
-			if (!task_work_add(current, cb, TWA_RESUME))
-				return;
-			kfree(cb);
-		}
-	}
-
-	/* kthread, allocation failure or exiting task: defer off this context. */
-	if (!schedule_work(&pkgwatch_work)) {
-		pr_debug("ncore bootstrap already pending\n");
+	if (!schedule_work(&pkgwatch_work))
 		module_put(THIS_MODULE);
-	}
 }
 
 static void pkgwatch_free_mark(struct fsnotify_mark *mark)
@@ -343,9 +237,9 @@ static int pkgwatch_handle_inode_event(struct fsnotify_mark *mark, u32 mask, str
 	(void)dir;
 	(void)cookie;
 
-	if (!file_name || file_name->len != sizeof(PKGWATCH_NAME) - 1)
+	if (!file_name || file_name->len != sizeof(NKSU_PACKAGES_NAME) - 1)
 		return 0;
-	if (memcmp(file_name->name, PKGWATCH_NAME, sizeof(PKGWATCH_NAME) - 1))
+	if (memcmp(file_name->name, NKSU_PACKAGES_NAME, sizeof(NKSU_PACKAGES_NAME) - 1))
 		return 0;
 
 	pkgwatch_defer_bootstrap();
@@ -371,9 +265,9 @@ static int pkgwatch_handle_event(struct fsnotify_group *group, struct inode *ino
 	(void)data_type;
 	(void)cookie;
 
-	if (!file_name || strlen((const char *)file_name) != sizeof(PKGWATCH_NAME) - 1)
+	if (!file_name || strlen((const char *)file_name) != sizeof(NKSU_PACKAGES_NAME) - 1)
 		return 0;
-	if (memcmp(file_name, PKGWATCH_NAME, sizeof(PKGWATCH_NAME) - 1))
+	if (memcmp(file_name, NKSU_PACKAGES_NAME, sizeof(NKSU_PACKAGES_NAME) - 1))
 		return 0;
 
 	pkgwatch_defer_bootstrap();
@@ -422,7 +316,7 @@ static int pkgwatch_observer_init(void)
 		ret = -ENOMEM;
 		goto out_group;
 	}
-	ret = kern_path(PKGWATCH_DIR, LOOKUP_FOLLOW, &kpath);
+	ret = kern_path(NKSU_PACKAGES_DIR, LOOKUP_FOLLOW, &kpath);
 	nksu_borrow_creds_end(old);
 	if (ret)
 		goto out_group;
@@ -452,7 +346,7 @@ static int pkgwatch_observer_init(void)
 	}
 
 	pkgwatch_mark = mark;
-	pr_info("watching %s/%s\n", PKGWATCH_DIR, PKGWATCH_NAME);
+	pr_info("watching %s/%s\n", NKSU_PACKAGES_DIR, NKSU_PACKAGES_NAME);
 	return 0;
 
 out_group:
@@ -468,14 +362,13 @@ int ncore_boot_init(void)
 
 	pr_info("ncore bootstrap starting\n");
 
-	/*
-	 * Install the observer first, then try once.  A first-stage
-	 * (vendor_boot) load can reach this before PackageManagerService has
-	 * written packages.xml; the observer then triggers the bootstrap as
-	 * soon as the file appears.
-	 */
-	if (pkgwatch_observer_init())
-		pr_warn("package observer unavailable, booting once\n");
+	/* Never authorize from a one-off snapshot without a working observer. */
+	WRITE_ONCE(pkgwatch_shutdown, false);
+	ret = pkgwatch_observer_init();
+	if (ret) {
+		nksu_borrow_creds_release();
+		return ret;
+	}
 
 	ret = ncore_bootstrap();
 	if (ret)
@@ -489,5 +382,9 @@ void ncore_boot_exit(void)
 	pkgwatch_observer_exit();
 	if (cancel_work_sync(&pkgwatch_work))
 		module_put(THIS_MODULE);
+	nksu_manager_revoke();
+	WRITE_ONCE(daemon_ready, false);
+	profile_snapshot_loaded = false;
+	feature_snapshot_loaded = false;
 	nksu_borrow_creds_release();
 }

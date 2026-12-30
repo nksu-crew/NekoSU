@@ -48,12 +48,7 @@
 
 static DEFINE_MUTEX(store_lock);
 static bool store_suppress;
-/*
- * Persistence stays off until the boot-time load has been attempted.  Early
- * in boot (post-fs-data) ncore may grant the manager profile before the
- * data-ready trigger fires; saving that nearly-empty table would erase the
- * real snapshot.
- */
+/* Do not overwrite a snapshot before the boot-time load has run. */
 static bool store_loaded;
 
 /* A kernel_cap_t is an 8-byte opaque struct on every supported kernel. */

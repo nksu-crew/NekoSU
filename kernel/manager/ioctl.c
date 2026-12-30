@@ -17,6 +17,7 @@
 #include "manager/feature.h"
 #include "mount/umount.h"
 #include "manager/ioctl.h"
+#include "manager/manager.h"
 #include "ncore/daemon.h"
 #include "nksu.h"
 #include "nksu_task.h"
@@ -24,7 +25,6 @@
 #include "privilege/profile.h"
 #include "hook/handle.h"
 #include "lib/symbol/symbol_compat.h"
-#include "manager.h"
 
 static long ioc_sel_add_rule(const struct nksu_selrule __user *data)
 {
@@ -252,8 +252,16 @@ static long ioc_milestone(void)
 	return 0;
 }
 
+/* A cached manager fd must stop working when its owner loses authorization.
+ * Signed ncore receives a separate fd with no manager tag. */
+static char manager_fd_tag;
+
 static long fmac_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
+	if (file->private_data == &manager_fd_tag &&
+	    (!uid_eq(file->f_cred->uid, current_uid()) || !is_manager()))
+		return -EACCES;
+
 	switch (cmd) {
 	case IOC_SEL_ADD_RULE:
 		return ioc_sel_add_rule((const struct nksu_selrule __user *)arg);
@@ -284,8 +292,6 @@ static long fmac_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case IOC_WIPE_UMOUNT:
 		nksu_umount_wipe();
 		return 0;
-	case IOC_SET_MANAGER_UID:
-		return ioc_set_manager_uid((const __u32 __user *)arg);
 	default:
 		return -ENOTTY;
 	}
@@ -302,4 +308,10 @@ static const struct file_operations fmac_ctl_fops = {
 int fmac_ctlfd_get(void)
 {
 	return anon_inode_getfd("[fmac_ctl]", &fmac_ctl_fops, NULL, O_RDWR | O_CLOEXEC);
+}
+
+int fmac_manager_ctlfd_get(void)
+{
+	return anon_inode_getfd("[fmac_ctl]", &fmac_ctl_fops, &manager_fd_tag,
+				O_RDWR | O_CLOEXEC);
 }

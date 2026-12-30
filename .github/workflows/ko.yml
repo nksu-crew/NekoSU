@@ -4,6 +4,11 @@ name: Build LKM
 on:
   workflow_call:
     inputs:
+      manager_cert_hash:
+        description: 'Manager signing certificate SHA-256 (empty disables authorization)'
+        required: false
+        type: string
+        default: ''
       debug:
         description: 'Enable nksu debug mode'
         required: false
@@ -11,6 +16,11 @@ on:
         type: boolean
   workflow_dispatch:
     inputs:
+      manager_cert_hash:
+        description: 'Manager signing certificate SHA-256 (empty disables authorization)'
+        required: false
+        type: string
+        default: ''
       debug:
         description: 'Enable nksu debug mode'
         required: false
@@ -44,6 +54,7 @@ jobs:
       BAZEL_VERSION: 9.4.0
       BAZEL_SHA256: f7d70d1e2a3d34957b5dfe9c6af5951d86067c3ae0da424bbd8418c01fad7685
       DDK_RELEASE: "20261221-3"
+      NKSU_MANAGER_CERTHASH: ${{ inputs.manager_cert_hash }}
       NKSU_DEBUG: ${{ inputs.debug }}
       NKSU_DEBUG_FLAG: ${{ inputs.debug && 'y' || 'n' }}
       KMI: ${{ matrix.kmi }}
@@ -64,7 +75,12 @@ jobs:
     - name: Hash the inputs of the module build
       id: sources
       # Everything the build reads: kernel/UAPI sources and this workflow.
-      run: echo "hash=${SOURCE_HASH}" >> "${GITHUB_OUTPUT}"
+      run: |
+        if [[ -n "$NKSU_MANAGER_CERTHASH" && ! "$NKSU_MANAGER_CERTHASH" =~ ^[0-9A-Fa-f]{64}$ ]]; then
+          echo "::error::Invalid manager certificate fingerprint"
+          exit 1
+        fi
+        echo "hash=${SOURCE_HASH}" >> "${GITHUB_OUTPUT}"
       env:
         SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'tools/**') }}
 
@@ -80,16 +96,16 @@ jobs:
       with:
         path: out/${{ matrix.kmi }}_nksu.ko
         # No restore-keys: a module built from other sources must never be reused.
-        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
+        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_MANAGER_CERTHASH || 'unsigned' }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
 
     - name: Restore ccache
       if: steps.ko-cache.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
       with:
         path: .ccache
-        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
+        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_MANAGER_CERTHASH || 'unsigned' }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
         restore-keys: |
-          ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-
+          ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_MANAGER_CERTHASH || 'unsigned' }}-${{ env.NKSU_DEBUG }}-
 
     - name: Build ${{ matrix.kmi }} module
       if: steps.ko-cache.outputs.cache-hit != 'true'
@@ -108,6 +124,7 @@ jobs:
           --env HOME=/root \
           --env BAZEL_VERSION \
           --env BAZEL_SHA256 \
+          --env NKSU_MANAGER_CERTHASH \
           --env NKSU_DEBUG_FLAG \
           --env KMI \
           --env CC \
@@ -162,7 +179,7 @@ jobs:
       uses: actions/cache/save@v6
       with:
         path: .ccache
-        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
+        key: ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_MANAGER_CERTHASH || 'unsigned' }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
 
     - name: Save ${{ matrix.kmi }} module
       if: steps.ko-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -170,7 +187,7 @@ jobs:
       uses: actions/cache/save@v6
       with:
         path: out/${{ matrix.kmi }}_nksu.ko
-        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
+        key: ko-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_MANAGER_CERTHASH || 'unsigned' }}-${{ env.NKSU_DEBUG }}-${{ steps.sources.outputs.hash }}
 
     - name: Upload ${{ matrix.kmi }} module
       uses: actions/upload-artifact@v7

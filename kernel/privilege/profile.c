@@ -42,6 +42,7 @@
 #include <linux/container_of.h>
 #endif
 
+#include "manager/manager.h"
 #include "privilege/profile.h"
 #include "privilege/profile_store.h"
 #include "privilege/ns.h"
@@ -473,6 +474,8 @@ bool nksu_profile_has_uid(uid_t uid)
 	struct nksu_profile_blob *b;
 	bool result = false;
 
+	if (is_manager_uid(uid))
+		return true;
 	rcu_read_lock();
 	b = rcu_dereference(g_profile_blob);
 	if (b) {
@@ -500,6 +503,20 @@ int nksu_profile_get(uid_t uid, uid_t *root_uid, kernel_cap_t *caps, int *ns, ch
 	struct nksu_profile_entry *e;
 	u32 idx;
 	int ret = -ENOENT;
+
+	/* Derive the existing default profile directly from the verified identity.
+	 * Revocation then needs no allocation, disk write or RCU table update. */
+	if (is_manager_uid(uid)) {
+		if (caps)
+			*caps = CAP_FULL_SET;
+		if (root_uid)
+			*root_uid = 0;
+		if (ns)
+			*ns = NKSU_NS_INHERITED;
+		if (domain_buf && domain_len)
+			strscpy(domain_buf, "u:r:nksu:s0", domain_len);
+		return 0;
+	}
 
 	rcu_read_lock();
 
@@ -547,20 +564,6 @@ int nksu_profile_set(uid_t uid, uid_t root_uid, kernel_cap_t caps, const char *d
 	};
 
 	return blob_update_and_persist(__set_all, &ctx);
-}
-
-/*
- * The manager accesses root through this profile.  A bare uid 0 does not
- * bypass DAC on its own: without capabilities the root shell cannot write
- * files it does not own — including its own app's 0700 data dir — which made
- * direct install fail with EACCES on the first dd.  Grant the full set, as a
- * root manager is expected to have (KernelSU does the same).
- */
-int nksu_profile_set_default(uid_t uid)
-{
-	kernel_cap_t caps = CAP_FULL_SET;
-
-	return nksu_profile_set(uid, 0, caps, "u:r:nksu:s0", NKSU_NS_INHERITED);
 }
 
 int nksu_profile_clear(uid_t uid)
@@ -680,8 +683,6 @@ static inline u64 encode_caps(kernel_cap_t caps)
 	return value;
 }
 
-#include "manager/manager.h"
-
 static void save_entry(uid_t uid, uid_t root_uid, kernel_cap_t caps, int ns, const char *domain,
 		       size_t domain_len, void *ctx)
 {
@@ -689,7 +690,7 @@ static void save_entry(uid_t uid, uid_t root_uid, kernel_cap_t caps, int ns, con
 	char line[160];
 	int n;
 
-	/* The manager's entry is re-granted by ncore's verified scan, never restored. */
+	/* The manager identity is never persisted. */
 	if (is_manager_uid(uid))
 		return;
 

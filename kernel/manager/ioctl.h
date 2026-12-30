@@ -28,5 +28,6 @@ static inline kernel_cap_t u64_to_cap(u64 v)
 }
 
 int fmac_ctlfd_get(void);
+int fmac_manager_ctlfd_get(void);
 
 #endif /* IOCTL_H */

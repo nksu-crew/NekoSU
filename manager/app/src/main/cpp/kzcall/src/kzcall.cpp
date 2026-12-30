@@ -74,8 +74,6 @@ int kz_ioc(unsigned long cmd, void *arg) {
     return ret;
 }
 
-int kz_set_manager_uid(uint32_t uid) { return kz_ioc(IOC_SET_MANAGER_UID, &uid); }
-
 int kz_set_sepolicy(const std::vector<uint8_t> &payload) {
     if (payload.empty())
         return 0;
