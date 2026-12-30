@@ -185,6 +185,14 @@
     <string name="cap_desc_mac_override">绕过强制访问控制（SELinux）检查喵</string>
     <string name="cap_desc_mac_admin">配置强制访问控制策略喵</string>
     <string name="cap_desc_audit_read">读取内核审计日志喵</string>
+    <string name="miuix_back">返回</string>
+    <string name="miuix_pull">下拉刷新喵</string>
+    <string name="miuix_release">松开刷新喵</string>
+    <string name="miuix_refreshing">正在刷新喵…</string>
+    <string name="miuix_features">内核功能</string>
+    <string name="miuix_logs">日志</string>
+    <string name="miuix_colors">配色</string>
+
     <string name="mochi_more">更多喵</string>
     <string name="mochi_no_results">没有结果喵</string>
     <string name="mochi_search_apps">搜索应用喵</string>

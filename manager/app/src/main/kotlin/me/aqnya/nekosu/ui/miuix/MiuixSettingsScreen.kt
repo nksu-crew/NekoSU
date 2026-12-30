@@ -1,15 +1,11 @@
 package me.aqnya.nekosu.ui.miuix
 
 import android.widget.Toast
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppLanguage
 import me.aqnya.nekosu.data.KernelFeature
@@ -19,7 +15,7 @@ import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.ui.viewmodel.KernelFeatureViewModel
 import me.aqnya.nekosu.ui.viewmodel.SettingsViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
@@ -42,16 +38,14 @@ fun MiuixSettingsScreen(
             stringResource(R.string.language_english),
         )
     val status = state.status
-    val backdrop = LocalMiuixBackdrop.current
 
     MiuixPage(title = stringResource(R.string.settings)) {
         item(key = "general") {
-            MiuixCard {
-                GlassDropdownPreference(
+            MiuixSection(title = stringResource(R.string.settings_section_general)) {
+                MiuixDropdown(
                     title = stringResource(R.string.settings_language),
                     items = languageOptions,
                     selectedIndex = language.ordinal,
-                    backdrop = backdrop,
                     onSelectedIndexChange = { index ->
                         val next = AppLanguage.entries.getOrNull(index)
                         if (next != null && next != language) {
@@ -60,10 +54,6 @@ fun MiuixSettingsScreen(
                         }
                     },
                 )
-            }
-        }
-        item(key = "appearance") {
-            MiuixCard {
                 ArrowPreference(
                     title = stringResource(R.string.settings_theme),
                     summary = stringResource(R.string.settings_theme_summary),
@@ -79,13 +69,11 @@ fun MiuixSettingsScreen(
         }
         if (status.phase == NekoStatus.Phase.Active) {
             item(key = "features") {
-                MiuixCard {
-                    MiuixKernelFeatures()
-                }
+                MiuixKernelFeatures()
             }
         }
-        item(key = "about") {
-            MiuixCard {
+        item(key = "logs") {
+            MiuixSection(title = stringResource(R.string.miuix_logs)) {
                 ArrowPreference(
                     title = stringResource(R.string.save_log),
                     summary = stringResource(R.string.save_log_summary),
@@ -96,6 +84,10 @@ fun MiuixSettingsScreen(
                     summary = stringResource(R.string.send_log_summary),
                     onClick = { viewModel.startLogExport(LogAction.Share) },
                 )
+            }
+        }
+        item(key = "about") {
+            MiuixSection {
                 ArrowPreference(
                     title = stringResource(R.string.about),
                     summary = stringResource(R.string.settings_about_summary),
@@ -103,27 +95,16 @@ fun MiuixSettingsScreen(
                 )
             }
         }
-        item(key = "bottom") {
-            Spacer(Modifier.height(12.dp))
-        }
     }
 
     if (exportState is LogExportState.Collecting || exportState is LogExportState.Saving) {
-        MiuixConfirmDialog(
-            visible = true,
-            title =
-                stringResource(
-                    if (exportState is LogExportState.Saving) R.string.log_saving_title else R.string.log_collecting_title,
-                ),
-            message =
-                stringResource(
-                    if (exportState is LogExportState.Saving) R.string.log_saving_message else R.string.log_collecting_message,
-                ),
-            confirmText = stringResource(android.R.string.ok),
-            onConfirm = {},
+        val saving = exportState is LogExportState.Saving
+        OverlayDialog(
+            show = true,
+            title = stringResource(if (saving) R.string.log_saving_title else R.string.log_collecting_title),
+            summary = stringResource(if (saving) R.string.log_saving_message else R.string.log_collecting_message),
             onDismissRequest = {},
-            dismissText = null,
-        )
+        ) { MiuixLoading() }
     }
     (exportState as? LogExportState.ConfirmPartial)?.let { log ->
         MiuixConfirmDialog(
@@ -154,14 +135,17 @@ private fun MiuixKernelFeatures() {
     val viewModel = appViewModel<KernelFeatureViewModel> { KernelFeatureViewModel() }
     val state by viewModel.state.collectAsState()
 
-    state.features.forEach { feature ->
-        SwitchPreference(
-            title = featureLabel(feature),
-            summary = featureSummary(feature),
-            checked = feature.enabled,
-            enabled = !state.busy,
-            onCheckedChange = { checked -> viewModel.setEnabled(feature.id, checked) },
-        )
+    if (state.features.isEmpty()) return
+    MiuixSection(title = stringResource(R.string.miuix_features)) {
+        state.features.forEach { feature ->
+            SwitchPreference(
+                title = featureLabel(feature),
+                summary = featureSummary(feature),
+                checked = feature.enabled,
+                enabled = !state.busy,
+                onCheckedChange = { checked -> viewModel.setEnabled(feature.id, checked) },
+            )
+        }
     }
 }
 

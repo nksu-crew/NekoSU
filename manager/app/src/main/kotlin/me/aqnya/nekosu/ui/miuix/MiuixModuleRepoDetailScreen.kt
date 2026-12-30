@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,57 +13,34 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.ModuleInstallSession
-import me.aqnya.nekosu.data.StagedModule
 import me.aqnya.nekosu.data.registry.ModuleInstallService
-import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
-import me.aqnya.nekosu.data.registry.RegistryIntegrityException
 import me.aqnya.nekosu.data.registry.RepoModule
-import me.aqnya.nekosu.data.registry.RepoModuleDetail
 import me.aqnya.nekosu.data.registry.RepoRelease
 import me.aqnya.nekosu.ui.mochi.formatIsoDate
 import me.aqnya.nekosu.ui.mochi.formatSize
+import me.aqnya.nekosu.ui.viewmodel.InstallPhase
+import me.aqnya.nekosu.ui.viewmodel.ModuleRepoDetailViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val TAG = "NekoSU/ModuleRepoDetail"
-
-private sealed interface MiuixInstallPhase {
-    data object Idle : MiuixInstallPhase
-
-    data class Downloading(
-        val progress: Float,
-    ) : MiuixInstallPhase
-
-    data class DownloadFailed(
-        val message: String,
-    ) : MiuixInstallPhase
-}
 
 @Composable
 fun MiuixModuleRepoDetailScreen(
@@ -70,26 +48,19 @@ fun MiuixModuleRepoDetailScreen(
     onBack: () -> Unit,
     onOpenInstall: () -> Unit = {},
     modifier: Modifier = Modifier,
-    source: ModuleRepoSource = ModuleRepoRepository.get(LocalContext.current),
-    installer: ModuleInstallService = ModuleRepoRepository.get(LocalContext.current),
+    source: ModuleRepoSource? = null,
+    installer: ModuleInstallService? = null,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val iconDir = remember { ModuleRepoRepository.get(context).iconDir }
-    var detail by remember(module.id) { mutableStateOf<RepoModuleDetail?>(null) }
-    var error by remember(module.id) { mutableStateOf<Throwable?>(null) }
-    var phase by remember(module.id) { mutableStateOf<MiuixInstallPhase>(MiuixInstallPhase.Idle) }
-    var confirm by rememberSaveable(module.id) { mutableStateOf(false) }
-
-    LaunchedEffect(module.id) {
-        try {
-            detail = source.detail(module)
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            error = e
+    val viewModel =
+        appViewModel<ModuleRepoDetailViewModel>(key = "repo-detail-${module.id}") {
+            ModuleRepoDetailViewModel(it, module, source, installer)
         }
+    val state by viewModel.state.collectAsState()
+    val current = state.detail
+    val chosen = state.chosenRelease
+    LaunchedEffect(viewModel) {
+        viewModel.openInstallEvents.collect { onOpenInstall() }
     }
 
     fun open(url: String?) {
@@ -101,42 +72,6 @@ fun MiuixModuleRepoDetailScreen(
         }
     }
 
-    fun install(release: RepoRelease) {
-        if (phase is MiuixInstallPhase.Downloading) return
-        confirm = false
-        scope.launch {
-            phase = MiuixInstallPhase.Downloading(0f)
-            val downloaded =
-                try {
-                    installer.download(release) { progress ->
-                        phase = MiuixInstallPhase.Downloading(progress)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    phase =
-                        MiuixInstallPhase.DownloadFailed(
-                            if (e is RegistryIntegrityException) {
-                                e.message.orEmpty()
-                            } else {
-                                e.message ?: context.getString(R.string.repo_download_failed)
-                            },
-                        )
-                    return@launch
-                }
-            phase = MiuixInstallPhase.Idle
-            ModuleInstallSession.start(
-                listOf(StagedModule(downloaded.file, module.name, downloaded.file.length())),
-            )
-            onOpenInstall()
-        }
-    }
-
-    val current = detail
-    val release = current?.stableRelease
-    var selectedRelease by remember(current?.module?.id) { mutableStateOf<RepoRelease?>(null) }
-    val chosen = selectedRelease ?: release
-
     MiuixPage(
         title = module.name,
         subtitle = if (module.version.isBlank()) module.authorText else "v${module.version} · ${module.authorText}",
@@ -144,8 +79,8 @@ fun MiuixModuleRepoDetailScreen(
         modifier = modifier,
         actions = {
             if (current?.webUrl != null) {
-                IconButton(onClick = { open(current.webUrl) }) {
-                    Icon(MiuixIcons.Symbol.Link.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                MiuixBarButton(MiuixIcons.Symbol.Link.toImageVector(), stringResource(R.string.repo_open_web)) {
+                    open(current.webUrl)
                 }
             }
         },
@@ -154,7 +89,7 @@ fun MiuixModuleRepoDetailScreen(
             MiuixSection {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MiuixRepoIcon(module.iconUrl, module.name, iconDir, 52.dp)
+                        MiuixRepoIcon(module.iconUrl, module.name, viewModel.iconDir, 52.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -184,8 +119,9 @@ fun MiuixModuleRepoDetailScreen(
                         )
                     }
                     if (module.tags.isNotEmpty() || module.metamodule || module.isScript) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.padding(top = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             if (module.metamodule) MiuixChip("META")
@@ -197,21 +133,20 @@ fun MiuixModuleRepoDetailScreen(
             }
         }
 
-        item(key = "install") {
-            MiuixSection(title = stringResource(R.string.repo_section_install)) {
-                MiuixInstallBlock(
-                    module = module,
-                    releases = current?.releases.orEmpty(),
-                    selected = chosen,
-                    onSelect = { selectedRelease = it },
-                    phase = phase,
-                    onInstall = { confirm = true },
-                    onOpenWeb = { open(current?.webUrl) },
-                )
-            }
-        }
-
         if (current != null) {
+            item(key = "install") {
+                MiuixSection(title = stringResource(R.string.repo_section_install)) {
+                    MiuixInstallBlock(
+                        module = module,
+                        releases = current.releases,
+                        selected = chosen,
+                        onSelect = viewModel::selectRelease,
+                        phase = state.phase,
+                        onInstall = viewModel::requestInstall,
+                        onOpenWeb = { open(current.webUrl) },
+                    )
+                }
+            }
             item(key = "info") {
                 MiuixSection(title = stringResource(R.string.repo_section_info)) {
                     BasicComponent(
@@ -284,16 +219,14 @@ fun MiuixModuleRepoDetailScreen(
                                 modifier = Modifier.padding(top = 10.dp),
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                maxLines = 16,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
             }
-        }
-
-        if (error != null && current == null) {
+        } else if (state.error == null) {
+            item(key = "loading") { MiuixLoading() }
+        } else {
             item(key = "error") {
                 Text(
                     text = stringResource(R.string.repo_detail_load_failed),
@@ -316,15 +249,15 @@ fun MiuixModuleRepoDetailScreen(
 
     val target = chosen
     MiuixConfirmDialog(
-        visible = confirm && target != null,
+        visible = state.confirm && target != null,
         title = stringResource(R.string.repo_install_confirm_title, module.name),
         message =
             target?.let {
                 stringResource(R.string.repo_install_confirm_message, it.zipName, formatSize(it.zipSize))
             } ?: "",
         confirmText = stringResource(R.string.repo_install_now),
-        onConfirm = { target?.let(::install) },
-        onDismissRequest = { confirm = false },
+        onConfirm = { target?.let(viewModel::install) },
+        onDismissRequest = viewModel::dismissConfirm,
     )
 }
 
@@ -334,13 +267,12 @@ private fun MiuixInstallBlock(
     releases: List<RepoRelease>,
     selected: RepoRelease?,
     onSelect: (RepoRelease) -> Unit,
-    phase: MiuixInstallPhase,
+    phase: InstallPhase,
     onInstall: () -> Unit,
     onOpenWeb: () -> Unit,
 ) {
     val cs = MiuixTheme.colorScheme
-    val backdrop = LocalMiuixBackdrop.current
-    val busy = phase is MiuixInstallPhase.Downloading
+    val busy = phase is InstallPhase.Downloading
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         when {
             module.isScript -> {
@@ -365,9 +297,8 @@ private fun MiuixInstallBlock(
             }
 
             else -> {
-                GlassDropdownPreference(
+                MiuixDropdown(
                     title = stringResource(R.string.repo_version),
-                    backdrop = backdrop,
                     items =
                         releases.map { item ->
                             if (item.prerelease) {
@@ -376,13 +307,14 @@ private fun MiuixInstallBlock(
                                 "v${item.version}"
                             }
                         },
-                    selectedIndex = releases.indexOfFirst { it == selected },
+                    selectedIndex = releases.indexOf(selected),
+                    enabled = !busy,
                     onSelectedIndexChange = { index -> onSelect(releases[index]) },
                 )
                 TextButton(
                     text =
                         when (phase) {
-                            is MiuixInstallPhase.Downloading ->
+                            is InstallPhase.Downloading ->
                                 stringResource(R.string.repo_downloading, (phase.progress * 100).toInt())
                             else -> stringResource(R.string.repo_install_now)
                         },
@@ -399,7 +331,7 @@ private fun MiuixInstallBlock(
                     style = MiuixTheme.textStyles.footnote1,
                     color = cs.onSurfaceVariantSummary,
                 )
-                if (phase is MiuixInstallPhase.DownloadFailed) {
+                if (phase is InstallPhase.DownloadFailed) {
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = phase.message,

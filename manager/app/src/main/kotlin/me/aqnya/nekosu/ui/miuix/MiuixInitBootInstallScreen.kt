@@ -20,14 +20,12 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.Reboot
 import me.aqnya.nekosu.data.RebootTarget
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
-import me.aqnya.nekosu.ui.common.InitBootInstallConfirmDialog
 import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -42,7 +40,6 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
     val session = state.session
     val scope = rememberCoroutineScope()
     var showInstallConfirm by remember { mutableStateOf(false) }
-    val backdrop = LocalMiuixBackdrop.current
     val pickImage =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) viewModel.setImage(uri)
@@ -69,11 +66,9 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
             title = miuixLogTitleOf(session),
             text = session.log,
             running = session.running,
-            onExit = {
-                if (finishIsReboot) reboot() else leave()
-            },
+            onExit = ::leave,
             saveFileNamePrefix = "NekoSU_init_boot",
-            finishIsReboot = finishIsReboot,
+            onReboot = if (finishIsReboot) ::reboot else null,
             footer = { MiuixInstallResult(session) },
         )
         return
@@ -95,18 +90,16 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
         item(key = "module") {
             MiuixSection(title = stringResource(R.string.installer_section_module)) {
                 if (state.hasRoot) {
-                    GlassDropdownPreference(
+                    MiuixDropdown(
                         title = stringResource(R.string.installer_method),
-                        backdrop = backdrop,
                         items = installMethodNames,
                         selectedIndex = state.selectedMethodIndex,
                         onSelectedIndexChange = viewModel::selectMethod,
                     )
                 }
                 if (state.canChooseTargetSlot) {
-                    GlassDropdownPreference(
+                    MiuixDropdown(
                         title = stringResource(R.string.installer_target_slot),
-                        backdrop = backdrop,
                         items = targetSlotNames,
                         selectedIndex = if (state.targetInactive) 1 else 0,
                         onSelectedIndexChange = { viewModel.selectTargetInactive(it == 1) },
@@ -118,9 +111,8 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
                     onClick = { pickKo.launch(arrayOf("*/*")) },
                 )
                 if (state.localKoUri == null && kmiNames.isNotEmpty()) {
-                    GlassDropdownPreference(
+                    MiuixDropdown(
                         title = stringResource(R.string.installer_kmi),
-                        backdrop = backdrop,
                         items = kmiNames,
                         selectedIndex = state.selectedKmiIndex,
                         onSelectedIndexChange = viewModel::selectKmi,
@@ -160,14 +152,22 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
     }
 
     if (showInstallConfirm) {
-        InitBootInstallConfirmDialog(
-            targetPartition = state.targetPartitionName,
-            inactiveTarget = state.targetInactive,
+        val message = stringResource(R.string.installer_direct_confirm_message, state.targetPartitionName)
+        MiuixConfirmDialog(
+            visible = true,
+            title = stringResource(R.string.installer_direct_confirm_title),
+            message =
+                if (state.targetInactive) {
+                    "$message\n\n${stringResource(R.string.installer_direct_inactive_note)}"
+                } else {
+                    message
+                },
+            confirmText = stringResource(R.string.installer_direct_confirm),
             onConfirm = {
                 showInstallConfirm = false
                 viewModel.startPatch()
             },
-            onDismiss = { showInstallConfirm = false },
+            onDismissRequest = { showInstallConfirm = false },
         )
     }
 }

@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,15 +29,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppListAccess
-import me.aqnya.nekosu.data.InstalledApp
+import me.aqnya.nekosu.data.AppSort
 import me.aqnya.nekosu.data.InstalledAppsRepository
 import me.aqnya.nekosu.data.SuProfile
-import me.aqnya.nekosu.data.SuProfileStore
-import me.aqnya.nekosu.data.groupApps
+import me.aqnya.nekosu.ui.viewmodel.SuperUserViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
@@ -46,36 +44,29 @@ import top.yukonga.miuix.kmp.icon.symbol.Sort1
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class MiuixSortType(
-    val labelRes: Int,
-) {
-    NAME(R.string.sort_by_name),
-    PACKAGE_NAME(R.string.sort_by_package_name),
-    INSTALL_TIME(R.string.sort_by_install_time),
-}
-
 @Composable
 fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
     val context = LocalContext.current
-    val apps by InstalledAppsRepository.apps.collectAsState()
-    var reloadKey by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var sortType by rememberSaveable { mutableStateOf(MiuixSortType.NAME) }
-    var reversed by rememberSaveable { mutableStateOf(false) }
-    var showSystem by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(reloadKey) { InstalledAppsRepository.refresh(context) }
-    LaunchedEffect(Unit) { SuProfileStore.refreshFromKernel(context) }
-    val profiles by SuProfileStore.profiles.collectAsState()
-
+    val viewModel = appViewModel<SuperUserViewModel> { SuperUserViewModel(it) }
+    val state by viewModel.state.collectAsState()
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            reloadKey++
+            refreshKey++
         }
-    LaunchedEffect(Unit) {
-        if (AppListAccess.shouldAskOnce(context)) {
-            permissionLauncher.launch(AppListAccess.PERMISSION)
+    LaunchedEffect(refreshKey) {
+        // A restricted app list must not cause stored profiles to be pruned.
+        refreshing = true
+        try {
+            InstalledAppsRepository.refresh(context)
+            viewModel.refreshProfiles()
+        } finally {
+            refreshing = false
         }
+    }
+    LaunchedEffect(viewModel) {
+        if (viewModel.consumePermissionPrompt()) permissionLauncher.launch(AppListAccess.PERMISSION)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -84,92 +75,58 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
-                    if (firstResume) firstResume = false else reloadKey++
+                    if (firstResume) firstResume = false else refreshKey++
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val searching = query.isNotBlank()
-    val sortLabels = MiuixSortType.entries.map { stringResource(it.labelRes) }
-    val reverseLabel = stringResource(R.string.sort_reverse)
-    val systemLabel = stringResource(R.string.show_system_apps)
-
-    val filtered: List<AppGroup> =
-        remember(apps, query, sortType, reversed, showSystem, profiles) {
-            val collator = java.text.Collator.getInstance(java.util.Locale.CHINA)
-            val matched: (InstalledApp) -> Boolean = {
-                it.label.contains(query, ignoreCase = true) ||
-                    it.packageName.contains(query, ignoreCase = true)
-            }
-            val base =
-                apps
-                    .orEmpty()
-                    .filter { showSystem || !it.isSystem }
-                    .filter { !searching || matched(it) }
-            val rank: (InstalledApp) -> Int = { app ->
-                val p = profiles[app.uid]
-                when {
-                    p?.allowSu == true -> 0
-                    p?.isCustom == true -> 1
-                    else -> 2
-                }
-            }
-            val grouped = groupApps(base, rank)
-            val sorted =
-                when (sortType) {
-                    MiuixSortType.NAME -> grouped.sortedWith { a, b -> collator.compare(a.title, b.title) }
-                    MiuixSortType.PACKAGE_NAME -> grouped.sortedBy { it.primary.packageName }
-                    MiuixSortType.INSTALL_TIME -> grouped.sortedByDescending { it.primary.installTime }
-                }
-            val oriented = if (reversed) sorted.reversed() else sorted
-            if (searching) {
-                oriented.map { group ->
-                    group.copy(
-                        matchedPackages =
-                            group.apps
-                                .filter(matched)
-                                .map { it.packageName }
-                                .toSet(),
-                    )
-                }
-            } else {
-                oriented
-            }
-        }
-
     MiuixPage(
         title = stringResource(R.string.superuser),
+        refreshing = refreshing && state.apps != null,
+        onRefresh = { refreshKey++ },
         actions = {
             MiuixMenuButton(
                 icon = MiuixIcons.Symbol.Sort1.toImageVector(),
-                contentDescription = stringResource(R.string.sort_by_name),
-                tint = MiuixTheme.colorScheme.onSurface,
+                contentDescription = stringResource(R.string.mochi_more),
             ) { dismiss ->
-                MiuixSortType.entries.forEachIndexed { index, type ->
+                AppSort.entries.forEach { sort ->
+                    val label =
+                        when (sort) {
+                            AppSort.Name -> R.string.sort_by_name
+                            AppSort.PackageName -> R.string.sort_by_package_name
+                            AppSort.InstallTime -> R.string.sort_by_install_time
+                        }
                     GlassPopupItem(
-                        text = sortLabels[index],
-                        selected = sortType == type,
+                        text = stringResource(label),
+                        selected = state.sort == sort,
                         onClick = {
-                            sortType = type
+                            viewModel.setSort(sort)
                             dismiss()
                         },
                     )
                 }
                 GlassPopupItem(
-                    text = reverseLabel,
-                    selected = reversed,
+                    text = stringResource(R.string.sort_reverse),
+                    selected = state.reversed,
                     onClick = {
-                        reversed = !reversed
+                        viewModel.toggleReversed()
                         dismiss()
                     },
                 )
                 GlassPopupItem(
-                    text = systemLabel,
-                    selected = showSystem,
+                    text = stringResource(R.string.show_system_apps),
+                    selected = state.showSystem,
                     onClick = {
-                        showSystem = !showSystem
+                        viewModel.toggleShowSystem()
+                        dismiss()
+                    },
+                )
+                GlassPopupItem(
+                    text = stringResource(R.string.su_refresh),
+                    onClick = {
+                        refreshKey++
                         dismiss()
                     },
                 )
@@ -177,87 +134,39 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
         },
     ) {
         item(key = "search") {
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                label = stringResource(R.string.mochi_search_apps),
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-            )
+            MiuixSearch(state.query, stringResource(R.string.mochi_search_apps), viewModel::setQuery)
         }
         when {
-            apps == null -> {
-                item(key = "loading") { MiuixLoading() }
-            }
-
-            AppListAccess.looksRestricted(apps.orEmpty()) -> {
-                item(key = "perm") {
+            state.apps == null -> item(key = "loading") { MiuixLoading() }
+            state.restricted ->
+                item(key = "permission") {
                     MiuixPermissionNotice(
+                        miuiFamily = state.miuiFamily,
                         onOpen = { AppListAccess.openPermissionSettings(context) },
-                        onRetry = { reloadKey++ },
+                        onRetry = { refreshKey++ },
                     )
                 }
-            }
-
+            state.filtered.isEmpty() ->
+                item(key = "empty") {
+                    MiuixEmptyState(
+                        title = stringResource(R.string.mochi_no_results),
+                        icon = MiuixIcons.Symbol.Search.toImageVector(),
+                    )
+                }
+            state.query.isNotBlank() ->
+                miuixGroup(state.filtered, key = { it.uid }) { group ->
+                    MiuixAppRow(group, state.profiles[group.uid]) { onOpenApp(group) }
+                }
             else -> {
-                val rooted = filtered.filter { profiles[it.uid]?.allowSu == true }
-                val custom =
-                    filtered.filter { group ->
-                        profiles[group.uid]?.let { !it.allowSu && it.isCustom } == true
-                    }
-                val rootedUids = rooted.mapTo(HashSet()) { it.uid }
-                val customUids = custom.mapTo(HashSet()) { it.uid }
-                val others = filtered.filter { it.uid !in rootedUids && it.uid !in customUids }
-                when {
-                    filtered.isEmpty() -> {
-                        item(key = "empty") {
-                            MiuixEmptyState(
-                                title = stringResource(R.string.mochi_no_results),
-                                icon = MiuixIcons.Symbol.Search.toImageVector(),
-                            )
-                        }
-                    }
-
-                    searching -> {
-                        item(key = "results") {
-                            MiuixSection {
-                                filtered.forEach { group ->
-                                    MiuixAppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
-                                }
-                            }
-                        }
-                    }
-
-                    else -> {
-                        if (rooted.isNotEmpty()) {
-                            item(key = "rooted") {
-                                MiuixSection(title = stringResource(R.string.mochi_su_section_root)) {
-                                    rooted.forEach { group ->
-                                        MiuixAppRow(group, profiles[group.uid], showRoot = false, onClick = { onOpenApp(group) })
-                                    }
-                                }
-                            }
-                        }
-                        if (custom.isNotEmpty()) {
-                            item(key = "custom") {
-                                MiuixSection(title = stringResource(R.string.mochi_su_section_custom)) {
-                                    custom.forEach { group ->
-                                        MiuixAppRow(group, profiles[group.uid], showCustom = false, onClick = { onOpenApp(group) })
-                                    }
-                                }
-                            }
-                        }
-                        if (others.isNotEmpty()) {
-                            item(key = "others") {
-                                MiuixSection(title = stringResource(R.string.mochi_su_section_others)) {
-                                    others.forEach { group ->
-                                        MiuixAppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
-                                    }
-                                }
-                            }
-                        }
-                    }
+                val sections = state.sections
+                miuixGroup(sections.rooted, { it.uid }, R.string.mochi_su_section_root) { group ->
+                    MiuixAppRow(group, state.profiles[group.uid], showRoot = false) { onOpenApp(group) }
+                }
+                miuixGroup(sections.custom, { it.uid }, R.string.mochi_su_section_custom) { group ->
+                    MiuixAppRow(group) { onOpenApp(group) }
+                }
+                miuixGroup(sections.others, { it.uid }, R.string.mochi_su_section_others) { group ->
+                    MiuixAppRow(group) { onOpenApp(group) }
                 }
             }
         }
@@ -267,34 +176,36 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
 @Composable
 private fun MiuixAppRow(
     group: AppGroup,
-    profile: SuProfile?,
+    profile: SuProfile? = null,
     showRoot: Boolean = true,
-    showCustom: Boolean = true,
     onClick: () -> Unit,
 ) {
     val app = group.primary
-    val root = showRoot && profile?.allowSu == true
-    val customTag = showCustom && profile?.isCustom == true
-    val sharedSummary = stringResource(R.string.group_contains_apps, group.apps.size)
     val subtitle =
         when {
             group.matchedPackages.isNotEmpty() -> group.matchedPackages.joinToString(", ")
-            group.shared -> "$sharedSummary · UID ${group.uid}"
+            group.shared -> stringResource(R.string.group_contains_apps, group.apps.size) + " · UID ${group.uid}"
             else -> app.packageName
-        }
-    val tags =
-        buildString {
-            if (root) append(" ROOT")
-            if (customTag) append(" CUSTOM")
-            if (group.userId != 0) append(" USER ${group.userId}")
         }
     BasicComponent(
         title = group.title,
-        summary = subtitle + tags,
+        summary = subtitle,
         startAction = {
-            androidx.compose.foundation.layout.Box(
-                Modifier.padding(end = 12.dp),
-            ) { MiuixAppIcon(app.packageName, app.label) }
+            Box(Modifier.padding(end = 12.dp)) { MiuixAppIcon(app.packageName, app.label, 40.dp) }
+        },
+        endActions = {
+            Column(
+                modifier = Modifier.padding(start = 8.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showRoot && profile?.allowSu == true) {
+                    val colors = MiuixTheme.colorScheme
+                    MiuixChip("ROOT", colors.secondaryContainerVariant, colors.onSecondaryContainerVariant)
+                }
+                if (profile?.isCustom == true) MiuixChip("CUSTOM")
+                if (group.userId != 0) MiuixChip("USER ${group.userId}")
+            }
         },
         onClick = onClick,
     )
@@ -302,6 +213,7 @@ private fun MiuixAppRow(
 
 @Composable
 private fun MiuixPermissionNotice(
+    miuiFamily: Boolean,
     onOpen: () -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -318,7 +230,7 @@ private fun MiuixPermissionNotice(
             Text(
                 text =
                     stringResource(
-                        if (AppListAccess.isMiuiFamily()) R.string.su_perm_summary else R.string.su_perm_summary_generic,
+                        if (miuiFamily) R.string.su_perm_summary else R.string.su_perm_summary_generic,
                     ),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

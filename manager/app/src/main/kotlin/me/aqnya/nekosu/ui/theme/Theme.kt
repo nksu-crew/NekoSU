@@ -21,9 +21,11 @@ import me.aqnya.nekosu.data.TopBarStyle
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
-import me.aqnya.nekosu.ui.miuix.MiuixMenuHost
+import me.aqnya.nekosu.ui.miuix.LocalMiuixGlassEnabled
+import me.aqnya.nekosu.ui.miuix.miuixGlassSupported
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -150,7 +152,11 @@ fun MiuixAppTheme(content: @Composable () -> Unit) {
                     bars.isAppearanceLightNavigationBars = !darkTheme
                 }
             }
-            MiuixMenuHost { content() }
+            val glass = appearance.miuixGlass && miuixGlassSupported()
+            CompositionLocalProvider(LocalMiuixGlassEnabled provides glass) {
+                // Dialogs can be siblings of a page, including during route transitions.
+                Scaffold { content() }
+            }
         }
     }
 }

@@ -2,11 +2,13 @@ package me.aqnya.nekosu.ui.miuix
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,9 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,16 +27,15 @@ import me.aqnya.nekosu.data.SuCapabilities
 import me.aqnya.nekosu.data.SuCapabilityCategories
 import me.aqnya.nekosu.data.SuGroups
 import me.aqnya.nekosu.data.SuProfile
-import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.isValidSelinuxContext
-import me.aqnya.nekosu.ui.common.rememberHideKeyboard
+import me.aqnya.nekosu.ui.viewmodel.AppProfileViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -45,16 +44,17 @@ fun MiuixAppProfileScreen(
     group: AppGroup,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val store by SuProfileStore.profiles.collectAsState()
+    val viewModel =
+        appViewModel<AppProfileViewModel>(key = "app-profile-${group.uid}") {
+            AppProfileViewModel(group.uid, group.primary.packageName)
+        }
     val default = SuProfile.default(group.primary.packageName, group.uid)
-    val profile = store[group.uid] ?: default
-    val backdrop = LocalMiuixBackdrop.current
+    val profile by viewModel.profile.collectAsState()
 
     val groupDescriptions = HashMap<Int, String>(SuGroups.size)
     for (suGroup in SuGroups) groupDescriptions[suGroup.gid] = stringResource(suGroup.descRes)
 
-    fun update(next: SuProfile) = SuProfileStore.save(next)
+    fun update(next: SuProfile) = viewModel.save(next)
 
     MiuixPage(
         title = group.title,
@@ -64,21 +64,17 @@ fun MiuixAppProfileScreen(
         item(key = "header") { MiuixProfileHeader(group) }
 
         if (group.shared) {
-            item(key = "shared") {
-                MiuixSection(title = stringResource(R.string.profile_section_shared)) {
-                    group.apps.forEach { member ->
-                        ArrowPreference(
-                            title = member.label,
-                            summary = member.packageName,
-                            startAction = { MiuixAppIcon(member.packageName, member.label, 28.dp) },
-                        )
-                    }
-                }
+            miuixGroup(group.apps, { it.packageName }, R.string.profile_section_shared) { member ->
+                BasicComponent(
+                    title = member.label,
+                    summary = member.packageName,
+                    startAction = { MiuixAppIcon(member.packageName, member.label, 32.dp) },
+                )
             }
             item(key = "shared-hint") {
                 Text(
                     text = stringResource(R.string.profile_shared_hint, group.uid),
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -117,9 +113,8 @@ fun MiuixAppProfileScreen(
                         label = { it.name },
                         description = { "${it.gid} · ${groupDescriptions[it.gid].orEmpty()}" },
                     ) { picked -> update(profile.copy(groups = picked.map { it.gid }.toSet())) }
-                    GlassDropdownPreference(
+                    MiuixDropdown(
                         title = stringResource(R.string.profile_namespace),
-                        backdrop = backdrop,
                         items =
                             listOf(
                                 stringResource(R.string.profile_namespace_inherit),
@@ -156,7 +151,7 @@ fun MiuixAppProfileScreen(
                 MiuixSection {
                     ArrowPreference(
                         title = stringResource(R.string.profile_reset),
-                        onClick = { update(default.copy(allowSu = true)) },
+                        onClick = viewModel::reset,
                     )
                 }
             }
@@ -195,99 +190,74 @@ private fun MiuixProfileHeader(group: AppGroup) {
 }
 
 @Composable
+private fun <T> MiuixEditRow(
+    title: String,
+    summary: String,
+    initial: T,
+    onConfirm: (T) -> Unit,
+    editor: @Composable (T, (T) -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    ArrowPreference(title = title, summary = summary, onClick = { open = true })
+    if (!open) return
+    var draft by remember(initial) { mutableStateOf(initial) }
+    MiuixConfirmDialog(
+        visible = true,
+        title = title,
+        confirmText = stringResource(android.R.string.ok),
+        onDismissRequest = { open = false },
+        onConfirm = {
+            onConfirm(draft)
+            open = false
+        },
+    ) { editor(draft) { draft = it } }
+}
+
+@Composable
 private fun MiuixNumberRow(
     title: String,
     value: Int,
     onChange: (Int) -> Unit,
 ) {
-    var editing by remember { mutableStateOf(false) }
-    var draft by remember(value) { mutableStateOf(value.toString()) }
-    val parsed = draft.toIntOrNull()
-    ArrowPreference(title = title, summary = value.toString(), onClick = { editing = true })
-    if (editing) {
-        OverlayDialog(
-            show = true,
-            title = title,
-            onDismissRequest = {
-                editing = false
-                draft = value.toString()
-            },
-        ) {
-            TextField(
-                value = draft,
-                onValueChange = { draft = it.filter(Char::isDigit) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
-                    onClick = {
-                        editing = false
-                        draft = value.toString()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(android.R.string.ok),
-                    onClick = {
-                        parsed?.let(onChange)
-                        editing = false
-                    },
-                    enabled = parsed != null && parsed >= 0,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
+    MiuixTextRow(title, value.toString(), numeric = true) { onChange(it.toInt()) }
 }
 
 @Composable
 private fun MiuixTextRow(
     title: String,
     value: String,
+    numeric: Boolean = false,
     onChange: (String) -> Unit,
 ) {
-    var editing by remember { mutableStateOf(false) }
-    var draft by remember(value) { mutableStateOf(value) }
-    val valid = remember(draft) { isValidSelinuxContext(draft) }
-    ArrowPreference(title = title, summary = value, onClick = { editing = true })
-    if (editing) {
-        OverlayDialog(
-            show = true,
-            title = title,
-            summary = stringResource(R.string.profile_selinux_hint),
-            onDismissRequest = {
-                editing = false
-                draft = value
-            },
-        ) {
-            TextField(
-                value = draft,
-                onValueChange = { draft = it.trim() },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
-                    onClick = {
-                        editing = false
-                        draft = value
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(android.R.string.ok),
-                    onClick = {
-                        onChange(draft)
-                        editing = false
-                    },
-                    enabled = valid,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+    var open by remember { mutableStateOf(false) }
+    ArrowPreference(title = title, summary = value, onClick = { open = true })
+    if (!open) return
+    val field = remember(value) { TextFieldState(value) }
+    val draft = field.text.toString().trim()
+    MiuixConfirmDialog(
+        visible = true,
+        title = title,
+        message = if (numeric) null else stringResource(R.string.profile_selinux_hint),
+        confirmText = stringResource(android.R.string.ok),
+        confirmEnabled = if (numeric) (draft.toIntOrNull() ?: -1) >= 0 else isValidSelinuxContext(draft),
+        onDismissRequest = { open = false },
+        onConfirm = {
+            onChange(draft)
+            open = false
+        },
+    ) {
+        TextField(
+            state = field,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation =
+                if (numeric) {
+                    InputTransformation { if (!asCharSequence().all(Char::isDigit)) revertAllChanges() }
+                } else {
+                    null
+                },
+            keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Ascii),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -301,47 +271,14 @@ private fun <T> MiuixMultiSelectRow(
     description: (T) -> String,
     onConfirm: (Set<T>) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    var draft by remember(selected) { mutableStateOf(selected) }
-    ArrowPreference(title = title, summary = summary, onClick = { open = true })
-    if (open) {
-        OverlayDialog(
-            show = true,
-            title = title,
-            onDismissRequest = {
-                open = false
-                draft = selected
-            },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                options.forEach { option ->
-                    val on = option in draft
-                    CheckboxPreference(
-                        title = label(option),
-                        summary = description(option),
-                        checked = on,
-                        onCheckedChange = { draft = if (on) draft - option else draft + option },
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
-                    onClick = {
-                        open = false
-                        draft = selected
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(android.R.string.ok),
-                    onClick = {
-                        onConfirm(draft)
-                        open = false
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+    MiuixEditRow(title, summary, selected, onConfirm = onConfirm) { draft, edit ->
+        options.forEach { option ->
+            CheckboxPreference(
+                title = label(option),
+                summary = description(option),
+                checked = option in draft,
+                onCheckedChange = { edit(if (it) draft + option else draft - option) },
+            )
         }
     }
 }
@@ -353,101 +290,39 @@ private fun MiuixCapabilitySelectRow(
     selected: Set<String>,
     onConfirm: (Set<String>) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    var draft by remember(selected) { mutableStateOf(selected) }
-    var query by remember { mutableStateOf("") }
-    val hideKeyboard = rememberHideKeyboard()
-    val capabilityDescriptions = HashMap<String, String>(SuCapabilities.size)
-    for (capability in SuCapabilities) {
-        capabilityDescriptions[capability.name] = stringResource(capability.descRes)
-    }
-    ArrowPreference(title = title, summary = summary, onClick = { open = true })
-    if (open) {
-        OverlayDialog(
-            show = true,
-            title = title,
-            onDismissRequest = {
-                open = false
-                draft = selected
-                query = ""
-            },
+    MiuixEditRow(title, summary, selected, onConfirm = onConfirm) { draft, edit ->
+        var query by remember { mutableStateOf("") }
+        MiuixSearch(query, stringResource(R.string.profile_capabilities_search)) { query = it }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                label = stringResource(R.string.profile_capabilities_search),
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
-                modifier = Modifier.fillMaxWidth(),
+            TextButton(text = stringResource(R.string.capabilities_default), onClick = { edit(SuProfile.DEFAULT_CAPABILITIES) })
+            TextButton(text = stringResource(R.string.select_all), onClick = { edit(SuCapabilities.map { it.name }.toSet()) })
+            TextButton(text = stringResource(R.string.clear_all), onClick = { edit(emptySet()) })
+        }
+        val descriptions = SuCapabilities.associate { it.name to stringResource(it.descRes) }
+        val term = query.trim()
+        val matches =
+            SuCapabilities
+                .filter { it.name.contains(term, true) || descriptions.getValue(it.name).contains(term, true) }
+                .groupBy { it.categoryRes }
+        if (matches.isEmpty()) MiuixEmptyState(stringResource(R.string.mochi_no_results))
+        SuCapabilityCategories.forEach { category ->
+            val capabilities = matches[category] ?: return@forEach
+            Text(
+                text = stringResource(category),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(text = stringResource(R.string.capabilities_default), onClick = { draft = SuProfile.DEFAULT_CAPABILITIES })
-                TextButton(text = stringResource(R.string.select_all), onClick = { draft = SuCapabilities.map { it.name }.toSet() })
-                TextButton(text = stringResource(R.string.clear_all), onClick = { draft = emptySet() })
-            }
-            val q = query.trim()
-            val matches =
-                if (q.isEmpty()) {
-                    SuCapabilities
-                } else {
-                    SuCapabilities.filter {
-                        it.name.contains(q, ignoreCase = true) ||
-                            it.name.removePrefix("CAP_").contains(q, ignoreCase = true) ||
-                            capabilityDescriptions[it.name].orEmpty().contains(q, ignoreCase = true)
-                    }
-                }
-            if (matches.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.mochi_no_results),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    textAlign = TextAlign.Center,
-                )
-            }
-            SuCapabilityCategories.forEach { categoryRes ->
-                val group = matches.filter { it.categoryRes == categoryRes }
-                if (group.isEmpty()) return@forEach
-                Text(
-                    text = stringResource(categoryRes),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
-                )
-                group.forEach { cap ->
-                    val on = cap.name in draft
-                    CheckboxPreference(
-                        title = cap.name.removePrefix("CAP_"),
-                        summary = capabilityDescriptions[cap.name].orEmpty(),
-                        checked = on,
-                        onCheckedChange = { draft = if (on) draft - cap.name else draft + cap.name },
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
-                    onClick = {
-                        open = false
-                        draft = selected
-                        query = ""
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(android.R.string.ok),
-                    onClick = {
-                        onConfirm(draft)
-                        open = false
-                        query = ""
-                    },
-                    modifier = Modifier.weight(1f),
+            capabilities.forEach { cap ->
+                CheckboxPreference(
+                    title = cap.name.removePrefix("CAP_"),
+                    summary = descriptions.getValue(cap.name),
+                    checked = cap.name in draft,
+                    onCheckedChange = { edit(if (it) draft + cap.name else draft - cap.name) },
                 )
             }
         }

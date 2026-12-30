@@ -1,33 +1,27 @@
 package me.aqnya.nekosu.ui.miuix
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
-import me.aqnya.nekosu.data.registry.RepoCatalog
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.data.registry.RepoSort
-import me.aqnya.nekosu.ui.mochi.repoModules
 import me.aqnya.nekosu.ui.mochi.shortVersion
+import me.aqnya.nekosu.ui.viewmodel.ModuleRepoViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -49,54 +43,30 @@ fun MiuixModuleRepoScreen(
     onBack: () -> Unit,
     onOpenModule: (RepoModule) -> Unit,
     modifier: Modifier = Modifier,
-    source: ModuleRepoSource = ModuleRepoRepository.get(LocalContext.current),
+    source: ModuleRepoSource? = null,
 ) {
-    var catalog by remember { mutableStateOf<RepoCatalog?>(null) }
-    var error by remember { mutableStateOf<Throwable?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var reloadKey by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var sort by rememberSaveable { mutableStateOf(RepoSort.UPDATED) }
-    val context = LocalContext.current
-
-    suspend fun load() {
-        loading = true
-        try {
-            catalog = source.catalog()
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            error = e
-        } finally {
-            loading = false
-        }
-    }
-
-    LaunchedEffect(reloadKey) { load() }
-
-    val modules = remember(catalog, query, sort) { repoModules(catalog, query, sort) }
-    val searching = query.isNotBlank()
-    val sortLabels = RepoSort.entries.map { context.getString(it.miuixLabelRes) }
-    val iconDir = remember(context) { ModuleRepoRepository.get(context).iconDir }
+    val viewModel = appViewModel<ModuleRepoViewModel>(key = "module-repo") { ModuleRepoViewModel(it, source) }
+    val state by viewModel.state.collectAsState()
+    val modules = remember(state.catalog, state.query, state.sort) { state.modules }
 
     MiuixPage(
         title = stringResource(R.string.repo_title),
         subtitle = stringResource(R.string.repo_subtitle),
         onBack = onBack,
         modifier = modifier,
+        refreshing = state.loading && state.catalog != null,
+        onRefresh = viewModel::reload,
         actions = {
             MiuixMenuButton(
                 icon = MiuixIcons.Symbol.Sort1.toImageVector(),
-                contentDescription = stringResource(R.string.sort_by_name),
-                tint = MiuixTheme.colorScheme.onSurface,
+                contentDescription = stringResource(R.string.mochi_more),
             ) { dismiss ->
-                RepoSort.entries.forEachIndexed { index, item ->
+                RepoSort.entries.forEach { item ->
                     GlassPopupItem(
-                        text = sortLabels[index],
-                        selected = sort == item,
+                        text = stringResource(item.miuixLabelRes),
+                        selected = state.sort == item,
                         onClick = {
-                            sort = item
+                            viewModel.setSort(item)
                             dismiss()
                         },
                     )
@@ -105,24 +75,17 @@ fun MiuixModuleRepoScreen(
         },
     ) {
         item(key = "search") {
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                label = stringResource(R.string.repo_search),
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-            )
+            MiuixSearch(state.query, stringResource(R.string.repo_search), viewModel::setQuery)
         }
-        val current = catalog
+        val current = state.catalog
         when {
-            current == null && loading -> {
+            current == null && state.loading -> {
                 item(key = "loading") { MiuixLoading() }
             }
 
             current == null -> {
                 item(key = "failed") {
-                    val noPermission = error is SecurityException
+                    val noPermission = state.error is SecurityException
                     MiuixEmptyState(
                         title = stringResource(R.string.repo_load_failed),
                         message =
@@ -134,7 +97,7 @@ fun MiuixModuleRepoScreen(
                     if (!noPermission) {
                         TextButton(
                             text = stringResource(R.string.repo_retry),
-                            onClick = { reloadKey++ },
+                            onClick = viewModel::reload,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -142,7 +105,7 @@ fun MiuixModuleRepoScreen(
             }
 
             else -> {
-                if (current.stale) {
+                if (current.stale || state.error != null) {
                     item(key = "stale") {
                         Text(
                             text = stringResource(R.string.repo_stale),
@@ -155,17 +118,13 @@ fun MiuixModuleRepoScreen(
                 if (modules.isEmpty()) {
                     item(key = "empty") {
                         MiuixEmptyState(
-                            title = stringResource(if (searching) R.string.repo_no_results else R.string.repo_empty),
+                            title = stringResource(if (state.searching) R.string.repo_no_results else R.string.repo_empty),
                             icon = MiuixIcons.Symbol.Store.toImageVector(),
                         )
                     }
                 } else {
-                    item(key = "modules") {
-                        MiuixSection {
-                            modules.forEach { module ->
-                                MiuixRepoRow(module = module, iconDir = iconDir, onClick = { onOpenModule(module) })
-                            }
-                        }
+                    miuixGroup(modules, key = { "repo-${it.id}" }) { module ->
+                        MiuixRepoRow(module, viewModel.iconDir) { onOpenModule(module) }
                     }
                 }
             }
@@ -179,23 +138,22 @@ private fun MiuixRepoRow(
     iconDir: java.io.File,
     onClick: () -> Unit,
 ) {
-    val cs = MiuixTheme.colorScheme
-    val subtitle = module.summary.ifBlank { module.authorText }
-    val trailing =
-        buildString {
-            module.stars?.let { append("★ $it") }
-            if (module.version.isNotBlank()) {
-                if (isNotEmpty()) append(" · ")
-                append(shortVersion(module.version))
-            }
-        }
     BasicComponent(
         title = module.name,
-        summary = if (trailing.isBlank()) subtitle else "$subtitle · $trailing",
+        summary = module.summary.ifBlank { module.authorText },
         startAction = {
-            androidx.compose.foundation.layout.Box(
-                Modifier.padding(end = 12.dp),
-            ) { MiuixRepoIcon(module.iconUrl, module.name, iconDir, 40.dp) }
+            Box(Modifier.padding(end = 12.dp)) {
+                MiuixRepoIcon(module.iconUrl, module.name, iconDir, 42.dp)
+            }
+        },
+        bottomAction = {
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                module.stars?.let { MiuixChip("★ $it") }
+                if (module.version.isNotBlank()) MiuixChip(shortVersion(module.version))
+            }
         },
         onClick = onClick,
     )

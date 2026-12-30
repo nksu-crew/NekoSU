@@ -17,16 +17,12 @@ private const val TAG = "NekoSU/OpenSource"
 fun MiuixOpenSourceScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     MiuixPage(title = stringResource(R.string.about_open_source), onBack = onBack) {
-        item(key = "licenses") {
-            MiuixSection(title = stringResource(R.string.about_open_source)) {
-                openSourceLicenses.forEach { item ->
-                    ArrowPreference(
-                        title = item.name,
-                        summary = "${item.author} · ${item.license}",
-                        onClick = { openLicenseUrl(context, item.url) },
-                    )
-                }
-            }
+        miuixGroup(openSourceLicenses, key = { it.name }) { item ->
+            ArrowPreference(
+                title = item.name,
+                summary = "${item.author} · ${item.license}",
+                onClick = { openLicenseUrl(context, item.url) },
+            )
         }
     }
 }

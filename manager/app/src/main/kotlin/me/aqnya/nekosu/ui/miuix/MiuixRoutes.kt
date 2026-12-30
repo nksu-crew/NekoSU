@@ -1,6 +1,7 @@
 package me.aqnya.nekosu.ui.miuix
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,9 +13,24 @@ import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteViewModel
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupViewModel
 import me.aqnya.nekosu.ui.viewmodel.RepoModuleLookupState
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun MiuixRouteGraph(params: RouteGraphParams) {
+    val backdrop =
+        if (LocalMiuixGlassEnabled.current) {
+            rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+        } else {
+            null
+        }
+    CompositionLocalProvider(LocalMiuixBackdrop provides backdrop) {
+        MiuixDestination(params)
+    }
+}
+
+@Composable
+private fun MiuixDestination(params: RouteGraphParams) {
     val route = params.route
     val navigator = params.navigator
     val hideKeyboard = rememberHideKeyboard()
@@ -41,7 +57,7 @@ internal fun MiuixRouteGraph(params: RouteGraphParams) {
                         LaunchedEffect(Unit) { navigator.popTo(0) }
                     }
 
-                    is AppProfileRouteState.Loading -> {}
+                    is AppProfileRouteState.Loading -> MiuixLoading()
                 }
             }
         }
@@ -76,7 +92,7 @@ internal fun MiuixRouteGraph(params: RouteGraphParams) {
                         LaunchedEffect(Unit) { navigator.popTo(0) }
                     }
 
-                    is RepoModuleLookupState.Loading -> {}
+                    is RepoModuleLookupState.Loading -> MiuixLoading()
                 }
             }
         }

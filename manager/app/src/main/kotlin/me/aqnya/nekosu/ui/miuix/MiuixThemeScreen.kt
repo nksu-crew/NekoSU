@@ -2,16 +2,14 @@ package me.aqnya.nekosu.ui.miuix
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppTheme
@@ -29,10 +30,12 @@ import me.aqnya.nekosu.data.Md3PaletteStyle
 import me.aqnya.nekosu.ui.theme.Md3SeedColors
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val Md3DarkMode.labelRes: Int
@@ -69,7 +72,6 @@ private val Md3ColorSpec.labelRes: Int
 fun MiuixThemeScreen(onBack: () -> Unit) {
     val viewModel = appViewModel<ThemeViewModel> { ThemeViewModel(it) }
     val appearance by viewModel.state.collectAsState()
-    val backdrop = LocalMiuixBackdrop.current
     val themeOptions =
         AppTheme.entries.map { theme ->
             stringResource(
@@ -87,30 +89,27 @@ fun MiuixThemeScreen(onBack: () -> Unit) {
 
     MiuixPage(
         title = stringResource(R.string.settings_theme),
-        subtitle = stringResource(R.string.settings_theme_summary),
         onBack = onBack,
     ) {
         item(key = "theme") {
-            MiuixCard {
-                GlassDropdownPreference(
+            MiuixSection(title = stringResource(R.string.theme_section_style)) {
+                MiuixDropdown(
                     title = stringResource(R.string.theme_ui_title),
                     summary = stringResource(R.string.settings_theme_summary),
                     items = themeOptions,
                     selectedIndex = AppTheme.entries.indexOf(appearance.theme),
-                    backdrop = backdrop,
                     onSelectedIndexChange = { viewModel.setTheme(AppTheme.entries[it]) },
+                )
+                MiuixDropdown(
+                    title = stringResource(R.string.theme_md3_dark_mode),
+                    items = darkModeOptions,
+                    selectedIndex = Md3DarkMode.entries.indexOf(appearance.md3DarkMode),
+                    onSelectedIndexChange = { viewModel.setMd3DarkMode(Md3DarkMode.entries[it]) },
                 )
             }
         }
         item(key = "palette") {
-            MiuixCard {
-                GlassDropdownPreference(
-                    title = stringResource(R.string.theme_md3_dark_mode),
-                    items = darkModeOptions,
-                    selectedIndex = Md3DarkMode.entries.indexOf(appearance.md3DarkMode),
-                    backdrop = backdrop,
-                    onSelectedIndexChange = { viewModel.setMd3DarkMode(Md3DarkMode.entries[it]) },
-                )
+            MiuixSection(title = stringResource(R.string.miuix_colors)) {
                 SwitchPreference(
                     title = stringResource(R.string.theme_md3_dynamic_color),
                     summary = stringResource(R.string.theme_md3_dynamic_color_summary),
@@ -124,27 +123,25 @@ fun MiuixThemeScreen(onBack: () -> Unit) {
                     enabled = appearance.md3DynamicColor,
                     onCheckedChange = viewModel::setMd3PureBlack,
                 )
-                GlassDropdownPreference(
+                MiuixDropdown(
                     title = stringResource(R.string.theme_md3_palette_style),
                     summary = stringResource(R.string.theme_md3_palette_style_summary),
                     items = paletteOptions,
                     selectedIndex = Md3PaletteStyle.entries.indexOf(appearance.md3PaletteStyle),
-                    backdrop = backdrop,
                     onSelectedIndexChange = { viewModel.setMd3PaletteStyle(Md3PaletteStyle.entries[it]) },
                 )
-                GlassDropdownPreference(
+                MiuixDropdown(
                     title = stringResource(R.string.theme_md3_color_spec),
                     summary = stringResource(R.string.theme_md3_color_spec_summary),
                     items = colorSpecOptions,
                     selectedIndex = Md3ColorSpec.entries.indexOf(appearance.md3ColorSpec),
-                    backdrop = backdrop,
                     onSelectedIndexChange = { viewModel.setMd3ColorSpec(Md3ColorSpec.entries[it]) },
                 )
             }
         }
         if (!appearance.md3DynamicColor) {
             item(key = "seed") {
-                MiuixCard {
+                MiuixSection {
                     BasicComponent(
                         title = stringResource(R.string.theme_md3_seed_color),
                         summary = stringResource(R.string.theme_md3_seed_color_summary),
@@ -155,6 +152,7 @@ fun MiuixThemeScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         maxItemsInEachRow = 5,
                     ) {
+                        val label = stringResource(R.string.theme_md3_seed_color)
                         Md3SeedColors.forEach { seed ->
                             val selected = appearance.md3SeedColor == seed
                             val color = Color(seed)
@@ -170,13 +168,14 @@ fun MiuixThemeScreen(onBack: () -> Unit) {
                                             } else {
                                                 Modifier
                                             },
-                                        ).clickable { viewModel.setMd3SeedColor(seed) },
+                                        ).semantics { contentDescription = "$label #${seed.toUInt().toString(16).takeLast(6)}" }
+                                        .selectable(selected = selected, role = Role.RadioButton) { viewModel.setMd3SeedColor(seed) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (selected) {
                                     val luminance = color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f
                                     Icon(
-                                        imageVector = Icons.TwoTone.Check,
+                                        imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
                                         contentDescription = null,
                                         tint = if (luminance > 0.5f) Color.Black else Color.White,
                                         modifier = Modifier.size(18.dp),
@@ -188,18 +187,17 @@ fun MiuixThemeScreen(onBack: () -> Unit) {
                 }
             }
         }
-        item(key = "glass") {
-            MiuixCard {
-                SwitchPreference(
-                    title = stringResource(R.string.theme_glass_style),
-                    summary = stringResource(R.string.theme_miuix_glass_style_summary),
-                    checked = appearance.miuixGlass,
-                    onCheckedChange = viewModel::setMiuixGlass,
-                )
+        if (miuixGlassSupported()) {
+            item(key = "glass") {
+                MiuixSection(title = stringResource(R.string.theme_section_materials)) {
+                    SwitchPreference(
+                        title = stringResource(R.string.theme_glass),
+                        summary = stringResource(R.string.theme_miuix_glass_style_summary),
+                        checked = appearance.miuixGlass,
+                        onCheckedChange = viewModel::setMiuixGlass,
+                    )
+                }
             }
-        }
-        item(key = "bottom") {
-            Box(Modifier.size(12.dp))
         }
     }
 }

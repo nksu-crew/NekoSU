@@ -175,6 +175,14 @@
     <string name="cap_desc_mac_override">Bypass mandatory access control (SELinux) checks</string>
     <string name="cap_desc_mac_admin">Configure mandatory access control policies</string>
     <string name="cap_desc_audit_read">Read the kernel audit log</string>
+    <string name="miuix_back">Back</string>
+    <string name="miuix_pull">Pull down to refresh</string>
+    <string name="miuix_release">Release to refresh</string>
+    <string name="miuix_refreshing">Refreshing…</string>
+    <string name="miuix_features">Kernel features</string>
+    <string name="miuix_logs">Logs</string>
+    <string name="miuix_colors">Colors</string>
+
     <string name="mochi_more">More</string>
     <string name="mochi_no_results">No results</string>
     <string name="mochi_search_apps">Search apps</string>

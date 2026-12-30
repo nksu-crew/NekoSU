@@ -1,6 +1,5 @@
 package me.aqnya.nekosu.ui.miuix
 
-import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,76 +15,69 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.aqnya.nekosu.data.AppearanceSettings
+import me.aqnya.nekosu.R
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
-internal fun isMiuixGlassEnabled(context: Context): Boolean =
-    AppearanceSettings.get(context).miuixGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+internal val LocalMiuixGlassEnabled = compositionLocalOf { false }
+internal val LocalMiuixBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+internal val LocalMiuixBottomBar = staticCompositionLocalOf<@Composable () -> Unit> { {} }
 
-val LocalMiuixBackdrop = compositionLocalOf<LayerBackdrop?> { null }
-
-val LocalMiuixBottomPadding = compositionLocalOf<Dp> { 0.dp }
-
-@Composable
-internal fun rememberMiuixBackdrop(context: Context): LayerBackdrop? {
-    if (!isMiuixGlassEnabled(context) || !isRuntimeShaderSupported()) return null
-    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
-}
-
-@Composable
-internal fun MiuixBackButton(onClick: () -> Unit) {
-    GlassIconButton(onClick = onClick) {
-        Icon(imageVector = MiuixIcons.Symbol.Back.toImageVector(), contentDescription = null)
-    }
-}
-
-@Composable
-private fun Modifier.overScrollTopAppBar(scrollBehavior: ScrollBehavior): Modifier {
-    val state = scrollBehavior.state
-    val onOffsetChanged: (Float) -> Unit = remember(state) { { state.overscrollOffset = it } }
-    return overScrollVertical(onOffsetChanged = onOffsetChanged)
-}
+internal fun miuixGlassSupported(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isRuntimeShaderSupported()
 
 @Composable
 internal fun MiuixPage(
@@ -94,78 +86,137 @@ internal fun MiuixPage(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = LocalMiuixBottomBar.current,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val context = LocalContext.current
-    val backdrop = rememberMiuixBackdrop(context)
-    val layoutDirection = LocalLayoutDirection.current
-    val bottomPadding = LocalMiuixBottomPadding.current
-    val listState = rememberLazyListState()
-    val overlap =
-        remember(listState, scrollBehavior) {
-            derivedStateOf {
-                listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
-            }
+    val behavior = MiuixScrollBehavior()
+    val list = rememberLazyListState()
+    val backdrop = LocalMiuixBackdrop.current
+    val navigation: @Composable () -> Unit = {
+        if (onBack != null) {
+            MiuixBarButton(MiuixIcons.Symbol.Back.toImageVector(), stringResource(R.string.miuix_back), onClick = onBack)
         }
+    }
     Scaffold(
         modifier = modifier,
+        bottomBar = bottomBar,
         topBar = {
-            GlassTopAppBar(
-                title = title,
-                subtitle = subtitle,
-                largeTitle = title,
-                expandable = true,
-                progressiveBlur = true,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                isContentScrolled = overlap.value,
-                backgroundAlpha = { if (overlap.value) 1f else 0f },
-                navigationIcon = { if (onBack != null) MiuixBackButton(onClick = onBack) },
-                actions = actions,
-            )
+            if (backdrop == null) {
+                TopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    navigationIcon = navigation,
+                    actions = actions,
+                    scrollBehavior = behavior,
+                )
+            } else {
+                val scrolled by remember(list) { derivedStateOf { list.canScrollBackward } }
+                GlassTopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    navigationIcon = navigation,
+                    actions = actions,
+                    scrollBehavior = behavior,
+                    backdrop = backdrop,
+                    progressiveBlur = true,
+                    isContentScrolled = scrolled,
+                    backgroundAlpha = { if (scrolled) 1f else 0f },
+                )
+            }
         },
     ) { padding ->
+        val direction = LocalLayoutDirection.current
+        val body: @Composable () -> Unit = {
+            LazyColumn(
+                state = list,
+                modifier =
+                    Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize()
+                        .then(if (onRefresh == null) Modifier.pageScroll(behavior) else Modifier),
+                contentPadding =
+                    PaddingValues(
+                        start = padding.calculateStartPadding(direction) + 16.dp,
+                        top = padding.calculateTopPadding(),
+                        end = padding.calculateEndPadding(direction) + 16.dp,
+                        bottom = padding.calculateBottomPadding() + 16.dp,
+                    ),
+                overscrollEffect = null,
+                content = content,
+            )
+        }
         Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+            modifier = Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalMiuixBackdrop provides backdrop) {
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp)
-                            .overScrollTopAppBar(scrollBehavior)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    state = listState,
-                    contentPadding =
-                        PaddingValues(
-                            start = padding.calculateStartPadding(layoutDirection),
-                            top = padding.calculateTopPadding(),
-                            end = padding.calculateEndPadding(layoutDirection),
-                            bottom = padding.calculateBottomPadding() + bottomPadding,
+            if (onRefresh == null) {
+                body()
+            } else {
+                PullToRefresh(
+                    isRefreshing = refreshing,
+                    onRefresh = onRefresh,
+                    contentPadding = padding,
+                    topAppBarScrollBehavior = behavior,
+                    refreshTexts =
+                        listOf(
+                            stringResource(R.string.miuix_pull),
+                            stringResource(R.string.miuix_release),
+                            stringResource(R.string.miuix_refreshing),
                         ),
-                    overscrollEffect = null,
-                    content = content,
+                    content = body,
                 )
             }
         }
     }
 }
 
-/** KSU-style single card block with the shared 12dp top gap. */
 @Composable
-internal fun MiuixCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
+private fun Modifier.pageScroll(behavior: ScrollBehavior): Modifier {
+    val onOffsetChanged: (Float) -> Unit = remember(behavior) { { behavior.state.overscrollOffset = it } }
+    return overScrollVertical(onOffsetChanged = onOffsetChanged).nestedScroll(behavior.nestedScrollConnection)
+}
+
+@Composable
+internal fun MiuixSearch(
+    query: String,
+    placeholder: String,
+    onQueryChange: (String) -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth().padding(top = 12.dp),
-        content = content,
+    var focused by remember { mutableStateOf(false) }
+    val hideKeyboard = rememberHideKeyboard()
+    InputField(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSearch = { hideKeyboard() },
+        label = placeholder,
+        expanded = focused,
+        onExpandedChange = { focused = it },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).onFocusChanged { focused = it.isFocused },
+        leadingIcon = {
+            Icon(
+                MiuixIcons.Symbol.Search.toImageVector(),
+                contentDescription = placeholder,
+                modifier = Modifier.padding(start = 14.dp, end = 8.dp).size(20.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                SearchClearButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(40.dp),
+                    contentDescription = stringResource(R.string.clear_all),
+                )
+            }
+        },
     )
+}
+
+@Composable
+private fun MiuixSectionTitle(title: String) {
+    SmallTitle(text = title, insideMargin = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 8.dp))
 }
 
 @Composable
@@ -174,14 +225,12 @@ internal fun MiuixSection(
     footer: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = if (title == null) 12.dp else 0.dp, bottom = 12.dp)) {
-        if (title != null) {
-            SmallTitle(
-                text = title,
-                insideMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp),
-            )
-        }
-        Card(modifier = Modifier.fillMaxWidth(), content = content)
+    Column(Modifier.fillMaxWidth()) {
+        if (title != null) MiuixSectionTitle(title)
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(top = if (title == null) 12.dp else 0.dp),
+            content = content,
+        )
         if (footer != null) {
             Text(
                 text = footer,
@@ -190,6 +239,32 @@ internal fun MiuixSection(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
+    }
+}
+
+/** Keep the group outline while composing only the rows in the viewport. */
+internal fun <T> LazyListScope.miuixGroup(
+    rows: List<T>,
+    key: (T) -> Any,
+    titleRes: Int? = null,
+    content: @Composable (T) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    if (titleRes != null) {
+        item(key = "heading-$titleRes", contentType = "heading") {
+            MiuixSectionTitle(stringResource(titleRes))
+        }
+    }
+    itemsIndexed(rows, key = { _, row -> key(row) }, contentType = { _, _ -> "row" }) { index, row ->
+        val top = if (index == 0) CardDefaults.CornerRadius else 0.dp
+        val bottom = if (index == rows.lastIndex) CardDefaults.CornerRadius else 0.dp
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = if (index == 0 && titleRes == null) 12.dp else 0.dp)
+                .clip(RoundedCornerShape(top, top, bottom, bottom))
+                .background(MiuixTheme.colorScheme.surfaceContainer),
+        ) { content(row) }
     }
 }
 
@@ -217,32 +292,48 @@ internal fun MiuixConfirmDialog(
     onDismissRequest: () -> Unit,
     message: String? = null,
     dismissText: String? = stringResource(android.R.string.cancel),
+    confirmEnabled: Boolean = true,
+    content: @Composable () -> Unit = {},
 ) {
     if (!visible) return
-    OverlayDialog(
-        show = true,
-        title = title,
-        summary = message,
-        onDismissRequest = onDismissRequest,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (dismissText != null) {
+    val backdrop = LocalMiuixBackdrop.current
+    val body: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (message != null) {
+                    Text(
+                        text = message,
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                content()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (dismissText != null) {
+                    TextButton(
+                        text = dismissText,
+                        onClick = onDismissRequest,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 TextButton(
-                    text = dismissText,
-                    onClick = onDismissRequest,
+                    text = confirmText,
+                    onClick = onConfirm,
+                    enabled = confirmEnabled,
                     modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
-            TextButton(
-                text = confirmText,
-                onClick = onConfirm,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
         }
+    }
+    if (backdrop == null) {
+        OverlayDialog(show = true, title = title, onDismissRequest = onDismissRequest, content = body)
+    } else {
+        GlassDialog(show = true, title = title, backdrop = backdrop, onDismissRequest = onDismissRequest, content = body)
     }
 }
 

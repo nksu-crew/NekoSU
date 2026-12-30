@@ -1,29 +1,23 @@
 package me.aqnya.nekosu.ui.miuix
 
-import android.app.Activity
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,27 +29,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.LocalModuleImport
-import me.aqnya.nekosu.data.ModuleActionSession
 import me.aqnya.nekosu.data.ModuleEntry
-import me.aqnya.nekosu.data.ModuleInstallSession
-import me.aqnya.nekosu.data.ModuleStore
-import me.aqnya.nekosu.data.ModuleUpdate
+import me.aqnya.nekosu.data.ModuleRepository
 import me.aqnya.nekosu.data.ModuleUpdateInfo
-import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
+import me.aqnya.nekosu.ui.viewmodel.ImportPhase
+import me.aqnya.nekosu.ui.viewmodel.ModuleEvent
+import me.aqnya.nekosu.ui.viewmodel.ModuleViewModel
+import me.aqnya.nekosu.ui.viewmodel.UpdatePhase
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.webui.WebUIActivity
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
@@ -71,170 +62,57 @@ fun MiuixModuleScreen(
     onOpenRepo: () -> Unit = {},
     onOpenInstall: () -> Unit = {},
     onOpenAction: (String) -> Unit = {},
-    reloadKey: Int = 0,
+    reloadEvents: Channel<Unit>? = null,
     modifier: Modifier = Modifier,
-    loader: suspend () -> List<ModuleEntry>? = { ModuleStore.load() },
+    loader: (suspend () -> List<ModuleEntry>?)? = null,
 ) {
-    val scope = rememberCoroutineScope()
-    val modules = remember { mutableStateListOf<ModuleEntry>() }
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var actionFirst by rememberSaveable { mutableStateOf(false) }
-    var enabledFirst by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-
-    val updates by ModuleUpdates.updates.collectAsState()
-    var updatePhase by remember { mutableStateOf<MiuixUpdatePhase>(MiuixUpdatePhase.Idle) }
-    var updateJob by remember { mutableStateOf<Job?>(null) }
-
-    suspend fun loadModules() {
-        loading = true
-        val loaded = loader()
-        failed = loaded == null
-        modules.clear()
-        modules.addAll(loaded.orEmpty().distinctBy { it.id })
-        loading = false
-        ModuleUpdates.refresh(modules.toList())
-    }
-
-    LaunchedEffect(refreshKey, reloadKey) { loadModules() }
-
-    var importPhase by remember { mutableStateOf<MiuixImportPhase>(MiuixImportPhase.Idle) }
-
-    fun beginInstall(items: List<StagedModule>) {
-        ModuleInstallSession.start(items)
-        importPhase = MiuixImportPhase.Idle
-        onOpenInstall()
-    }
-
-    val pickZip =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-            val data = result.data ?: return@rememberLauncherForActivityResult
-            val uris =
-                buildList {
-                    val clip = data.clipData
-                    if (clip != null) {
-                        for (i in 0 until clip.itemCount) clip.getItemAt(i)?.uri?.let(::add)
-                    } else {
-                        data.data?.let(::add)
-                    }
-                }
-            if (uris.isEmpty()) return@rememberLauncherForActivityResult
-            scope.launch {
-                val staged =
-                    try {
-                        LocalModuleImport.stageAll(context, uris)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        importPhase = MiuixImportPhase.Failed(e.message ?: context.getString(R.string.module_import_read_failed))
-                        return@launch
-                    }
-                if (staged.size == 1) beginInstall(staged) else importPhase = MiuixImportPhase.Confirm(staged)
+    val viewModel = appViewModel<ModuleViewModel>(key = "module") { ModuleViewModel(it, ModuleRepository(loader)) }
+    val state by viewModel.state.collectAsState()
+    val visible = remember(state.modules, state.query, state.actionFirst, state.enabledFirst) { state.visible }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ModuleEvent.OpenInstall -> onOpenInstall()
+                is ModuleEvent.OpenAction -> onOpenAction(event.moduleId)
             }
         }
-
-    fun beginUpdateConfirm(
-        module: ModuleEntry,
-        info: ModuleUpdateInfo,
-    ) {
-        if (updateJob?.isActive == true) return
-        updatePhase = MiuixUpdatePhase.Confirm(module, info)
     }
-
-    fun beginUpdateDownload(
-        module: ModuleEntry,
-        info: ModuleUpdateInfo,
-    ) {
-        updatePhase = MiuixUpdatePhase.Downloading(module, 0f)
-        updateJob =
-            scope.launch {
-                try {
-                    val staged =
-                        ModuleUpdate.download(context, module, info) { progress ->
-                            updatePhase = MiuixUpdatePhase.Downloading(module, progress)
-                        }
-                    updatePhase = MiuixUpdatePhase.Idle
-                    ModuleInstallSession.start(listOf(staged))
-                    onOpenInstall()
-                } catch (e: CancellationException) {
-                    updatePhase = MiuixUpdatePhase.Idle
-                    throw e
-                } catch (e: Throwable) {
-                    updatePhase =
-                        MiuixUpdatePhase.Failed(
-                            context.getString(
-                                R.string.module_update_download_failed,
-                                e.message ?: context.getString(R.string.error_network),
-                            ),
-                        )
-                }
-            }
+    LaunchedEffect(reloadEvents) {
+        reloadEvents?.receiveAsFlow()?.collect { viewModel.reload() }
     }
-
-    fun cancelUpdate() {
-        updateJob?.cancel()
-        updateJob = null
-        updatePhase = MiuixUpdatePhase.Idle
-    }
-
-    val searching = query.isNotBlank()
-    val visible =
-        modules
-            .filter {
-                !searching ||
-                    it.name.contains(query, ignoreCase = true) ||
-                    it.id.contains(query, ignoreCase = true) ||
-                    it.description.contains(query, ignoreCase = true)
-            }.sortedWith(
-                when {
-                    actionFirst -> compareByDescending<ModuleEntry> { it.hasAction }.thenByDescending { it.id }
-                    enabledFirst -> compareByDescending<ModuleEntry> { it.enabled && !it.remove }
-                    else -> compareBy { it.id }
-                },
-            )
+    val pickZip =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+            viewModel.importUris(uris)
+        }
 
     MiuixPage(
         title = stringResource(R.string.module),
         modifier = modifier,
+        refreshing = state.loading && state.modules.isNotEmpty(),
+        onRefresh = viewModel::reload,
         actions = {
-            IconButton(onClick = onOpenRepo) {
-                Icon(MiuixIcons.Symbol.Store.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
-            }
-            IconButton(
-                onClick = {
-                    pickZip.launch(
-                        Intent(Intent.ACTION_GET_CONTENT).apply {
-                            type = "application/zip"
-                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        },
-                    )
-                },
-                modifier = Modifier.semantics { contentDescription = "" },
-            ) {
-                Icon(MiuixIcons.Symbol.Add.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+            MiuixBarButton(MiuixIcons.Symbol.Store.toImageVector(), stringResource(R.string.repo_title), onClick = onOpenRepo)
+            MiuixBarButton(MiuixIcons.Symbol.Add.toImageVector(), stringResource(R.string.module_install)) {
+                pickZip.launch("application/zip")
             }
             MiuixMenuButton(
                 icon = MiuixIcons.Symbol.Filter.toImageVector(),
                 contentDescription = stringResource(R.string.mochi_more),
-                tint = MiuixTheme.colorScheme.onSurface,
             ) { dismiss ->
                 GlassPopupItem(
                     text = stringResource(R.string.module_sort_action_first),
-                    selected = actionFirst,
+                    selected = state.actionFirst,
                     onClick = {
-                        actionFirst = !actionFirst
+                        viewModel.toggleActionFirst()
                         dismiss()
                     },
                 )
                 GlassPopupItem(
                     text = stringResource(R.string.module_sort_enabled_first),
-                    selected = enabledFirst,
+                    selected = state.enabledFirst,
                     onClick = {
-                        enabledFirst = !enabledFirst
+                        viewModel.toggleEnabledFirst()
                         dismiss()
                     },
                 )
@@ -242,127 +120,67 @@ fun MiuixModuleScreen(
         },
     ) {
         item(key = "search") {
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                label = stringResource(R.string.mochi_search_modules),
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-            )
+            MiuixSearch(state.query, stringResource(R.string.mochi_search_modules), viewModel::setQuery)
         }
         when {
-            loading && modules.isEmpty() -> {
-                item(key = "loading") { MiuixLoading() }
-            }
-
-            visible.isEmpty() -> {
+            state.loading && state.modules.isEmpty() -> item(key = "loading") { MiuixLoading() }
+            visible.isEmpty() ->
                 item(key = "empty") {
                     MiuixEmptyState(
                         title =
                             stringResource(
                                 when {
-                                    searching -> R.string.mochi_no_results
-                                    failed -> R.string.module_load_failed
+                                    state.failed -> R.string.module_load_failed
+                                    state.query.isNotBlank() -> R.string.mochi_no_results
                                     else -> R.string.module_empty
                                 },
                             ),
                         icon = MiuixIcons.Symbol.Store.toImageVector(),
                     )
-                }
-            }
-
-            else -> {
-                visible.forEach { module ->
-                    item(key = module.id) {
-                        MiuixModuleCard(
-                            module = module,
-                            updateAvailable = updates[module.id] != null,
-                            onToggle = {
-                                scope.launch {
-                                    if (ModuleStore.setEnabled(module.id, !module.enabled)) refreshKey++
-                                }
-                            },
-                            onOpenWebUi = {
-                                context.startActivity(WebUIActivity.intent(context, module.id))
-                            },
-                            onUpdate = {
-                                updates[module.id]?.let { beginUpdateConfirm(module, it) }
-                            },
-                            onUninstall = {
-                                scope.launch {
-                                    if (ModuleStore.uninstall(module.id)) refreshKey++
-                                }
-                            },
-                            onUndoUninstall = {
-                                scope.launch {
-                                    if (ModuleStore.undoUninstall(module.id)) refreshKey++
-                                }
-                            },
-                            onAction = {
-                                ModuleActionSession.start(module.id, module.name)
-                                onOpenAction(module.id)
-                            },
-                        )
+                    if (state.failed) {
+                        TextButton(text = stringResource(R.string.repo_retry), onClick = viewModel::reload, modifier = Modifier.fillMaxWidth())
                     }
                 }
-            }
+            else ->
+                items(visible, key = { "module-${it.id}" }, contentType = { "module" }) { module ->
+                    val update = state.updates[module.id]
+                    MiuixModuleCard(
+                        module = module,
+                        updateAvailable = update != null,
+                        onToggle = { viewModel.toggleEnabled(module) },
+                        onOpenWebUi = { context.startActivity(WebUIActivity.intent(context, module.id)) },
+                        onUpdate = { if (update != null) viewModel.confirmUpdate(module, update) },
+                        onUninstall = { viewModel.uninstall(module) },
+                        onUndoUninstall = { viewModel.undoUninstall(module) },
+                        onAction = { viewModel.runAction(module) },
+                    )
+                }
         }
     }
 
     MiuixImportDialogs(
-        phase = importPhase,
-        onDismiss = { importPhase = MiuixImportPhase.Idle },
-        onConfirm = { items -> beginInstall(items) },
+        phase = state.importPhase,
+        onDismiss = viewModel::dismissImport,
+        onConfirm = viewModel::beginInstall,
     )
     MiuixUpdateDialogs(
-        phase = updatePhase,
-        onDismiss = { updatePhase = MiuixUpdatePhase.Idle },
-        onConfirm = { module, info -> beginUpdateDownload(module, info) },
-        onCancelBusy = ::cancelUpdate,
+        phase = state.updatePhase,
+        onDismiss = viewModel::dismissUpdate,
+        onConfirm = viewModel::downloadUpdate,
+        onCancelBusy = viewModel::cancelUpdate,
     )
-}
-
-private sealed interface MiuixUpdatePhase {
-    data object Idle : MiuixUpdatePhase
-
-    data class Confirm(
-        val module: ModuleEntry,
-        val info: ModuleUpdateInfo,
-    ) : MiuixUpdatePhase
-
-    data class Downloading(
-        val module: ModuleEntry,
-        val progress: Float,
-    ) : MiuixUpdatePhase
-
-    data class Failed(
-        val message: String,
-    ) : MiuixUpdatePhase
-}
-
-private sealed interface MiuixImportPhase {
-    data object Idle : MiuixImportPhase
-
-    data class Confirm(
-        val items: List<StagedModule>,
-    ) : MiuixImportPhase
-
-    data class Failed(
-        val message: String,
-    ) : MiuixImportPhase
 }
 
 @Composable
 private fun MiuixUpdateDialogs(
-    phase: MiuixUpdatePhase,
+    phase: UpdatePhase,
     onDismiss: () -> Unit,
     onConfirm: (ModuleEntry, ModuleUpdateInfo) -> Unit,
     onCancelBusy: () -> Unit,
 ) {
     when (phase) {
-        MiuixUpdatePhase.Idle -> {}
-        is MiuixUpdatePhase.Confirm -> {
+        UpdatePhase.Idle -> {}
+        is UpdatePhase.Confirm -> {
             MiuixConfirmDialog(
                 visible = true,
                 title = stringResource(R.string.module_update_confirm_title, phase.module.name),
@@ -373,7 +191,7 @@ private fun MiuixUpdateDialogs(
             )
         }
 
-        is MiuixUpdatePhase.Downloading -> {
+        is UpdatePhase.Downloading -> {
             OverlayDialog(
                 show = true,
                 title = stringResource(R.string.repo_downloading, (phase.progress * 100).toInt()),
@@ -382,7 +200,7 @@ private fun MiuixUpdateDialogs(
             ) { MiuixLoading() }
         }
 
-        is MiuixUpdatePhase.Failed -> {
+        is UpdatePhase.Failed -> {
             MiuixConfirmDialog(
                 visible = true,
                 title = stringResource(R.string.module_update),
@@ -398,13 +216,13 @@ private fun MiuixUpdateDialogs(
 
 @Composable
 private fun MiuixImportDialogs(
-    phase: MiuixImportPhase,
+    phase: ImportPhase,
     onDismiss: () -> Unit,
     onConfirm: (List<StagedModule>) -> Unit,
 ) {
     when (phase) {
-        MiuixImportPhase.Idle -> {}
-        is MiuixImportPhase.Confirm -> {
+        ImportPhase.Idle -> {}
+        is ImportPhase.Confirm -> {
             MiuixConfirmDialog(
                 visible = true,
                 title = stringResource(R.string.module_install_title),
@@ -419,7 +237,7 @@ private fun MiuixImportDialogs(
             )
         }
 
-        is MiuixImportPhase.Failed -> {
+        is ImportPhase.Failed -> {
             MiuixConfirmDialog(
                 visible = true,
                 title = stringResource(R.string.module_install_result),
@@ -446,9 +264,9 @@ private fun MiuixModuleCard(
 ) {
     val cs = MiuixTheme.colorScheme
     var expanded by rememberSaveable(module.id) { mutableStateOf(false) }
-    Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    MiuixSection {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = module.name,
                     modifier = Modifier.weight(1f),
@@ -459,18 +277,21 @@ private fun MiuixModuleCard(
                 )
                 Spacer(Modifier.width(12.dp))
                 Switch(
+                    modifier = Modifier.semantics { contentDescription = module.name },
                     checked = module.enabled,
                     onCheckedChange = { if (it != module.enabled) onToggle() },
                     enabled = !module.remove,
                 )
             }
-            Row(
+            FlowRow(
                 modifier = Modifier.padding(top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (module.remove) {
                     MiuixChip(stringResource(R.string.uninstall), cs.errorContainer, cs.onErrorContainer)
+                } else if (module.onUpdate) {
+                    MiuixChip(stringResource(R.string.module_pending_reboot), cs.secondaryContainerVariant, cs.onSecondaryContainerVariant)
                 }
                 if (module.metaModule) MiuixChip("META")
                 if (module.version.isNotBlank()) MiuixChip(module.version)
@@ -481,11 +302,7 @@ private fun MiuixModuleCard(
             if (module.description.isNotBlank()) {
                 Text(
                     text = module.description,
-                    modifier =
-                        Modifier.padding(top = 10.dp).clickable(remember { MutableInteractionSource() }, indication = null) {
-                            expanded =
-                                !expanded
-                        },
+                    modifier = Modifier.clickable { expanded = !expanded }.padding(top = 10.dp),
                     style = MiuixTheme.textStyles.body2.copy(textDecoration = if (module.remove) TextDecoration.LineThrough else null),
                     color = cs.onSurfaceVariantSummary,
                     maxLines = if (expanded) Int.MAX_VALUE else 3,
@@ -497,20 +314,25 @@ private fun MiuixModuleCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val usable = module.enabled && !module.remove
-                if (usable && module.hasAction) {
-                    TextButton(text = stringResource(R.string.action), onClick = onAction)
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val usable = module.enabled && !module.remove
+                    if (usable && module.hasAction) {
+                        TextButton(text = stringResource(R.string.action), onClick = onAction)
+                    }
+                    if (usable && module.hasWebUi) {
+                        TextButton(text = stringResource(R.string.open), onClick = onOpenWebUi)
+                    }
+                    if (updateAvailable && !module.remove) {
+                        TextButton(text = stringResource(R.string.module_update), onClick = onUpdate)
+                    }
+                    if (module.remove) {
+                        TextButton(text = stringResource(R.string.undo), onClick = onUndoUninstall)
+                    }
                 }
-                if (usable && module.hasWebUi) {
-                    TextButton(text = stringResource(R.string.open), onClick = onOpenWebUi)
-                }
-                if (updateAvailable && !module.remove) {
-                    TextButton(text = stringResource(R.string.module_update), onClick = onUpdate)
-                }
-                if (module.remove) {
-                    TextButton(text = stringResource(R.string.undo), onClick = onUndoUninstall)
-                }
-                Spacer(Modifier.weight(1f))
                 if (!module.remove) {
                     val trashLabel = stringResource(R.string.uninstall)
                     IconButton(
