@@ -19,6 +19,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <zlib.h>
+#include <lz4.h>
 
 #include "Alloc.h"
 #include "7zCrc.h"
@@ -350,24 +351,33 @@ bool lz4_decode_block(const uint8_t *input, size_t input_size, std::vector<uint8
 	return true;
 }
 
+enum class RamdiskFormat { Raw, Gzip, Lz4Legacy, Lz4Lg, Lz4Frame };
+
+constexpr size_t kLegacyBlockSize = 8 * 1024 * 1024;
+
 bool decompress_lz4_legacy(const std::vector<uint8_t> &input, std::vector<uint8_t> *output,
-			   std::string *error)
+			   RamdiskFormat *format, std::string *error)
 {
+	*format = RamdiskFormat::Lz4Legacy;
 	size_t pos = sizeof(kLz4LegacyMagic);
 	while (range_ok(pos, 4, input.size())) {
 		const uint32_t compressed_size = read_le32(input.data() + pos);
 		pos += 4;
-		if (!range_ok(pos, compressed_size, input.size()))
-			break; // The legacy "LG" variant may end with a total-size trailer.
+		if (pos == input.size() && compressed_size == output->size()) {
+			*format = RamdiskFormat::Lz4Lg;
+			return true;
+		}
+		if (!compressed_size || !range_ok(pos, compressed_size, input.size()))
+			return fail(error, "invalid legacy LZ4 block length");
 		const size_t before = output->size();
 		if (!lz4_decode_block(input.data() + pos, compressed_size, output, kMaxExpandedSize,
 				      error))
 			return false;
-		if (output->size() - before > 8 * 1024 * 1024)
+		if (output->size() - before > kLegacyBlockSize)
 			return fail(error, "legacy LZ4 block exceeds 8 MiB");
 		pos += compressed_size;
 	}
-	return true;
+	return pos == input.size() || fail(error, "truncated legacy LZ4 block header");
 }
 
 bool decompress_lz4_frame(const std::vector<uint8_t> &input, std::vector<uint8_t> *output,
@@ -571,12 +581,12 @@ bool decompress_lzma(const std::vector<uint8_t> &input, std::vector<uint8_t> *ou
 }
 
 bool decompress_ramdisk(const std::vector<uint8_t> &input, std::vector<uint8_t> *output,
-			bool *was_gzip, std::string *error)
+			RamdiskFormat *format, std::string *error)
 {
-	*was_gzip = false;
+	*format = RamdiskFormat::Raw;
 	if (input.size() >= sizeof(kGzipMagic) &&
 	    std::memcmp(input.data(), kGzipMagic, sizeof(kGzipMagic)) == 0) {
-		*was_gzip = true;
+		*format = RamdiskFormat::Gzip;
 		return decompress_gzip(input, output, error);
 	}
 	if (input.size() >= sizeof(kXzMagic) &&
@@ -584,10 +594,12 @@ bool decompress_ramdisk(const std::vector<uint8_t> &input, std::vector<uint8_t> 
 		return decompress_xz(input, output, error);
 	if (input.size() >= sizeof(kLz4LegacyMagic) &&
 	    std::memcmp(input.data(), kLz4LegacyMagic, sizeof(kLz4LegacyMagic)) == 0)
-		return decompress_lz4_legacy(input, output, error);
+		return decompress_lz4_legacy(input, output, format, error);
 	if (input.size() >= sizeof(kLz4FrameMagic) &&
-	    std::memcmp(input.data(), kLz4FrameMagic, sizeof(kLz4FrameMagic)) == 0)
+	    std::memcmp(input.data(), kLz4FrameMagic, sizeof(kLz4FrameMagic)) == 0) {
+		*format = RamdiskFormat::Lz4Frame;
 		return decompress_lz4_frame(input, output, error);
+	}
 	if (input.size() >= 3 && std::memcmp(input.data(), "BZh", 3) == 0)
 		return fail(error, "bzip2 ramdisks are not supported");
 	if (input.size() >= 4 && std::memcmp(input.data(), "\x89LZO", 4) == 0)
@@ -599,6 +611,47 @@ bool decompress_ramdisk(const std::vector<uint8_t> &input, std::vector<uint8_t> 
 			return decompress_lzma(input, output, error);
 	}
 	*output = input;
+	return true;
+}
+
+bool compress_lz4(const std::vector<uint8_t> &input, RamdiskFormat format,
+		  std::vector<uint8_t> *output, std::string *error)
+{
+	const bool frame = format == RamdiskFormat::Lz4Frame;
+	const size_t block_size = frame ? 4 * 1024 * 1024 : kLegacyBlockSize;
+	if (frame) {
+		// Independent 4 MiB blocks, without optional checksums or dictionary.
+		output->assign(std::begin(kLz4FrameMagic), std::end(kLz4FrameMagic));
+		output->insert(output->end(), {0x60, 0x70});
+		output->push_back(static_cast<uint8_t>(xxh32(output->data() + 4, 2) >> 8));
+	} else {
+		output->assign(std::begin(kLz4LegacyMagic), std::end(kLz4LegacyMagic));
+	}
+	for (size_t pos = 0; pos < input.size(); pos += block_size) {
+		const int size = static_cast<int>(std::min(block_size, input.size() - pos));
+		const int capacity = LZ4_compressBound(size);
+		const size_t start = output->size();
+		output->resize(start + 4 + capacity);
+		auto *block = output->data() + start + 4;
+		const int written = LZ4_compress_default(
+			reinterpret_cast<const char *>(input.data() + pos),
+			reinterpret_cast<char *>(block), size, capacity);
+		if (!written)
+			return fail(error, "failed to compress LZ4 ramdisk");
+		if (frame && written >= size) {
+			write_le32(output->data() + start, 0x80000000U | size);
+			std::memcpy(block, input.data() + pos, size);
+			output->resize(start + 4 + size);
+		} else {
+			write_le32(output->data() + start, written);
+			output->resize(start + 4 + written);
+		}
+	}
+	if (frame || format == RamdiskFormat::Lz4Lg) {
+		const size_t end = output->size();
+		output->resize(end + 4);
+		write_le32(output->data() + end, frame ? 0 : static_cast<uint32_t>(input.size()));
+	}
 	return true;
 }
 
@@ -837,8 +890,8 @@ bool patch_init_boot(const char *image_path, const char *module_path, const char
 	std::vector<uint8_t> raw_ramdisk(image_data.begin() + ramdisk_start,
 					 image_data.begin() + ramdisk_start + ramdisk_size);
 	std::vector<uint8_t> decompressed;
-	bool was_gzip;
-	if (!decompress_ramdisk(raw_ramdisk, &decompressed, &was_gzip, error))
+	RamdiskFormat format;
+	if (!decompress_ramdisk(raw_ramdisk, &decompressed, &format, error))
 		return false;
 
 	CpioEntries entries;
@@ -856,11 +909,13 @@ bool patch_init_boot(const char *image_path, const char *module_path, const char
 		CpioEntry{kCpioRegular | 0644, 0, 0, 0, 0, {'1', '\n'}};
 	std::vector<uint8_t> packed = dump_cpio(entries);
 	std::vector<uint8_t> encoded;
-	if (was_gzip) {
+	if (format == RamdiskFormat::Gzip) {
 		if (!compress_gzip(packed, &encoded, error))
 			return false;
-	} else {
+	} else if (format == RamdiskFormat::Raw) {
 		encoded = std::move(packed);
+	} else if (!compress_lz4(packed, format, &encoded, error)) {
+		return false;
 	}
 	if (!patch_image(&image_data, encoded, error))
 		return false;
