@@ -1,6 +1,8 @@
 package me.aqnya.nekosu.ui.common
 
-import androidx.compose.material3.AlertDialog
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -14,7 +16,7 @@ internal fun InitBootInstallConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    MochiDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.installer_direct_confirm_title)) },
         text = {
