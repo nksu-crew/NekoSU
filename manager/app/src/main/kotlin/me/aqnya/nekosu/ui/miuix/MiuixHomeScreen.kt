@@ -146,14 +146,8 @@ private fun MiuixStatusCard(
         return
     }
 
-    val dynamic = MiuixTheme.isDynamicColor
-    val background =
-        when {
-            dynamic -> colors.secondaryContainerVariant
-            colors.background.luminance() < 0.5f -> Color(0xFF1A3825)
-            else -> Color(0xFFDFFAE4)
-        }
-    val foreground = if (dynamic) colors.onSecondaryContainerVariant else colors.onSurfaceContainer
+    val background = if (colors.background.luminance() < 0.5f) Color(0xFF1A3825) else Color(0xFFDFFAE4)
+    val foreground = colors.onSurfaceContainer
     Card(
         modifier = modifier,
         colors = CardDefaults.defaultColors(color = background, contentColor = foreground),
@@ -166,7 +160,7 @@ private fun MiuixStatusCard(
                 imageVector = Icons.Rounded.CheckCircleOutline,
                 contentDescription = stringResource(R.string.install),
                 modifier = Modifier.align(Alignment.BottomEnd).offset(27.dp, 31.dp).size(110.dp),
-                tint = if (dynamic) colors.primary.copy(alpha = 0.8f) else Color(0xFF36D167),
+                tint = Color(0xFF36D167),
             )
             Column(Modifier.padding(start = 16.dp, top = 14.dp, end = 78.dp, bottom = 10.dp)) {
                 Text(stringResource(R.string.home_status_active), color = foreground, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)

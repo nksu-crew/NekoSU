@@ -192,7 +192,6 @@
     <string name="miuix_profile">应用配置喵</string>
     <string name="miuix_module_version">版本喵：%1$s</string>
     <string name="miuix_uninstall_prompt">确定要卸载 %1$s 吗喵？</string>
-    <string name="miuix_colors">配色</string>
 
     <string name="mochi_more">更多喵</string>
     <string name="mochi_no_results">没有结果喵</string>

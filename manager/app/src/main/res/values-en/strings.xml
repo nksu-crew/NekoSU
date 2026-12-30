@@ -182,7 +182,6 @@
     <string name="miuix_profile">App profile</string>
     <string name="miuix_module_version">Version: %1$s</string>
     <string name="miuix_uninstall_prompt">Uninstall %1$s?</string>
-    <string name="miuix_colors">Colors</string>
 
     <string name="mochi_more">More</string>
     <string name="mochi_no_results">No results</string>
