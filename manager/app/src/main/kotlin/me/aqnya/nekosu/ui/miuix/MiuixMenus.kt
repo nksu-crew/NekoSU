@@ -15,14 +15,9 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
@@ -33,13 +28,8 @@ internal fun MiuixBarButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val content: @Composable () -> Unit = {
-        Icon(icon, label, Modifier.size(24.dp), tint = MiuixTheme.colorScheme.onSurface)
-    }
-    if (LocalMiuixBackdrop.current == null) {
-        IconButton(onClick = onClick, modifier = modifier, content = content)
-    } else {
-        GlassIconButton(onClick = onClick, modifier = modifier, content = content)
+    GlassIconButton(onClick = onClick, modifier = modifier) {
+        Icon(icon, label, Modifier.size(28.dp), tint = MiuixTheme.colorScheme.onSurface)
     }
 }
 
@@ -60,30 +50,20 @@ internal fun MiuixMenuButton(
             modifier = Modifier.onGloballyPositioned { bounds.value = it.boundsInWindow() },
             onClick = { open.value = true },
         )
-        if (backdrop == null) {
-            OverlayListPopup(
-                show = open.value,
-                alignment = PopupPositionProvider.Align.End,
-                onDismissRequest = dismiss,
-            ) {
-                ListPopupColumn { content(dismiss) }
-            }
-        } else {
-            PopupLayout(
-                visible = open,
-                enableWindowDim = false,
-                enableBackHandler = false,
-                enterTransition = EnterTransition.None,
-                exitTransition = ExitTransition.None,
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    GlassDropdownPopup(
-                        show = open.value,
-                        onDismissRequest = dismiss,
-                        anchorBounds = bounds.value,
-                        backdrop = backdrop,
-                    ) { content(dismiss) }
-                }
+        PopupLayout(
+            visible = open,
+            enableWindowDim = false,
+            enableBackHandler = false,
+            enterTransition = EnterTransition.None,
+            exitTransition = ExitTransition.None,
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                GlassDropdownPopup(
+                    show = open.value,
+                    onDismissRequest = dismiss,
+                    anchorBounds = bounds.value,
+                    backdrop = backdrop,
+                ) { content(dismiss) }
             }
         }
     }
@@ -99,24 +79,13 @@ internal fun MiuixDropdown(
     enabled: Boolean = true,
 ) {
     val backdrop = LocalMiuixBackdrop.current
-    if (backdrop == null) {
-        OverlayDropdownPreference(
-            title = title,
-            summary = summary,
-            items = items,
-            selectedIndex = selectedIndex,
-            enabled = enabled,
-            onSelectedIndexChange = onSelectedIndexChange,
-        )
-    } else {
-        GlassDropdownPreference(
-            title = title,
-            summary = summary,
-            items = items,
-            selectedIndex = selectedIndex,
-            enabled = enabled,
-            backdrop = backdrop,
-            onSelectedIndexChange = onSelectedIndexChange,
-        )
-    }
+    GlassDropdownPreference(
+        title = title,
+        summary = summary,
+        items = items,
+        selectedIndex = selectedIndex,
+        enabled = enabled,
+        backdrop = backdrop,
+        onSelectedIndexChange = onSelectedIndexChange,
+    )
 }

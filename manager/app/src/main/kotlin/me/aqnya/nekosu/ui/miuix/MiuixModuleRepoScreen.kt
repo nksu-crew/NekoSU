@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,6 +20,7 @@ import me.aqnya.nekosu.ui.mochi.shortVersion
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
@@ -47,7 +48,6 @@ fun MiuixModuleRepoScreen(
 ) {
     val viewModel = appViewModel<ModuleRepoViewModel>(key = "module-repo") { ModuleRepoViewModel(it, source) }
     val state by viewModel.state.collectAsState()
-    val modules = remember(state.catalog, state.query, state.sort) { state.modules }
 
     MiuixPage(
         title = stringResource(R.string.repo_title),
@@ -56,6 +56,7 @@ fun MiuixModuleRepoScreen(
         modifier = modifier,
         refreshing = state.loading && state.catalog != null,
         onRefresh = viewModel::reload,
+        searchLabel = stringResource(R.string.repo_search),
         actions = {
             MiuixMenuButton(
                 icon = MiuixIcons.Symbol.Sort1.toImageVector(),
@@ -73,10 +74,7 @@ fun MiuixModuleRepoScreen(
                 }
             }
         },
-    ) {
-        item(key = "search") {
-            MiuixSearch(state.query, stringResource(R.string.repo_search), viewModel::setQuery)
-        }
+    ) { query ->
         val current = state.catalog
         when {
             current == null && state.loading -> {
@@ -115,16 +113,19 @@ fun MiuixModuleRepoScreen(
                         )
                     }
                 }
+                val modules = state.copy(query = query.orEmpty()).modules
                 if (modules.isEmpty()) {
                     item(key = "empty") {
                         MiuixEmptyState(
-                            title = stringResource(if (state.searching) R.string.repo_no_results else R.string.repo_empty),
+                            title = stringResource(if (!query.isNullOrBlank()) R.string.repo_no_results else R.string.repo_empty),
                             icon = MiuixIcons.Symbol.Store.toImageVector(),
                         )
                     }
                 } else {
-                    miuixGroup(modules, key = { "repo-${it.id}" }) { module ->
-                        MiuixRepoRow(module, viewModel.iconDir) { onOpenModule(module) }
+                    items(modules, key = { "repo-${it.id}" }) { module ->
+                        Card(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            MiuixRepoRow(module, viewModel.iconDir) { onOpenModule(module) }
+                        }
                     }
                 }
             }

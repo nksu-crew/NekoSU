@@ -7,14 +7,14 @@ import me.aqnya.nekosu.ui.viewmodel.RebootViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Close2
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 fun MiuixRebootMenu() {
     val viewModel = appViewModel<RebootViewModel> { RebootViewModel(it) }
     MiuixMenuButton(
-        icon = MiuixIcons.Symbol.Refresh.toImageVector(),
+        icon = MiuixIcons.Symbol.Close2.toImageVector(),
         contentDescription = stringResource(R.string.reboot_menu_title),
     ) { dismiss ->
         viewModel.targets.forEachIndexed { index, target ->

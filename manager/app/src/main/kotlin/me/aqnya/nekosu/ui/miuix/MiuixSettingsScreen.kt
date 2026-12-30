@@ -41,7 +41,7 @@ fun MiuixSettingsScreen(
 
     MiuixPage(title = stringResource(R.string.settings)) {
         item(key = "general") {
-            MiuixSection(title = stringResource(R.string.settings_section_general)) {
+            MiuixSection {
                 MiuixDropdown(
                     title = stringResource(R.string.settings_language),
                     items = languageOptions,
@@ -73,7 +73,7 @@ fun MiuixSettingsScreen(
             }
         }
         item(key = "logs") {
-            MiuixSection(title = stringResource(R.string.miuix_logs)) {
+            MiuixSection {
                 ArrowPreference(
                     title = stringResource(R.string.save_log),
                     summary = stringResource(R.string.save_log_summary),
@@ -136,7 +136,7 @@ private fun MiuixKernelFeatures() {
     val state by viewModel.state.collectAsState()
 
     if (state.features.isEmpty()) return
-    MiuixSection(title = stringResource(R.string.miuix_features)) {
+    MiuixSection {
         state.features.forEach { feature ->
             SwitchPreference(
                 title = featureLabel(feature),

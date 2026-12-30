@@ -13,18 +13,21 @@ import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteViewModel
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupViewModel
 import me.aqnya.nekosu.ui.viewmodel.RepoModuleLookupState
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
+internal fun rememberMiuixBackdrop(): LayerBackdrop? =
+    if (LocalMiuixGlassEnabled.current) {
+        rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    } else {
+        null
+    }
+
+@Composable
 internal fun MiuixRouteGraph(params: RouteGraphParams) {
-    val backdrop =
-        if (LocalMiuixGlassEnabled.current) {
-            rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
-        } else {
-            null
-        }
-    CompositionLocalProvider(LocalMiuixBackdrop provides backdrop) {
+    CompositionLocalProvider(LocalMiuixBackdrop provides rememberMiuixBackdrop()) {
         MiuixDestination(params)
     }
 }
@@ -57,7 +60,9 @@ private fun MiuixDestination(params: RouteGraphParams) {
                         LaunchedEffect(Unit) { navigator.popTo(0) }
                     }
 
-                    is AppProfileRouteState.Loading -> MiuixLoading()
+                    is AppProfileRouteState.Loading -> {
+                        MiuixLoading()
+                    }
                 }
             }
         }
@@ -92,7 +97,9 @@ private fun MiuixDestination(params: RouteGraphParams) {
                         LaunchedEffect(Unit) { navigator.popTo(0) }
                     }
 
-                    is RepoModuleLookupState.Loading -> MiuixLoading()
+                    is RepoModuleLookupState.Loading -> {
+                        MiuixLoading()
+                    }
                 }
             }
         }

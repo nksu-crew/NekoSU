@@ -9,12 +9,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -24,13 +29,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,8 +47,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -58,10 +67,11 @@ import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
@@ -71,60 +81,66 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 internal val LocalMiuixGlassEnabled = compositionLocalOf { false }
 internal val LocalMiuixBackdrop = compositionLocalOf<LayerBackdrop?> { null }
-internal val LocalMiuixBottomBar = staticCompositionLocalOf<@Composable () -> Unit> { {} }
+internal val LocalMiuixBottomPadding = compositionLocalOf { 0.dp }
 
-internal fun miuixGlassSupported(): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isRuntimeShaderSupported()
+internal fun miuixGlassSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isRuntimeShaderSupported()
 
 @Composable
 internal fun MiuixPage(
     title: String,
     subtitle: String = "",
+    expandable: Boolean = true,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    navigationIcon: @Composable () -> Unit = {},
+    searchLabel: String? = null,
+    searchExpanded: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
+    floatingActionButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    bottomBar: @Composable () -> Unit = LocalMiuixBottomBar.current,
+    bottomBar: @Composable () -> Unit = { Spacer(Modifier.height(LocalMiuixBottomPadding.current)) },
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
-    content: LazyListScope.() -> Unit,
+    content: LazyListScope.(query: String?) -> Unit,
 ) {
     val behavior = MiuixScrollBehavior()
     val list = rememberLazyListState()
     val backdrop = LocalMiuixBackdrop.current
-    val navigation: @Composable () -> Unit = {
-        if (onBack != null) {
-            MiuixBarButton(MiuixIcons.Symbol.Back.toImageVector(), stringResource(R.string.miuix_back), onClick = onBack)
-        }
-    }
+    var searching by searchExpanded
     Scaffold(
         modifier = modifier,
         bottomBar = bottomBar,
+        floatingActionButton = { floatingActionButton?.invoke() },
         topBar = {
-            if (backdrop == null) {
-                TopAppBar(
-                    title = title,
-                    subtitle = subtitle,
-                    navigationIcon = navigation,
-                    actions = actions,
-                    scrollBehavior = behavior,
-                )
-            } else {
-                val scrolled by remember(list) { derivedStateOf { list.canScrollBackward } }
-                GlassTopAppBar(
-                    title = title,
-                    subtitle = subtitle,
-                    navigationIcon = navigation,
-                    actions = actions,
-                    scrollBehavior = behavior,
-                    backdrop = backdrop,
-                    progressiveBlur = true,
-                    isContentScrolled = scrolled,
-                    backgroundAlpha = { if (scrolled) 1f else 0f },
-                )
-            }
+            val scrolled by remember(list) { derivedStateOf { list.canScrollBackward } }
+            GlassTopAppBar(
+                title = title,
+                subtitle = subtitle,
+                expandable = expandable,
+                navigationIcon = {
+                    if (onBack != null) {
+                        MiuixBarButton(MiuixIcons.Symbol.Back.toImageVector(), stringResource(R.string.miuix_back), onClick = onBack)
+                    } else {
+                        navigationIcon()
+                    }
+                },
+                actions = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (searchLabel != null) {
+                            MiuixBarButton(MiuixIcons.Symbol.Search.toImageVector(), searchLabel) { searching = true }
+                        }
+                        actions()
+                    }
+                },
+                scrollBehavior = behavior,
+                backdrop = backdrop,
+                progressiveBlur = true,
+                isContentScrolled = scrolled,
+                backgroundAlpha = { if (scrolled) 1f else 0f },
+            )
         },
     ) { padding ->
         val direction = LocalLayoutDirection.current
@@ -135,16 +151,17 @@ internal fun MiuixPage(
                     Modifier
                         .widthIn(max = 760.dp)
                         .fillMaxSize()
+                        .scrollEndHaptic()
                         .then(if (onRefresh == null) Modifier.pageScroll(behavior) else Modifier),
                 contentPadding =
                     PaddingValues(
-                        start = padding.calculateStartPadding(direction) + 16.dp,
+                        start = padding.calculateStartPadding(direction) + 12.dp,
                         top = padding.calculateTopPadding(),
-                        end = padding.calculateEndPadding(direction) + 16.dp,
-                        bottom = padding.calculateBottomPadding() + 16.dp,
+                        end = padding.calculateEndPadding(direction) + 12.dp,
+                        bottom = padding.calculateBottomPadding() + if (floatingActionButton == null) 12.dp else 88.dp,
                     ),
                 overscrollEffect = null,
-                content = content,
+                content = { content(null) },
             )
         }
         Box(
@@ -168,6 +185,40 @@ internal fun MiuixPage(
                     content = body,
                 )
             }
+        }
+    }
+    if (searchLabel != null) {
+        val results = rememberLazyListState()
+        GlassSearchOverlay(
+            expanded = searching,
+            label = searchLabel,
+            onDismissRequest = { searching = false },
+            blurEnabled = backdrop != null,
+            scrollOffset = {
+                if (results.firstVisibleItemIndex > 0) Float.MAX_VALUE else results.firstVisibleItemScrollOffset.toFloat()
+            },
+        ) { query ->
+            LaunchedEffect(query) { results.scrollToItem(0) }
+            val bars = WindowInsets.systemBars.asPaddingValues()
+            val direction = LocalLayoutDirection.current
+            LazyColumn(
+                state = results,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize()
+                        .scrollEndHaptic(),
+                contentPadding =
+                    PaddingValues(
+                        start = bars.calculateStartPadding(direction) + 12.dp,
+                        top =
+                            bars.calculateTopPadding() + GlassSearchOverlayDefaults.BarHeight +
+                                GlassSearchOverlayDefaults.VerticalPadding * 2,
+                        end = bars.calculateEndPadding(direction) + 12.dp,
+                        bottom = bars.calculateBottomPadding() + 12.dp,
+                    ),
+            ) { content(query) }
         }
     }
 }
@@ -271,13 +322,15 @@ internal fun <T> LazyListScope.miuixGroup(
 @Composable
 internal fun MiuixChip(
     text: String,
-    containerColor: Color = MiuixTheme.colorScheme.surfaceContainerHigh,
-    contentColor: Color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+    containerColor: Color = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+    contentColor: Color = MiuixTheme.colorScheme.onSecondaryContainer,
 ) {
     Text(
         text = text,
-        modifier = Modifier.background(containerColor, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-        style = MiuixTheme.textStyles.footnote1,
+        modifier = Modifier.background(containerColor, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp),
+        fontSize = 9.sp,
+        fontWeight = FontWeight(750),
+        softWrap = false,
         color = contentColor,
         maxLines = 1,
     )

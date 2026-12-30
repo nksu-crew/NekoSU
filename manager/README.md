@@ -41,6 +41,14 @@ setup. The manager's bootstrap installer runs the same `install` command. The
 kernel redirects `/system/bin/su` there directly. `libresetprop.so` is installed
 as `/data/adb/nksu/bin/resetprop` by `ncore install`.
 
+## MIUIX interface
+
+The MIUIX navigation, home, superuser, module and settings screens were adapted
+from the [KernelSU manager by weishu and contributors](https://github.com/tiann/KernelSU/tree/747fc27a73651f152578496f953ee0efb6787919/manager/app/src/main/java/me/weishu/kernelsu/ui)
+under the [GNU GPL v3](https://github.com/tiann/KernelSU/blob/747fc27a73651f152578496f953ee0efb6787919/LICENSE).
+The NekoSU adaptation uses this manager's view models, installation flow,
+project links and MIUIX search overlay.
+
 ## Manager identity
 
 The kernel checks the APK signing certificate against `NKSU_MANAGER_CERTHASH`

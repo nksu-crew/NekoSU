@@ -67,18 +67,23 @@ fun MiuixLogScreen(
         viewModel.results.collect { result ->
             val message =
                 when (result) {
-                    is LogSaveResult.Success -> context.getString(R.string.log_screen_saved, result.path)
-                    is LogSaveResult.Failure ->
+                    is LogSaveResult.Success -> {
+                        context.getString(R.string.log_screen_saved, result.path)
+                    }
+
+                    is LogSaveResult.Failure -> {
                         context.getString(
                             R.string.log_screen_save_failed,
                             result.message ?: context.getString(R.string.log_screen_unknown_error),
                         )
+                    }
                 }
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
     MiuixPage(
+        expandable = false,
         title = title,
         modifier = modifier,
         onBack = if (running) null else onExit,

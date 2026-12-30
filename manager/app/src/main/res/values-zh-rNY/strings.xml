@@ -189,8 +189,9 @@
     <string name="miuix_pull">下拉刷新喵</string>
     <string name="miuix_release">松开刷新喵</string>
     <string name="miuix_refreshing">正在刷新喵…</string>
-    <string name="miuix_features">内核功能</string>
-    <string name="miuix_logs">日志</string>
+    <string name="miuix_profile">应用配置喵</string>
+    <string name="miuix_module_version">版本喵：%1$s</string>
+    <string name="miuix_uninstall_prompt">确定要卸载 %1$s 吗喵？</string>
     <string name="miuix_colors">配色</string>
 
     <string name="mochi_more">更多喵</string>

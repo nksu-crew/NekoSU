@@ -1,8 +1,11 @@
 package me.aqnya.nekosu.ui.miuix
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,9 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.SuCapabilities
@@ -31,6 +35,7 @@ import me.aqnya.nekosu.data.isValidSelinuxContext
 import me.aqnya.nekosu.ui.viewmodel.AppProfileViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -57,8 +62,7 @@ fun MiuixAppProfileScreen(
     fun update(next: SuProfile) = viewModel.save(next)
 
     MiuixPage(
-        title = group.title,
-        subtitle = if (group.shared) stringResource(R.string.group_shared_uid, group.uid) else group.primary.packageName,
+        title = stringResource(R.string.miuix_profile),
         onBack = onBack,
     ) {
         item(key = "header") { MiuixProfileHeader(group) }
@@ -82,7 +86,7 @@ fun MiuixAppProfileScreen(
         }
 
         item(key = "access") {
-            MiuixSection(title = stringResource(R.string.profile_section_access)) {
+            MiuixSection {
                 SwitchPreference(
                     title = stringResource(R.string.profile_allow_su),
                     summary = stringResource(R.string.profile_allow_su_summary),
@@ -162,30 +166,32 @@ fun MiuixAppProfileScreen(
 @Composable
 private fun MiuixProfileHeader(group: AppGroup) {
     val app = group.primary
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        insideMargin = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        MiuixAppIcon(app.packageName, app.label, 64.dp)
-        Text(
-            text = group.title,
-            style = MiuixTheme.textStyles.title2,
-            color = MiuixTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        val meta =
-            buildList {
-                add("UID ${group.uid}")
-                if (group.userId != 0) add("USER ${group.userId}")
-                if (group.shared) add(stringResource(R.string.group_contains_apps, group.apps.size))
-            }.joinToString(" · ")
-        Text(
-            text = meta,
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            textAlign = TextAlign.Center,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MiuixAppIcon(app.packageName, app.label, 64.dp)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(group.title, modifier = Modifier.basicMarquee(), fontWeight = FontWeight(550), maxLines = 1, softWrap = false)
+                Text(
+                    text = if (group.shared) stringResource(R.string.group_contains_apps, group.apps.size) else app.packageName,
+                    modifier = Modifier.basicMarquee(),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = if (group.shared) stringResource(R.string.group_shared_uid, group.uid) else "UID ${group.uid}",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            if (group.userId != 0) MiuixChip("USER ${group.userId}")
+        }
     }
 }
 
