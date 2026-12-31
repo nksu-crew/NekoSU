@@ -22,9 +22,9 @@ NekoSU's Android manager and userspace runtime.
 The manager is a Gradle project rooted at `manager/`. `./gradlew :app:assembleRelease`
 runs the CMake native build through AGP's
 `externalNativeBuild`, signs the kernel-verified native payloads and packages the
-APK. Kernel control-channel ioctls are implemented in Kotlin through
-`ioctl-kmp`; root file reads run in Kotlin on a dedicated JNA thread that calls
-`setresuid`. Profile/feature persistence lives in the kernel.
+APK. Kernel control-channel ioctls and syscalls are implemented in Kotlin
+through `ioctl-kmp`; root file reads run in Kotlin on a dedicated thread that
+calls `setresuid` through it. Profile/feature persistence lives in the kernel.
 
 The C++ `ncore` runtime and init_boot patcher are part of the Gradle build; Bazel
 exposes wrapper targets that delegate to Gradle:

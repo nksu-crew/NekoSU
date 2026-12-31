@@ -20,7 +20,6 @@
 -keep class com.sun.jna.** { *; }
 -keep class dev.ioctl.** { *; }
 -keep interface dev.ioctl.** { *; }
--keep interface me.aqnya.nekosu.neko.NekoLibC { *; }
 
 # JNA 的 AWT 辅助类在 Android 上不可用，且实际不会调用。
 -dontwarn java.awt.**

@@ -3,7 +3,6 @@ package me.aqnya.nekosu.neko
 import android.system.Os
 import android.util.Log
 import com.sun.jna.Memory
-import com.sun.jna.NativeLong
 import com.sun.jna.Pointer
 import dev.ioctl.Errno
 import dev.ioctl.Ioctl
@@ -165,8 +164,7 @@ object NekoIoctl {
         return runCatching {
             synchronized(fdLock) {
                 if (cachedFd >= 0) return@synchronized cachedFd
-                val zero = NativeLong(0)
-                nekoLibC.prctl(PRCTL_GET_CTL_FD, zero, zero, zero, zero)
+                NekoSyscall.prctl(PRCTL_GET_CTL_FD)
                 val fd = findControlFd()
                 if (fd >= 0) cachedFd = fd
                 fd
