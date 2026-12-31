@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.MenuBook
 import androidx.compose.material.icons.twotone.CheckCircle
 import androidx.compose.material.icons.twotone.Error
 import androidx.compose.material.icons.twotone.Extension
 import androidx.compose.material.icons.twotone.Favorite
-import androidx.compose.material.icons.twotone.MenuBook
 import androidx.compose.material.icons.twotone.RemoveCircle
 import androidx.compose.material.icons.twotone.Security
 import androidx.compose.material3.CircularProgressIndicator
@@ -118,7 +118,7 @@ fun HomeScreen(
                     onClick = { showSponsorNotice = true },
                 )
                 SupportCard(
-                    icon = Icons.TwoTone.MenuBook,
+                    icon = Icons.AutoMirrored.TwoTone.MenuBook,
                     title = stringResource(R.string.home_learn_nekosu),
                     summary = stringResource(R.string.mochi_home_learn_short),
                     modifier = Modifier.weight(1f),

@@ -5,10 +5,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.ViewList
 import androidx.compose.material.icons.twotone.AttachFile
 import androidx.compose.material.icons.twotone.Image
 import androidx.compose.material.icons.twotone.Memory
-import androidx.compose.material.icons.twotone.ViewList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -103,7 +103,7 @@ fun InitBootInstallScreen(
                             options = installMethodNames,
                             selectedIndex = state.selectedMethodIndex,
                             onSelect = viewModel::selectMethod,
-                            icon = Icons.TwoTone.ViewList,
+                            icon = Icons.AutoMirrored.TwoTone.ViewList,
                         )
                     }
                 }
@@ -114,7 +114,7 @@ fun InitBootInstallScreen(
                             options = targetSlotNames,
                             selectedIndex = if (state.targetInactive) 1 else 0,
                             onSelect = { viewModel.selectTargetInactive(it == 1) },
-                            icon = Icons.TwoTone.ViewList,
+                            icon = Icons.AutoMirrored.TwoTone.ViewList,
                         )
                     }
                 }
