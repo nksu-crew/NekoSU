@@ -30,6 +30,14 @@ u32 nksu_current_sid(void);
 struct task_security_struct;
 struct task_security_struct *nksu_cred_security(const struct cred *cred);
 
+/* SELinux inode/superblock blobs, resolved through selinux_blob_sizes. */
+struct inode;
+struct super_block;
+struct inode_security_struct;
+struct superblock_security_struct;
+struct inode_security_struct *nksu_inode_security(const struct inode *inode);
+struct superblock_security_struct *nksu_selinux_superblock(const struct super_block *sb);
+
 /*
  * Borrow a cred switched to the nksu domain (which the policy makes
  * unconfined) with the full capability set, for kernel code that must reach

@@ -9,7 +9,10 @@
  *   - /sys/fs/selinux/policy returns the serialised clean policy,
  *   - /sys/fs/selinux/status serves a normalized snapshot of the clean boot,
  *   - writes of /proc/self/attr/current (LSM setprocattr) resolve the context
- *     against the clean policy before the normal live permission checks.
+ *     against the clean policy before the normal live permission checks,
+ *   - writes of the security.selinux xattr (LSM inode_setxattr) validate the
+ *     context against the clean policy after the stock ownership and
+ *     RELABELFROM checks.
  *
  * The feature is toggled with IOC_FEATURE_SET and persisted by the manager
  * feature registry.  All hooks are patches to kernel function slots and can
@@ -20,6 +23,7 @@
 #include "guards.h"
 
 #include <linux/cred.h>
+#include <linux/dcache.h>
 #include <linux/err.h>
 #include <linux/errno.h>
 #include <linux/fs.h>
@@ -38,6 +42,7 @@
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/vmalloc.h>
+#include <linux/xattr.h>
 
 #include "security.h"
 #include "ss/conditional.h"
@@ -743,6 +748,101 @@ call_orig:
 	return nksu_call_setprocattr_orig(NKSU_SETPROC_ARGS);
 }
 
+/* ---- inode_setxattr LSM hook ---- */
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+typedef int (*nksu_inode_setxattr_fn)(struct mnt_idmap *idmap, struct dentry *dentry,
+				      const char *name, const void *value, size_t size,
+				      int flags);
+#define NKSU_SETXATTR_PARAMS                                                              \
+	struct mnt_idmap *idmap, struct dentry *dentry, const char *name,                 \
+		const void *value, size_t size, int flags
+#define NKSU_SETXATTR_ARGS idmap, dentry, name, value, size, flags
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+typedef int (*nksu_inode_setxattr_fn)(struct user_namespace *mnt_userns, struct dentry *dentry,
+				      const char *name, const void *value, size_t size,
+				      int flags);
+#define NKSU_SETXATTR_PARAMS                                                              \
+	struct user_namespace *mnt_userns, struct dentry *dentry, const char *name,       \
+		const void *value, size_t size, int flags
+#define NKSU_SETXATTR_ARGS mnt_userns, dentry, name, value, size, flags
+#else
+typedef int (*nksu_inode_setxattr_fn)(struct dentry *dentry, const char *name,
+				      const void *value, size_t size, int flags);
+#define NKSU_SETXATTR_PARAMS                                                              \
+	struct dentry *dentry, const char *name, const void *value, size_t size, int flags
+#define NKSU_SETXATTR_ARGS dentry, name, value, size, flags
+#endif
+
+static int nksu_inode_setxattr(NKSU_SETXATTR_PARAMS);
+
+static struct nksu_lsm_hook nksu_inode_setxattr_hook =
+	NKSU_LSM_HOOK_INIT(inode_setxattr, "selinux_inode_setxattr", nksu_inode_setxattr);
+
+NKSU_NOCFI_FN(int, nksu_call_inode_setxattr_orig, (NKSU_SETXATTR_PARAMS),
+	      (((nksu_inode_setxattr_fn)nksu_inode_setxattr_hook.original)(NKSU_SETXATTR_ARGS)))
+
+static int nksu_inode_setxattr(NKSU_SETXATTR_PARAMS)
+{
+	struct inode_security_struct *isec;
+	struct superblock_security_struct *sbsec;
+	struct common_audit_data ad;
+	struct inode *inode;
+	u32 clean_sid = 0;
+	int error;
+
+	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
+		goto call_orig;
+	if (strcmp(name, XATTR_NAME_SELINUX))
+		goto call_orig;
+	if (!value || !size)
+		goto call_orig;
+
+	inode = d_backing_inode(dentry);
+	if (!inode)
+		goto call_orig;
+
+	sbsec = nksu_selinux_superblock(inode->i_sb);
+	if (IS_ERR(sbsec))
+		goto call_orig;
+	if (!(sbsec->flags & SBLABEL_MNT))
+		return -EOPNOTSUPP;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+	if (!inode_owner_or_capable(idmap, inode))
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+	if (!inode_owner_or_capable(mnt_userns, inode))
+#else
+	if (!inode_owner_or_capable(inode))
+#endif
+		return -EPERM;
+
+	isec = nksu_inode_security(inode);
+	if (IS_ERR_OR_NULL(isec))
+		goto call_orig;
+	if (READ_ONCE(isec->initialized) != LABEL_INITIALIZED)
+		goto call_orig;
+
+	ad.type = LSM_AUDIT_DATA_DENTRY;
+	ad.u.dentry = dentry;
+	error = NKSU_AVC_HAS_PERM(nksu_current_sid(), isec->sid, isec->sclass,
+				  FILE__RELABELFROM, &ad);
+	if (error)
+		return error;
+
+	/*
+	 * Stock converts the context only after the checks above; replacing the
+	 * conversion with the clean policy makes hidden types fail like unknown
+	 * types without changing any earlier error.
+	 */
+	error = nksu_clean_context_to_sid(value, size, &clean_sid);
+	if (error)
+		return error;
+
+call_orig:
+	return nksu_call_inode_setxattr_orig(NKSU_SETXATTR_ARGS);
+}
+
 /* ---- hook installation and teardown ---- */
 
 static int nksu_hide_unhook(void)
@@ -816,6 +916,11 @@ static int nksu_hide_unhook(void)
 		}
 	}
 
+	nksu_lsm_unhook(&nksu_inode_setxattr_hook);
+	if (nksu_inode_setxattr_hook.entry) {
+		pr_err("restore inode_setxattr hook failed\n");
+		ret = ret ? ret : -EIO;
+	}
 	nksu_lsm_unhook(&nksu_setprocattr_hook);
 	if (nksu_setprocattr_hook.entry) {
 		pr_err("restore setprocattr hook failed\n");
@@ -974,12 +1079,15 @@ static int nksu_hide_enable(void)
 	}
 
 	/*
-	 * The setprocattr hook is best-effort: context/access/policy/status
-	 * hiding above is the core of the feature.
+	 * The LSM hooks are best-effort: context/access/policy/status hiding
+	 * above is the core of the feature.
 	 */
 	ret = nksu_lsm_hook(&nksu_setprocattr_hook);
 	if (ret)
 		pr_warn("setprocattr hook not installed: %d\n", ret);
+	ret = nksu_lsm_hook(&nksu_inode_setxattr_hook);
+	if (ret)
+		pr_warn("inode_setxattr hook not installed: %d\n", ret);
 
 	nksu_fake_status_prepare();
 	pr_info("SELinux hiding enabled\n");

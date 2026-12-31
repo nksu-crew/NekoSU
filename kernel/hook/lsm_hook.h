@@ -8,10 +8,10 @@
 /*
  * Runtime patching of an existing LSM hook slot.
  *
- * Ported from KernelSU's hook/lsm_hook.c.  The SELinux hiding feature needs to
- * intercept security_setprocattr()'s SELinux implementation, which the kernel
+ * Ported from KernelSU's hook/lsm_hook.c.  The SELinux hiding feature uses it
+ * for security_setprocattr() and security_inode_setxattr(), which the kernel
  * reaches through the LSM hook table rather than the syscall table, so the
- * syscall dispatcher cannot see it.  There is no exported API to register an
+ * syscall dispatcher cannot see them.  There is no exported API to register an
  * out-of-tree LSM, so we find the security_hook_list entry whose handler is
  * `target_name` and overwrite just that slot, keeping the original aside.
  *

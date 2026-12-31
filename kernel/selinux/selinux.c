@@ -90,6 +90,9 @@ bool getenforce(void)
 static bool nksu_blob_sizes_resolved;
 static u32 nksu_lbs_cred_off;
 static u32 nksu_lbs_inode_off;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+static u32 nksu_lbs_superblock_off;
+#endif
 
 static int nksu_blob_sizes_resolve(void)
 {
@@ -97,8 +100,14 @@ static int nksu_blob_sizes_resolve(void)
 	struct nksu_btf_field fields[] = {
 		{ .name = "lbs_cred", .kind = BTF_KIND_INT, .size = sizeof(int) },
 		{ .name = "lbs_inode", .kind = BTF_KIND_INT, .size = sizeof(int) },
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+		{ .name = "lbs_superblock", .kind = BTF_KIND_INT, .size = sizeof(int) },
+#endif
 	};
 	u32 cred_off, inode_off;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+	u32 superblock_off;
+#endif
 	int ret;
 
 	if (READ_ONCE(nksu_blob_sizes_resolved))
@@ -115,9 +124,15 @@ static int nksu_blob_sizes_resolve(void)
 		pr_warn("cannot look up lsm_blob_sizes in BTF: %d, using header layout\n", ret);
 		cred_off = blobs->lbs_cred;
 		inode_off = blobs->lbs_inode;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+		superblock_off = blobs->lbs_superblock;
+#endif
 	} else {
 		cred_off = *(const int *)((const char *)blobs + fields[0].offset);
 		inode_off = *(const int *)((const char *)blobs + fields[1].offset);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+		superblock_off = *(const int *)((const char *)blobs + fields[2].offset);
+#endif
 	}
 
 	/* The core assigns small, naturally aligned offsets. */
@@ -125,9 +140,18 @@ static int nksu_blob_sizes_resolve(void)
 		pr_err("implausible LSM blob offsets (cred=%u, inode=%u)\n", cred_off, inode_off);
 		return -EINVAL;
 	}
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+	if (superblock_off > 4096 || (superblock_off & 3)) {
+		pr_err("implausible superblock LSM blob offset %u\n", superblock_off);
+		return -EINVAL;
+	}
+#endif
 
 	nksu_lbs_cred_off = cred_off;
 	nksu_lbs_inode_off = inode_off;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+	nksu_lbs_superblock_off = superblock_off;
+#endif
 	WRITE_ONCE(nksu_blob_sizes_resolved, true);
 
 	if (ret)
@@ -147,8 +171,10 @@ struct task_security_struct *nksu_cred_security(const struct cred *cred)
 	return (struct task_security_struct *)((char *)cred->security + nksu_lbs_cred_off);
 }
 
-static struct inode_security_struct *nksu_inode_security(const struct inode *inode)
+struct inode_security_struct *nksu_inode_security(const struct inode *inode)
 {
+	if (unlikely(!inode->i_security))
+		return ERR_PTR(-EINVAL);
 	if (unlikely(!READ_ONCE(nksu_blob_sizes_resolved)))
 		return ERR_PTR(-EAGAIN);
 
@@ -160,11 +186,28 @@ struct task_security_struct *nksu_cred_security(const struct cred *cred)
 	return (struct task_security_struct *)cred->security;
 }
 
-static struct inode_security_struct *nksu_inode_security(const struct inode *inode)
+struct inode_security_struct *nksu_inode_security(const struct inode *inode)
 {
+	if (unlikely(!inode->i_security))
+		return ERR_PTR(-EINVAL);
+
 	return (struct inode_security_struct *)inode->i_security;
 }
 #endif
+
+struct superblock_security_struct *nksu_selinux_superblock(const struct super_block *sb)
+{
+	if (unlikely(!sb || !sb->s_security))
+		return ERR_PTR(-EINVAL);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+	if (unlikely(!READ_ONCE(nksu_blob_sizes_resolved)))
+		return ERR_PTR(-EAGAIN);
+	return (struct superblock_security_struct *)((char *)sb->s_security +
+						     nksu_lbs_superblock_off);
+#else
+	return (struct superblock_security_struct *)sb->s_security;
+#endif
+}
 
 u32 nksu_current_sid(void)
 {
