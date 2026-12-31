@@ -23,7 +23,6 @@
 #include "manager/manager.h"
 #include "ncore/bootstrap.h"
 #include "ncore/daemon.h"
-#include "ncore/shutdown.h"
 #include "mount/umount.h"
 #include "privilege/profile.h"
 #include "selinux/hide.h"
