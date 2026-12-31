@@ -498,13 +498,13 @@ void nksu_path_exit(void)
 }
 
 /*
- * Root from native code, without spawning `su`.
+ * Root from an authorized app thread, without spawning `su`.
  *
- * An authorized app may ask the kernel for root directly from native
- * code.  Only setresuid() is usable for that: Android's app seccomp policy
+ * An authorized app may ask the kernel for root directly from its own
+ * threads.  Only setresuid() is usable for that: Android's app seccomp policy
  * allows setresuid(2) but kills the process with SIGSYS on setuid(2) /
- * setreuid(2), and all callers go through setresuid (see the JNI readFile
- * bridge in manager/app/src/main/cpp/jni/src/root_file.cpp).
+ * setreuid(2), and all callers go through setresuid (see the Kotlin root file
+ * reader in manager/app/src/main/kotlin/me/aqnya/nekosu/neko/NekoRootFile.kt).
  *
  * When the call targets root, escalate from the profile just before the real
  * syscall runs; the caller is root by then, so the original call succeeds

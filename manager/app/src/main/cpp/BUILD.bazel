@@ -15,13 +15,6 @@ filegroup(
 )
 
 neko_gradle_artifact(
-    name = "libneko.so",
-    bundle = "//manager/app:nekosu_release",
-    group = "libneko_so",
-    visibility = ["//visibility:public"],
-)
-
-neko_gradle_artifact(
     name = "libinit.so",
     bundle = "//manager/app:nekosu_release",
     group = "libinit_so",

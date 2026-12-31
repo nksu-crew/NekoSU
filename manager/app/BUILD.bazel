@@ -33,7 +33,6 @@ neko_gradle_build(
     ],
     outputs = [
         "nekosu_release.apk=app/build/outputs/apk/release/app-release.apk|app/build/outputs/apk/release/app-release-unsigned.apk",
-        "libneko.so=app/build/generated/nekosu-native/release/arm64-v8a/libneko.so",
         "libinit.so=app/build/generated/nekosu-native/release/arm64-v8a/libinit.so",
         "libncore.so=app/build/generated/nekosu-native/release/arm64-v8a/libncore.so",
         "libsu.so=app/build/generated/nekosu-native/release/arm64-v8a/libsu.so",

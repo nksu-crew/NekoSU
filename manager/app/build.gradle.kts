@@ -259,7 +259,6 @@ android {
                     "**/libncore.so",
                     "**/libsu.so",
                     "**/libresetprop.so",
-                    "**/libneko.so",
                     "**/libinit.so",
                 )
         }

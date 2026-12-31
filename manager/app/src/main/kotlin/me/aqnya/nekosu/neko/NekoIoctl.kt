@@ -2,9 +2,7 @@ package me.aqnya.nekosu.neko
 
 import android.system.Os
 import android.util.Log
-import com.sun.jna.Library
 import com.sun.jna.Memory
-import com.sun.jna.Native
 import com.sun.jna.NativeLong
 import com.sun.jna.Pointer
 import dev.ioctl.Errno
@@ -42,18 +40,6 @@ object NekoIoctl {
     private val IOC_FEATURE_LIST = IoctlRequest.ior(IOC_MAGIC, 15, FEATURE_TEXT_MAX)
     private val IOC_FEATURE_GET = IoctlRequest.iowr(IOC_MAGIC, 16, UAPI_FEATURE_SIZE)
     private val IOC_FEATURE_SET = IoctlRequest.iow(IOC_MAGIC, 17, UAPI_FEATURE_SIZE)
-
-    private interface LibC : Library {
-        fun prctl(
-            option: Int,
-            arg2: NativeLong,
-            arg3: NativeLong,
-            arg4: NativeLong,
-            arg5: NativeLong,
-        ): Int
-    }
-
-    private val libc: LibC by lazy { Native.load("c", LibC::class.java) }
 
     @Volatile
     private var cachedFd = -1
@@ -180,7 +166,7 @@ object NekoIoctl {
             synchronized(fdLock) {
                 if (cachedFd >= 0) return@synchronized cachedFd
                 val zero = NativeLong(0)
-                libc.prctl(PRCTL_GET_CTL_FD, zero, zero, zero, zero)
+                nekoLibC.prctl(PRCTL_GET_CTL_FD, zero, zero, zero, zero)
                 val fd = findControlFd()
                 if (fd >= 0) cachedFd = fd
                 fd

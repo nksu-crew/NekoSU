@@ -1,7 +1,7 @@
 package me.aqnya.nekosu.ui.webui
 
 import android.util.Log
-import me.aqnya.nekosu.neko.NekoNative
+import me.aqnya.nekosu.neko.NekoRootFile
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
@@ -76,7 +76,7 @@ internal object WebShell {
         }
     }
 
-    fun readFileBytes(path: String): ByteArray? = NekoNative.readRootFile(path)
+    fun readFileBytes(path: String): ByteArray? = NekoRootFile.read(path)
 
     private fun start(
         args: List<String>,

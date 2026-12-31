@@ -50,9 +50,9 @@ so the manager can still be authenticated by signing certificate and shared
 UID.
 
 The userspace binaries are built by the manager's CMake project: the C++
-runtime `libncore.so` (including the init_boot patcher), the JNI bridge
-`libneko.so`, the init wrapper `libinit.so`, the standalone `su` executable
-`libsu.so` and the standalone `resetprop` executable `libresetprop.so`.
+runtime `libncore.so` (including the init_boot patcher), the init wrapper
+`libinit.so`, the standalone `su` executable `libsu.so` and the standalone
+`resetprop` executable `libresetprop.so`.
 `libncore.so`, `libsu.so` and `libresetprop.so` are stripped at link time and
 signed after linking by `tools/signing/sign_binary.sh`, which appends the
 RSA-4096/SHA-256 signature verified by the kernel. AGP is configured to keep
