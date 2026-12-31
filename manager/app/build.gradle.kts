@@ -279,7 +279,6 @@ dependencies {
     implementation(libs.material.kolor)
     implementation(libs.ioctl.kmp)
 
-    implementation(libs.jna)
     implementation(libs.mochi.compose)
     implementation(libs.mochi.icons) {
         // mochi-icons 0.7.0 declares a dependency on mochi-compose 0.7.0; keep

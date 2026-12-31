@@ -14,8 +14,7 @@ materialIcons = "1.7.8"
 materialKolor = "6.1.0"
 webkit = "1.18.0"
 ktlint = "15.0.1"
-ioctlKmp = "v1.0.2"
-jna = "5.19.1"
+ioctlKmp = "v1.0.3"
 mochiCompose = "e279503"
 mochiIcons = "0.7.0"
 coui = "2.3.0"
@@ -49,7 +48,6 @@ androidx-compose-material-icons-core = { group = "androidx.compose.material", na
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIcons" }
 material-kolor = { group = "com.materialkolor", name = "material-color-utilities", version.ref = "materialKolor" }
 ioctl-kmp = { module = "com.github.aqnya.ioctl-kmp:ioctl", version.ref = "ioctlKmp" }
-jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 mochi-compose = { module = "com.github.nksu-crew.mochi-compose:mochi-compose", version.ref = "mochiCompose" }
 mochi-icons = { module = "com.github.nksu-crew.mochi-compose:mochi-icons", version.ref = "mochiIcons" }
 coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur-android", version.ref = "coui" }

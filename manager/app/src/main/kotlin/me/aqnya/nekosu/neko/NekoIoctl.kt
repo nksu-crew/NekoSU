@@ -2,11 +2,10 @@ package me.aqnya.nekosu.neko
 
 import android.system.Os
 import android.util.Log
-import com.sun.jna.Memory
-import com.sun.jna.Pointer
 import dev.ioctl.Errno
 import dev.ioctl.Ioctl
 import dev.ioctl.IoctlRequest
+import dev.ioctl.NativeMemory
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -79,12 +78,12 @@ object NekoIoctl {
     fun listProfiles(): String? =
         call {
             val fd = controlFdOrNull() ?: return@call null
-            val data = Memory(PROFILE_TEXT_MAX.toLong())
+            val data = NativeMemory(PROFILE_TEXT_MAX.toLong())
             try {
                 data.clear()
                 val cmd = ByteArray(BUF_CMD_SIZE)
                 littleEndian(cmd)
-                    .putLong(0, Pointer.nativeValue(data))
+                    .putLong(0, data.address)
                     .putInt(8, PROFILE_TEXT_MAX)
                     .putInt(12, 0)
                 val rc = Ioctl.ioctl(fd, IOC_GET_PROFILES, cmd)
@@ -92,7 +91,7 @@ object NekoIoctl {
                     Log.w(TAG, "get profiles failed errno=${Ioctl.errno()}")
                     return@call null
                 }
-                decodeCString(data.getByteArray(0, minOf(rc, PROFILE_TEXT_MAX)))
+                decodeCString(data.readBytes(0, minOf(rc, PROFILE_TEXT_MAX)))
             } finally {
                 data.close()
             }
