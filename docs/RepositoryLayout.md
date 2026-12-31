@@ -29,10 +29,10 @@ wrapper targets. Top-level directories group source code by component.
   userspace runtime, with headers under `include/`, sources under `src/`, and
   embedded assets under `assets/` and `bin/`. The kernel control-channel
   wrapper lives in `manager/app/src/main/cpp/kzcall/` and is statically linked
-  into ncore and the JNI bridge. Native targets are built by CMake
+  into ncore. Native targets are built by CMake
   (`manager/app/src/main/cpp/CMakeLists.txt`).
-- `manager/app/src/main/cpp/jni/` contains the JNI bridge and C++ `init_boot`
-  patcher, compiled into `libneko.so` by CMake.
+- `manager/app/src/main/cpp/jni/` contains the JNI bridge for root file reads,
+  compiled into `libneko.so` by CMake.
 - `manager/app/src/main/cpp/third_party/` contains vendored native
   dependencies used by the manager binaries.
 - `manager/` also contains the Android manager application. Its previews and

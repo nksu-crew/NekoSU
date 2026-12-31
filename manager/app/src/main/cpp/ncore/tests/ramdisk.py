@@ -1,13 +1,13 @@
-"""Run with python3 ramdisk.py /path/to/libpatch.so and system liblz4."""
+"""Run with python3 ramdisk.py /path/to/libncore.so and system liblz4."""
 import ctypes as c
 import gzip
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 
-patch = c.CDLL(sys.argv[1]).nksu_boot_patch_init_boot
 lz4 = c.CDLL("liblz4.so")
 legacy = bytes.fromhex("02214c18")
 frame = bytes.fromhex("04224d18607073")
@@ -15,6 +15,23 @@ frame = bytes.fromhex("04224d18607073")
 
 def word(n):
     return struct.pack("<I", n)
+
+
+def patch(image, module, wrapper, output):
+    result = subprocess.run(
+        [
+            sys.argv[1],
+            "init-boot",
+            "patch",
+            image.decode(),
+            module.decode(),
+            wrapper.decode(),
+            output.decode(),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode, result.stderr
 
 
 def number(data, pos):
@@ -68,12 +85,11 @@ def check(version, kind, disk):
     for wrapper in (b"first", b"second"):
         Path("input").write_bytes(image)
         Path("wrapper").write_bytes(wrapper)
-        error = c.c_char_p()
-        rc = patch(b"input", b"module", b"wrapper", b"output", c.byref(error))
+        rc, error = patch(b"input", b"module", b"wrapper", b"output")
         if kind == "broken":
-            assert rc == -1 and b"LZ4" in error.value
+            assert rc != 0 and "LZ4" in error
             return
-        assert rc == 0, error.value
+        assert rc == 0, error
         image = Path("output").read_bytes()
         size = number(image, 12)
         assert len(image) == 4096 + ((size+4095)//4096)*4096

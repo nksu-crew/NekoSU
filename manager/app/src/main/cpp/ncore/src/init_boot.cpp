@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "boot.h"
+#include "init_boot.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,6 +12,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -19,14 +20,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <zlib.h>
-#include <lz4.h>
 
-#include "Alloc.h"
-#include "7zCrc.h"
-#include "Xz.h"
-#include "XzCrc64.h"
-#include "LzmaDec.h"
-#include "Sha256.h"
+#include "lz4/lz4.h"
+#include "lzmasdk/Alloc.h"
+#include "lzmasdk/7zCrc.h"
+#include "lzmasdk/Xz.h"
+#include "lzmasdk/XzCrc64.h"
+#include "lzmasdk/LzmaDec.h"
+#include "lzmasdk/Sha256.h"
+#include "log.hpp"
 
 namespace {
 
@@ -842,17 +844,6 @@ bool patch_image(std::vector<uint8_t> *image, const std::vector<uint8_t> &new_ra
 	return true;
 }
 
-void set_error(char **error_out, const std::string &message)
-{
-	if (!error_out)
-		return;
-	char *copy = static_cast<char *>(std::malloc(message.size() + 1));
-	if (!copy)
-		return;
-	std::memcpy(copy, message.c_str(), message.size() + 1);
-	*error_out = copy;
-}
-
 bool read_path(const char *path, const char *name, std::string *error)
 {
 	if (!path)
@@ -862,8 +853,8 @@ bool read_path(const char *path, const char *name, std::string *error)
 	return true;
 }
 
-bool patch_init_boot(const char *image_path, const char *module_path, const char *init_path,
-		     const char *output_path, std::string *error)
+bool patch_init_boot_impl(const char *image_path, const char *module_path, const char *init_path,
+			  const char *output_path, std::string *error)
 {
 	if (!read_path(image_path, "image", error) || !read_path(module_path, "module", error) ||
 	    !read_path(init_path, "init", error) || !read_path(output_path, "output", error))
@@ -924,20 +915,24 @@ bool patch_init_boot(const char *image_path, const char *module_path, const char
 
 } // namespace
 
-extern "C" int nksu_boot_patch_init_boot(const char *image_path, const char *module_path,
-					 const char *init_path, const char *output_path,
-					 char **err_out)
+namespace nc {
+
+void patch_init_boot(const std::string &image_path, const std::string &module_path,
+		     const std::string &init_path, const std::string &output_path)
 {
-	if (err_out)
-		*err_out = nullptr;
+	LOGI("patch init_boot: image=%s module=%s init=%s out=%s", image_path.c_str(),
+	     module_path.c_str(), init_path.c_str(), output_path.c_str());
+
 	std::string error;
-	if (patch_init_boot(image_path, module_path, init_path, output_path, &error))
-		return 0;
-	set_error(err_out, error.empty() ? "patch init_boot failed" : error);
-	return -1;
+	if (patch_init_boot_impl(image_path.c_str(), module_path.c_str(), init_path.c_str(),
+				 output_path.c_str(), &error)) {
+		LOGI("patch init_boot: success");
+		return;
+	}
+	if (error.empty())
+		error = "patch init_boot failed";
+	LOGE("patch init_boot failed: %s", error.c_str());
+	throw std::runtime_error(error);
 }
 
-extern "C" void nksu_boot_free_string(char *value)
-{
-	std::free(value);
-}
+} // namespace nc

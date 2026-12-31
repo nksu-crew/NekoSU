@@ -2,39 +2,38 @@
 
 NekoSU's Android manager and userspace runtime.
 
-- `app/src/main/cpp/ncore/` — C++ userspace runtime.
+- `app/src/main/cpp/ncore/` — C++ userspace runtime, including the init_boot patcher.
   It talks to the kernel through the NekoSU UAPI ioctl interface (`uapi/ioctl.h`):
   - `include/` — public headers shared across the runtime subsystems
   - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, installer payload discovery, assets and system helpers
   - `assets/` — installer script, banner and `.incbin` asset definitions
 - `app/src/main/cpp/CMakeLists.txt` — CMake project building all native binaries:
-  - `libncore.so` — C++ runtime
-  - `libneko.so` — JNI bridge, statically linking the C++ boot patcher and `kzcall`
+  - `libncore.so` — C++ runtime and init_boot patcher
+  - `libneko.so` — JNI bridge for root file reads
   - `libinit.so` — static init wrapper
   - `libsu.so` — standalone su executable
   - `libresetprop.so` — standalone resetprop executable
-- `app/src/main/cpp/kzcall/` — kernel control-channel wrapper (`libkzcall`), statically linked into ncore and the JNI bridge (`libneko.so`) so it is not shipped as a separate artifact
+- `app/src/main/cpp/kzcall/` — kernel control-channel wrapper (`libkzcall`), statically linked into ncore so it is not shipped as a separate artifact
 - `app/src/main/cpp/third_party/` — vendored dependencies: CLI11 2.7.2 (BSD-3-Clause), miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, and the LZMA SDK (public domain) for LZMA/XZ
-- `app/src/main/cpp/jni/` — the JNI bridge and C++ `init_boot` patcher. The
-  patcher exports the small C ABI (`nksu_boot_patch_init_boot` /
-  `nksu_boot_free_string`) declared by
-  `app/src/main/cpp/jni/include/boot.h`. It supports v3/v4 images and raw,
-  gzip, XZ, LZ4, and LZMA ramdisks; rewritten non-gzip ramdisks are stored as
-  raw cpio. BZip2 input fails explicitly.
+- `app/src/main/cpp/jni/` — the JNI bridge for root file reads.
+- `app/src/main/cpp/ncore/src/init_boot.cpp` — the C++ `init_boot` patcher,
+  invoked as `ncore init-boot patch <image> <module> <init> <output>`. It
+  supports v3/v4 images and raw, gzip, XZ, LZ4, and LZMA ramdisks; rewritten
+  non-gzip ramdisks are stored as raw cpio. BZip2 input fails explicitly.
 
 The manager is a Gradle project rooted at `manager/`. `./gradlew :app:assembleRelease`
 runs the CMake native build through AGP's
 `externalNativeBuild`, signs the kernel-verified native payloads and packages the
 APK. The C++ JNI bridge lives in `manager/app/src/main/cpp/jni/` and is built as
-`libneko.so`; it owns the control-channel ioctl calls, root file reads and the
-call into the C++ patcher for init_boot patching. Profile/feature persistence lives in
+`libneko.so`; it provides root file reads. Kernel control-channel ioctls are
+implemented in Kotlin through `ioctl-kmp`. Profile/feature persistence lives in
 the kernel.
 
-The C++ `ncore` runtime and `boot` patcher are part of the Gradle build; Bazel
+The C++ `ncore` runtime and init_boot patcher are part of the Gradle build; Bazel
 exposes wrapper targets that delegate to Gradle:
 `//manager/app/src/main/cpp/ncore:libncore.so`, `//manager/app/src/main/cpp:libsu.so`.
-The manager build produces `libncore.so` (signed) together with the APK without
-a separate boot-patcher library. The kernel's boot-time
+The manager build produces `libncore.so` (signed) together with the APK. The
+kernel's boot-time
 ncore bootstrap installs the verified `libncore.so` as `/data/adb/ncore` and
 `libsu.so` as `/data/adb/su`, then runs `ncore install` to finish the runtime
 setup. The manager's bootstrap installer runs the same `install` command. The

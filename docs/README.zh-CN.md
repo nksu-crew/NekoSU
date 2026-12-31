@@ -68,7 +68,7 @@ KDIR=/path/to/kernel/tree bazel build //kernel:nksu
 
 ## 致谢
 
-启动镜像解析和修补逻辑位于 `manager/app/src/main/cpp/jni/`。
+启动镜像解析和修补逻辑位于 `manager/app/src/main/cpp/ncore/`。
 `manager/app/src/main/cpp/third_party/`
 下的第三方组件保留其原始许可证。
 

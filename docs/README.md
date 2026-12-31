@@ -75,7 +75,7 @@ KDIR=/path/to/kernel/tree bazel build //kernel:nksu
 ## Credits
 
 Boot image parsing and patching are implemented in
-`manager/app/src/main/cpp/jni/`.
+`manager/app/src/main/cpp/ncore/`.
 Third-party components under `manager/app/src/main/cpp/third_party/` retain
 their original licenses.
 

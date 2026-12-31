@@ -4,8 +4,8 @@
 
 The manager is a normal Gradle project rooted at `manager/` (wrapper pinned to
 Gradle 9.9.4). The app's C++ native targets are built by CMake through AGP's
-`externalNativeBuild`; the C++ init_boot patcher is compiled directly into
-`libneko.so` by CMake.
+`externalNativeBuild`; the C++ init_boot patcher is built into `libncore.so`
+by CMake.
 
 ```sh
 cd manager
@@ -50,8 +50,8 @@ so the manager can still be authenticated by signing certificate and shared
 UID.
 
 The userspace binaries are built by the manager's CMake project: the C++
-runtime `libncore.so`, the JNI bridge `libneko.so` (including the C++ init_boot
-patcher), the init wrapper `libinit.so`, the standalone `su` executable
+runtime `libncore.so` (including the init_boot patcher), the JNI bridge
+`libneko.so`, the init wrapper `libinit.so`, the standalone `su` executable
 `libsu.so` and the standalone `resetprop` executable `libresetprop.so`.
 `libncore.so`, `libsu.so` and `libresetprop.so` are stripped at link time and
 signed after linking by `tools/signing/sign_binary.sh`, which appends the

@@ -9,7 +9,6 @@ import android.system.Os
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.aqnya.nekosu.data.RootShell
-import me.aqnya.nekosu.neko.NekoNative
 import java.io.File
 import kotlin.random.Random
 
@@ -27,6 +26,7 @@ object InitBootInstaller {
     private const val RANDOM_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
     private const val DD_BLOCK_SIZE = 1_048_576L
+    private const val PATCH_TIMEOUT_SECONDS = 120L
     private const val PATH_PREFIX = "PATH=/sbin:/system/sbin:/system/bin:/system/xbin; export PATH; "
 
     private val ANDROID_TAG = Regex("-android(\\d+)")
@@ -212,14 +212,7 @@ object InitBootInstaller {
                 koFile = requireKo(context, koName, koUri)
                 onOutput("Patching init_boot image…")
                 output.delete()
-                val error =
-                    NekoNative.patchInitBoot(
-                        imagePath = staged.absolutePath,
-                        modulePath = koFile.absolutePath,
-                        initPath = init.absolutePath,
-                        outputPath = output.absolutePath,
-                    )
-                if (!error.isNullOrBlank()) throw IllegalStateException(error)
+                patchWithNcore(context, staged, koFile, init, output)
                 if (!output.isFile || output.length() == 0L) {
                     throw IllegalStateException("the patcher produced no output image")
                 }
@@ -259,6 +252,38 @@ object InitBootInstaller {
         }
 
     suspend fun hasRoot(): Boolean = RootShell.isRootAvailable()
+
+    private suspend fun patchWithNcore(
+        context: Context,
+        image: File,
+        module: File,
+        init: File,
+        output: File,
+    ) {
+        val ncore = NcoreBoot.bundledNcorePath(context)
+        if (!ncore.isFile) {
+            throw IllegalStateException("bundled ncore is missing: ${ncore.absolutePath}")
+        }
+        val result =
+            RootShell.execAsUser(
+                buildString {
+                    append(quote(ncore.absolutePath))
+                    append(" init-boot patch ")
+                    append(quote(image.absolutePath)).append(' ')
+                    append(quote(module.absolutePath)).append(' ')
+                    append(quote(init.absolutePath)).append(' ')
+                    append(quote(output.absolutePath))
+                },
+                PATCH_TIMEOUT_SECONDS,
+            )
+        if (result.exitCode != 0) {
+            val message =
+                result.output.trim().ifEmpty {
+                    "ncore init-boot patch failed (exit ${result.exitCode})"
+                }
+            throw IllegalStateException(message)
+        }
+    }
 
     private suspend fun findViaShell(
         partition: String,

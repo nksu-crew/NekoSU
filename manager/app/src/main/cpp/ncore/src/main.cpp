@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "boot.hpp"
 #include "defs.hpp"
+#include "init_boot.hpp"
 #include "log.hpp"
 #include "module.hpp"
 #include "resetprop.hpp"
@@ -85,6 +86,17 @@ int main(int argc, char **argv) {
         auto *cmd_soft_reboot = app.add_subcommand("soft-reboot", "Emulate a userspace soft reboot");
         auto *cmd_install = app.add_subcommand("install", "Install the ncore userspace component");
 
+        auto *init_boot = app.add_subcommand("init-boot", "Patch init_boot images");
+        init_boot->require_subcommand(1);
+
+        std::string init_boot_image, init_boot_module, init_boot_init, init_boot_output;
+
+        auto *init_boot_patch = init_boot->add_subcommand("patch", "Patch an init_boot image");
+        init_boot_patch->add_option("image", init_boot_image, "Source init_boot image")->required();
+        init_boot_patch->add_option("module", init_boot_module, "Kernel module (.ko)")->required();
+        init_boot_patch->add_option("init", init_boot_init, "Replacement init wrapper")->required();
+        init_boot_patch->add_option("output", init_boot_output, "Output image path")->required();
+
         // resetprop: pass every argument through untouched
         auto *resetprop = app.add_subcommand("resetprop", "Resetprop - Magisk-compatible system property tool");
         resetprop->set_help_flag("");
@@ -128,6 +140,11 @@ int main(int argc, char **argv) {
                 nc::sepolicy_apply_file(sepolicy_apply_file);
             } else if (sepolicy->got_subcommand(sepolicy_check)) {
                 nc::sepolicy_check_rule(sepolicy_check_rule);
+            }
+        } else if (app.got_subcommand(init_boot)) {
+            if (init_boot->got_subcommand(init_boot_patch)) {
+                nc::patch_init_boot(init_boot_image, init_boot_module, init_boot_init,
+                                    init_boot_output);
             }
         } else if (app.got_subcommand(cmd_post_fs_data)) {
             nc::on_post_fs_data();
