@@ -271,8 +271,7 @@ dependencies {
 
     implementation(libs.material.kolor)
     implementation(libs.ioctl.kmp)
-    // NekoIoctl invokes prctl and uses JNA Memory directly; ioctl-kmp's Android
-    // AAR bundles libjnidispatch.so.
+
     implementation(libs.jna)
     implementation(libs.mochi.compose)
     implementation(libs.mochi.icons) {
