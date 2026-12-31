@@ -32,11 +32,13 @@ Privileged operations are kept inside a small GKI kernel module, while policy
 decisions, module management, boot-image patching, and the manager-facing API
 live in the C++ userspace runtime and Android manager.
 
-The manager is built with Gradle from `manager/`; Bazel remains the workspace
-entry for the kernel module and wraps the Gradle manager targets. The project
-follows a fast-fail design: failures are reported explicitly rather than
-silently ignored. The kernel module resolves unexported symbols dynamically so
-that `nksu` can be loaded with `insmod` without relying on the userspace tool.
+The manager APK is built with Gradle from `manager/`; its C++ userspace
+binaries are built directly by Bazel and staged into `jniLibs`. Bazel remains
+the workspace entry for the kernel module and native payloads, and wraps the
+Gradle APK build. The project follows a fast-fail design: failures are reported
+explicitly rather than silently ignored. The kernel module resolves unexported
+symbols dynamically so that `nksu` can be loaded with `insmod` without relying
+on the userspace tool.
 
 ## Requirements
 
@@ -59,14 +61,17 @@ that `nksu` can be loaded with `insmod` without relying on the userspace tool.
 
 ## Building from Source
 
-The manager builds with the Gradle wrapper under `manager/`, and kernel builds
-use Bazel. See [docs/Build.md](Build.md) for the full toolchain requirements
-and build instructions.
+The manager's native payloads and kernel builds use Bazel, while the APK is
+packaged with the Gradle wrapper under `manager/`. See
+[docs/Build.md](Build.md) for the full toolchain requirements and build
+instructions.
 
 ```sh
-# Manager APK (Gradle directly or through the Bazel wrapper)
-(cd manager && ./gradlew :app:assembleRelease)
+# Manager APK (Bazel wrapper builds jniLibs and delegates packaging to Gradle)
 bazel build -c opt //manager/app:nekosu_release
+# Or prebuild jniLibs with Bazel, then package with Gradle directly
+bazel build //manager/app/src/main/cpp:jni_libs
+(cd manager && ./gradlew :app:assembleRelease)
 
 # Kernel module against a prepared kernel tree
 KDIR=/path/to/kernel/tree bazel build //kernel:nksu

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+filegroup(
+    name = "kzcall_sources",
+    srcs = [
+        "include/kzcall.hpp",
+        "src/kzcall.cpp",
+    ],
+    visibility = ["//visibility:public"],
+)

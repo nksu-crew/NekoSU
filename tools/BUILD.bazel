@@ -2,6 +2,7 @@
 
 exports_files(
     [
+        "android_ndk.bzl",
         "workspace_status.sh",
     ],
     visibility = ["//visibility:public"],
@@ -11,13 +12,8 @@ filegroup(
     name = "gradle_support",
     srcs = [
         "signing/debug.keystore",
-        "signing/debug_signing_key.pem",
-        "signing/sign_binary.sh",
     ] + glob(
-        [
-            "signing/release.keystore",
-            "signing/signing_key.pem",
-        ],
+        ["signing/release.keystore"],
         allow_empty = True,
     ),
     visibility = ["//visibility:public"],

@@ -7,11 +7,12 @@ NekoSU's Android manager and userspace runtime.
   - `include/` — public headers shared across the runtime subsystems
   - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, installer payload discovery, assets and system helpers
   - `assets/` — installer script, banner and `.incbin` asset definitions
-- `app/src/main/cpp/CMakeLists.txt` — CMake project building all native binaries:
+- `app/src/main/cpp/BUILD.bazel` and `ncore/BUILD.bazel` — Bazel native targets built with the Android NDK:
   - `libncore.so` — C++ runtime and init_boot patcher
   - `libinit.so` — static init wrapper
   - `libsu.so` — standalone su executable
   - `libresetprop.so` — standalone resetprop executable
+  - `jni_libs` — tree artifact staging all four libraries in `jniLibs/arm64-v8a`
 - `app/src/main/cpp/kzcall/` — kernel control-channel wrapper (`libkzcall`), statically linked into ncore so it is not shipped as a separate artifact
 - `app/src/main/cpp/third_party/` — vendored dependencies: CLI11 2.7.2 (BSD-3-Clause), miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, and the LZMA SDK (public domain) for LZMA/XZ
 - `app/src/main/cpp/ncore/src/init_boot.cpp` — the C++ `init_boot` patcher,
@@ -19,18 +20,19 @@ NekoSU's Android manager and userspace runtime.
   supports v3/v4 images and raw, gzip, XZ, LZ4, and LZMA ramdisks; rewritten
   non-gzip ramdisks are stored as raw cpio. BZip2 input fails explicitly.
 
-The manager is a Gradle project rooted at `manager/`. `./gradlew :app:assembleRelease`
-runs the CMake native build through AGP's
-`externalNativeBuild`, signs the kernel-verified native payloads and packages the
-APK. Kernel control-channel ioctls and syscalls are implemented in Kotlin
-through `ioctl-kmp`; root file reads run in Kotlin on a dedicated thread that
-calls `setresuid` through it. Profile/feature persistence lives in the kernel.
+The manager APK is built by Gradle rooted at `manager/`. Gradle does not
+compile C++: the native payloads are built directly by Bazel with the Android
+NDK, signed, and staged into `jniLibs/arm64-v8a` for Gradle to package. Kernel
+control-channel ioctls and syscalls are implemented in Kotlin through
+`ioctl-kmp`; root file reads run in Kotlin on a dedicated thread that calls
+`setresuid` through it. Profile/feature persistence lives in the kernel.
 
-The C++ `ncore` runtime and init_boot patcher are part of the Gradle build; Bazel
-exposes wrapper targets that delegate to Gradle:
-`//manager/app/src/main/cpp/ncore:libncore.so`, `//manager/app/src/main/cpp:libsu.so`.
-The manager build produces `libncore.so` (signed) together with the APK. The
-kernel's boot-time
+Bazel exposes the native targets and the Gradle wrapper targets:
+`//manager/app/src/main/cpp:jni_libs`,
+`//manager/app/src/main/cpp/ncore:libncore.so`,
+`//manager/app/src/main/cpp:libsu.so`. `//manager/app:nekosu_release` builds
+and stages the native libraries before invoking Gradle. The manager build
+produces `libncore.so` (signed) together with the APK. The kernel's boot-time
 ncore bootstrap installs the verified `libncore.so` as `/data/adb/ncore` and
 `libsu.so` as `/data/adb/su`, then runs `ncore install` to finish the runtime
 setup. The manager's bootstrap installer runs the same `install` command. The
@@ -62,10 +64,17 @@ Run `python3 tools/tests/manager_abx.py` from the repository root for host
 tests. Its optional `--device SHA256 PACKAGE UID` arguments check a binary
 packages.xml supplied on standard input.
 
-Local manager builds need the Android NDK (`ANDROID_NDK_HOME`), JDK 21+ and
-CMake/Ninja:
+Local manager builds need Bazel 9.4.0, the Android NDK
+(`ANDROID_NDK_HOME`), JDK 21+ and the Android SDK:
 
 ```sh
+bazel build //manager/app/src/main/cpp:jni_libs
 cd manager
 ./gradlew :app:assembleRelease
+```
+
+The Bazel wrapper builds and stages the native libraries automatically:
+
+```sh
+bazel build -c opt //manager/app:nekosu_release
 ```

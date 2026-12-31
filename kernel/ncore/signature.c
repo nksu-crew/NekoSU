@@ -3,7 +3,7 @@
  * ncore/su image signature verification.
  *
  * libncore.so, libsu.so and libresetprop.so are stripped at link time and then
- * signed by the Gradle/CMake build through tools/signing/sign_binary.sh:
+ * signed by the Bazel native build through tools/signing/sign_binary.sh:
  *
  *   openssl dgst -sha256 -sign tools/signing/signing_key.pem -out libncore.sig libncore.so
  *   libncore.so || libncore.sig          (512-byte RSA-4096 signature)

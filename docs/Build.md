@@ -2,26 +2,35 @@
 
 ### Manager
 
-The manager is a normal Gradle project rooted at `manager/` (wrapper pinned to
-Gradle 9.9.4). The app's C++ native targets are built by CMake through AGP's
-`externalNativeBuild`; the C++ init_boot patcher is built into `libncore.so`
-by CMake.
+The manager APK is a normal Gradle project rooted at `manager/` (wrapper pinned
+to Gradle 9.9.4). Gradle does not compile C++: the native targets under
+`manager/app/src/main/cpp/` are built directly by Bazel with the Android NDK
+(`tools/android_ndk.bzl`) and staged as a `jniLibs/arm64-v8a` tree that Gradle
+packages.
 
 ```sh
+# Build native payloads, then package them with Gradle:
+bazel build //manager/app/src/main/cpp:jni_libs
 cd manager
 ./gradlew :app:assembleDebug
 ./gradlew :app:assembleRelease
 ```
 
-Bazel remains the repository's unified entry point for the kernel and provides
-wrapper targets that delegate to the same Gradle project:
+Bazel remains the repository's unified entry point for the kernel and native
+payloads, and its manager targets build and stage the native libraries before
+delegating APK packaging to Gradle:
 
 ```sh
 bazel build //manager/app:nekosu
 bazel build -c opt //manager/app:nekosu_release
-# Native payloads exposed individually:
+# Native payloads and jniLibs tree exposed individually:
+bazel build //manager/app/src/main/cpp:jni_libs
 bazel build //manager/app/src/main/cpp/ncore:libncore.so
 ```
+
+The native `jniLibs` tree is written to
+`bazel-bin/manager/app/src/main/cpp/jniLibs/arm64-v8a/`; direct Gradle builds
+read it from there by default (override with `-PnksuJniLibsDir=<dir>`).
 
 The release target enables R8 and resource shrinking. The release channel
 (`VERSION_CHANNEL=release` or `-PversionChannel=release`) sets
@@ -49,10 +58,10 @@ The Kotlin namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed
 so the manager can still be authenticated by signing certificate and shared
 UID.
 
-The userspace binaries are built by the manager's CMake project: the C++
-runtime `libncore.so` (including the init_boot patcher), the init wrapper
-`libinit.so`, the standalone `su` executable `libsu.so` and the standalone
-`resetprop` executable `libresetprop.so`.
+The userspace binaries are built directly by Bazel using the NDK clang driver:
+the C++ runtime `libncore.so` (including the init_boot patcher), the init
+wrapper `libinit.so`, the standalone `su` executable `libsu.so` and the
+standalone `resetprop` executable `libresetprop.so`.
 `libncore.so`, `libsu.so` and `libresetprop.so` are stripped at link time and
 signed after linking by `tools/signing/sign_binary.sh`, which appends the
 RSA-4096/SHA-256 signature verified by the kernel. AGP is configured to keep
@@ -67,10 +76,9 @@ The manager build requires:
 
 - JDK 21 or newer (Gradle wrapper downloads Gradle 9.9.4),
 - Android SDK with platform 37.2 and build-tools 37.0.0 (`ANDROID_HOME`),
-- Android NDK r29 (`ANDROID_NDK_HOME`, Linux x86_64 host toolchain),
-- CMake 3.22+ and Ninja (SDK CMake package or `cmake.dir` in
-  `manager/local.properties`),
-- a C++ toolchain provided by the Android NDK.
+- Android NDK r29 (`ANDROID_NDK_HOME`, Linux x86_64 host toolchain;
+  `ANDROID_NDK_API_LEVEL` defaults to 31),
+- Bazel 9.4.0 for the native payloads and kernel module.
 
 CI also stages the kernel modules into `manager/app/src/main/assets/ko/`; when
 present they are packaged into `assets/ko/` for the init_boot installer.

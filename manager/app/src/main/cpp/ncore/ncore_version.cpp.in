@@ -1,9 +1,0 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-#include <cstddef>
-
-namespace nc {
-const char *version_name() { return "@NKSU_VERSION_NAME@"; }
-int version_code() { return @NKSU_VERSION_CODE@; }
-const char *manager_cert_hash() { return "@NKSU_MANAGER_CERTHASH@"; }
-const char *full_version() { return "@NKSU_VERSION_NAME@ (uapi: 5)"; }
-} // namespace nc

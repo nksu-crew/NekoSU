@@ -40,3 +40,6 @@ pinit.log
 # CI-staged kernel modules for the init_boot installer
 manager/app/src/main/assets/ko/
 
+# Optional manually staged native libraries for Gradle
+manager/app/src/main/jniLibs/
+

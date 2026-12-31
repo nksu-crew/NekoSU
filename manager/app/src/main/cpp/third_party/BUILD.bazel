@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+filegroup(
+    name = "cli11",
+    srcs = ["cli11/CLI11.hpp"],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "infback9",
+    srcs = [
+        "infback9/gzguts.h",
+        "infback9/infback9.c",
+        "infback9/infback9.h",
+        "infback9/inffix9.h",
+        "infback9/inflate9.h",
+        "infback9/inftree9.c",
+        "infback9/inftree9.h",
+        "infback9/zutil.c",
+        "infback9/zutil.h",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "lz4",
+    srcs = [
+        "lz4/lz4.c",
+        "lz4/lz4.h",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "lzmasdk",
+    srcs = glob([
+        "lzmasdk/*.c",
+        "lzmasdk/*.h",
+    ]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "miniz",
+    srcs = [
+        "miniz/miniz.c",
+        "miniz/miniz.h",
+    ],
+    visibility = ["//visibility:public"],
+)

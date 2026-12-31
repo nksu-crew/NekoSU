@@ -8,7 +8,7 @@ filegroup(
         "build.gradle.kts",
         "proguard*.pro",
         "src/**",
-    ]) + ["//manager/app/src/main/cpp:cpp_sources"],
+    ], exclude = ["src/main/cpp/**"]),
     visibility = ["//visibility:public"],
 )
 
@@ -19,6 +19,7 @@ neko_gradle_build(
         "//tools:gradle_support",
         "//:uapi_kernel_headers",
     ],
+    jni_libs = "//manager/app/src/main/cpp:jni_libs",
     outputs = ["nekosu.apk=app/build/outputs/apk/debug/app-debug.apk"],
     task = ":app:assembleDebug",
     visibility = ["//visibility:public"],
@@ -31,13 +32,8 @@ neko_gradle_build(
         "//tools:gradle_support",
         "//:uapi_kernel_headers",
     ],
-    outputs = [
-        "nekosu_release.apk=app/build/outputs/apk/release/app-release.apk|app/build/outputs/apk/release/app-release-unsigned.apk",
-        "libinit.so=app/build/generated/nekosu-native/release/arm64-v8a/libinit.so",
-        "libncore.so=app/build/generated/nekosu-native/release/arm64-v8a/libncore.so",
-        "libsu.so=app/build/generated/nekosu-native/release/arm64-v8a/libsu.so",
-        "libresetprop.so=app/build/generated/nekosu-native/release/arm64-v8a/libresetprop.so",
-    ],
+    jni_libs = "//manager/app/src/main/cpp:jni_libs",
+    outputs = ["nekosu_release.apk=app/build/outputs/apk/release/app-release.apk|app/build/outputs/apk/release/app-release-unsigned.apk"],
     task = ":app:assembleRelease",
     visibility = ["//visibility:public"],
 )

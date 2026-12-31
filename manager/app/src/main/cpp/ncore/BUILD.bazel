@@ -1,19 +1,63 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-load("//manager:gradle_build.bzl", "neko_gradle_artifact")
+load("//tools:android_ndk.bzl", "nksu_android_binary")
+load("//tools/signing:sign.bzl", "nksu_signed_binary")
+load(":version.bzl", "ncore_version_source")
 
-filegroup(
-    name = "ncore_sources",
-    srcs = glob(
-        ["**"],
-        exclude = ["BUILD.bazel"],
-    ),
-    visibility = ["//visibility:public"],
+ncore_version_source(
+    name = "version_source",
 )
 
-neko_gradle_artifact(
+nksu_android_binary(
+    name = "libncore_unsigned",
+    srcs = glob([
+        "include/*.hpp",
+        "src/*.cpp",
+    ]) + [
+        "assets/banner",
+        "assets/embedded_assets.S",
+        "assets/installer.sh",
+        ":version_source",
+        "//:uapi_kernel_headers",
+        "//manager/app/src/main/cpp/kzcall:kzcall_sources",
+        "//manager/app/src/main/cpp/third_party:cli11",
+        "//manager/app/src/main/cpp/third_party:infback9",
+        "//manager/app/src/main/cpp/third_party:lz4",
+        "//manager/app/src/main/cpp/third_party:lzmasdk",
+        "//manager/app/src/main/cpp/third_party:miniz",
+    ],
+    cflags = ["-fPIE"],
+    cxxflags = [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-fPIE",
+        "-fexceptions",
+    ],
+    defines = [
+        "CLI11_HAS_CODECVT=0",
+        "MINIZ_NO_ZLIB_COMPATIBLE_NAMES",
+        "Z7_ST",
+    ],
+    include_dirs = [
+        "manager/app/src/main/cpp/ncore/include",
+        ".",
+        "manager/app/src/main/cpp/kzcall/include",
+        "manager/app/src/main/cpp/third_party",
+    ],
+    linkopts = [
+        "-pie",
+        "-Wl,--exclude-libs,ALL",
+        "-Wl,-s",
+        "-llog",
+        "-lz",
+    ],
+)
+
+nksu_signed_binary(
     name = "libncore.so",
-    bundle = "//manager/app:nekosu_release",
-    group = "libncore_so",
+    src = ":libncore_unsigned",
+    output_name = "libncore.so",
+    signing_material = "//tools/signing:signing_material",
     visibility = ["//visibility:public"],
 )

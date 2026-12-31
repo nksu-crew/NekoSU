@@ -125,25 +125,15 @@ if (requireReleaseSigning && !hasReleaseSigning) {
     error("release signing is required but tools/signing/release.keystore or signing environment variables are missing")
 }
 
-val ndkHome: String? =
-    System.getenv("ANDROID_NDK_HOME")?.trim()?.takeIf { it.isNotEmpty() }
-val ndkRevision: String? =
-    ndkHome?.let { home ->
-        runCatching {
-            File(home, "source.properties").readLines().firstNotNullOfOrNull { line: String ->
-                line
-                    .trim()
-                    .takeIf { it.startsWith("Pkg.Revision") }
-                    ?.substringAfter("=")
-                    ?.trim()
-                    ?.substringBefore("-")
-            }
-        }.getOrNull()
-    }
-val nksuDebugFlag: String =
-    System.getenv("NKSU_DEBUG_FLAG")?.trim()?.takeIf { it.isNotEmpty() } ?: "y"
-val managerCertHash: String =
-    System.getenv("NKSU_MANAGER_CERTHASH")?.trim() ?: ""
+// Native payloads are built by Bazel and staged as a jniLibs/arm64-v8a tree;
+// Gradle only packages the prebuilt libraries.
+val bazelJniLibsDir = repoRoot.resolve("bazel-bin/manager/app/src/main/cpp/jniLibs")
+val sourceJniLibsDir = file("src/main/jniLibs")
+val jniLibsDir: File =
+    (project.findProperty("nksuJniLibsDir") as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { file(it) }
+        ?: bazelJniLibsDir.takeIf { it.isDirectory }
+        ?: sourceJniLibsDir
+val requiredJniLibs = listOf("libinit.so", "libncore.so", "libresetprop.so", "libsu.so")
 android {
     namespace = "me.aqnya.nekosu"
     compileSdk {
@@ -155,19 +145,8 @@ android {
 
     buildToolsVersion = "37.0.0"
 
-    if (ndkHome != null) {
-        ndkPath = ndkHome
-        if (ndkRevision != null) {
-            ndkVersion = ndkRevision
-        }
-    } else {
-        ndkVersion = "30.0.16248370"
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-        }
+    sourceSets {
+        getByName("main").jniLibs.setSrcDirs(listOf(jniLibsDir))
     }
 
     defaultConfig {
@@ -179,22 +158,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FULL_THEMES", fullThemes.toString())
-
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
-
-        externalNativeBuild {
-            cmake {
-                arguments.addAll(
-                    listOf(
-                        "-DANDROID_STL=c++_static",
-                        "-DNKSU_MANAGER_CERTHASH=$managerCertHash",
-                        "-DNKSU_DEBUG_FLAG=$nksuDebugFlag",
-                    ),
-                )
-            }
-        }
     }
 
     signingConfigs {
@@ -252,15 +215,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // Native payloads are stripped at link time and signed afterwards;
-            // AGP must not strip them again or the appended signatures break.
-            keepDebugSymbols +=
-                listOf(
-                    "**/libncore.so",
-                    "**/libsu.so",
-                    "**/libresetprop.so",
-                    "**/libinit.so",
-                )
+            keepDebugSymbols += "**/*.so"
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -268,6 +223,26 @@ android {
         }
     }
 }
+
+val verifyNksuJniLibs by tasks.registering {
+    group = "verification"
+    description = "Verifies the Bazel-built native libraries are staged in jniLibs"
+    doLast {
+        val abiDir = File(jniLibsDir, "arm64-v8a")
+        val missing = requiredJniLibs.filterNot { File(abiDir, it).isFile }
+        if (missing.isNotEmpty()) {
+            error(
+                "missing native libraries in ${abiDir.absolutePath}: ${missing.joinToString()}; " +
+                    "run `bazel build //manager/app/src/main/cpp:jni_libs` first",
+            )
+        }
+    }
+}
+
+tasks.matching {
+    it.name == "preBuild" ||
+        (it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"))
+}.configureEach { dependsOn(verifyNksuJniLibs) }
 
 fun org.gradle.api.artifacts.ExternalModuleDependency.excludeKmpWrappers() {
     exclude(group = "org.jetbrains.compose.foundation")

@@ -1,14 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Bazel wrapper that delegates manager builds to the Gradle project in manager/."""
-
-def _group_name(dest):
-    return dest.replace(".", "_").replace("/", "_").replace("-", "_")
+"""Bazel wrapper that delegates manager APK builds to the Gradle project in manager/."""
 
 def _neko_gradle_build_impl(ctx):
     outputs = []
     copies = []
-    groups = {}
     for spec in ctx.attr.outputs:
         dest, sep, sources = spec.partition("=")
         if not sep or not dest or not sources:
@@ -16,10 +12,15 @@ def _neko_gradle_build_impl(ctx):
         out = ctx.actions.declare_file(dest)
         outputs.append(out)
         copies.append((out, sources.split("|")))
-        groups[_group_name(dest)] = depset([out])
+
+    jni_libs = ctx.attr.jni_libs[DefaultInfo].files.to_list()
+    if len(jni_libs) != 1:
+        fail("jni_libs must provide exactly one tree artifact, got %d" % len(jni_libs))
+    jni_libs_dir = jni_libs[0]
 
     args = ctx.actions.args()
     args.add(ctx.attr.task)
+    args.add(jni_libs_dir.path)
     args.add(str(len(copies)))
     for out, sources in copies:
         args.add(out.path)
@@ -28,19 +29,25 @@ def _neko_gradle_build_impl(ctx):
             args.add(source)
 
     ctx.actions.run_shell(
-        inputs = ctx.files.srcs,
+        inputs = ctx.files.srcs + [jni_libs_dir],
         outputs = outputs,
         arguments = [args],
         command = r"""
 set -euo pipefail
 task="$1"
-shift
+jni_libs="$2"
+shift 2
 count="$1"
 shift
 
 root_dir="$PWD"
+case "$jni_libs" in
+    /*) jni_libs_dir="$jni_libs" ;;
+    *) jni_libs_dir="$root_dir/$jni_libs" ;;
+esac
+
 cd manager
-sh ./gradlew --no-daemon "$task"
+sh ./gradlew --no-daemon "-PnksuJniLibsDir=$jni_libs_dir" "$task"
 
 i=0
 while [ "$i" -lt "$count" ]; do
@@ -75,25 +82,7 @@ done
         },
     )
 
-    return [
-        DefaultInfo(files = depset(outputs)),
-        OutputGroupInfo(**groups),
-    ]
-
-def _neko_gradle_artifact_impl(ctx):
-    bundle = ctx.attr.bundle[OutputGroupInfo]
-    group = getattr(bundle, ctx.attr.group, None)
-    if group == None:
-        fail("output group '%s' not found in %s" % (ctx.attr.group, ctx.attr.bundle.label))
-    files = group.to_list()
-    if len(files) != 1:
-        fail("output group '%s' has %d files, expected 1" % (ctx.attr.group, len(files)))
-    out = ctx.actions.declare_file(ctx.label.name)
-    ctx.actions.symlink(
-        output = out,
-        target_file = files[0],
-    )
-    return [DefaultInfo(files = depset([out]))]
+    return [DefaultInfo(files = depset(outputs))]
 
 neko_gradle_build = rule(
     implementation = _neko_gradle_build_impl,
@@ -112,21 +101,10 @@ neko_gradle_build = rule(
             mandatory = True,
             doc = "Output mappings destination=source[|source...] relative to manager/.",
         ),
-    },
-)
-
-neko_gradle_artifact = rule(
-    implementation = _neko_gradle_artifact_impl,
-    doc = "Exposes one output from a neko_gradle_build bundle under its own target name.",
-    attrs = {
-        "bundle": attr.label(
+        "jni_libs": attr.label(
             mandatory = True,
-            providers = [OutputGroupInfo],
-            doc = "neko_gradle_build bundle target.",
-        ),
-        "group": attr.string(
-            mandatory = True,
-            doc = "Output group name (destination with '.' and '/' replaced by '_').",
+            providers = [DefaultInfo],
+            doc = "Bazel jniLibs tree artifact consumed by Gradle.",
         ),
     },
 )

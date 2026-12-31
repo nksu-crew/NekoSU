@@ -30,10 +30,11 @@ NekoSU 是面向现代 Android 设备的内核级 root 实现。特权操作集�
 GKI 内核模块中，而策略决策、模块管理、启动镜像修补以及面向管理器的 API 则由
 C++ 用户态组件承担。
 
-管理器使用位于 `manager/` 的 Gradle 工程构建；Bazel 仍作为内核模块的构建入口，
-并通过包装目标调用 Gradle 构建管理器。项目遵循快速失败（fast-fail）原则：任何
-错误都会明确暴露，而不是被静默忽略。内核模块通过动态符号解析访问未导出符号，
-因此 `nksu` 可以直接通过 `insmod` 加载，无需依赖用户态工具。
+管理器 APK 使用位于 `manager/` 的 Gradle 工程构建，其 C++ 用户态二进制直接由
+Bazel 构建并产出到 `jniLibs`。Bazel 仍是内核模块和原生产物的构建入口，并通过
+包装目标调用 Gradle 打包 APK。项目遵循快速失败（fast-fail）原则：任何错误都会
+明确暴露，而不是被静默忽略。内核模块通过动态符号解析访问未导出符号，因此
+`nksu` 可以直接通过 `insmod` 加载，无需依赖用户态工具。
 
 ## 环境要求
 
@@ -54,13 +55,15 @@ C++ 用户态组件承担。
 
 ## 从源码构建
 
-管理器使用 `manager/` 下的 Gradle Wrapper 构建，内核模块使用 Bazel 构建。完整的
-工具链要求与构建说明请参阅 [docs/Build.md](Build.md)。
+管理器原生二进制与内核模块使用 Bazel 构建，APK 使用 `manager/` 下的 Gradle
+Wrapper 打包。完整的工具链要求与构建说明请参阅 [docs/Build.md](Build.md)。
 
 ```sh
-# 管理器 APK（直接使用 Gradle，或通过 Bazel 包装目标）
-(cd manager && ./gradlew :app:assembleRelease)
+# 管理器 APK（Bazel 包装目标先构建 jniLibs，再调用 Gradle 打包）
 bazel build -c opt //manager/app:nekosu_release
+# 或先用 Bazel 构建 jniLibs，再直接使用 Gradle 打包
+bazel build //manager/app/src/main/cpp:jni_libs
+(cd manager && ./gradlew :app:assembleRelease)
 
 # 针对已准备的内核源码树构建内核模块
 KDIR=/path/to/kernel/tree bazel build //kernel:nksu

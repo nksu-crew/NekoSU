@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+filegroup(
+    name = "signing_material",
+    srcs = [
+        "debug_signing_key.pem",
+        "sign_binary.sh",
+    ] + glob(["signing_key.pem"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)
