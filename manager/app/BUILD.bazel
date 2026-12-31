@@ -16,7 +16,7 @@ neko_gradle_build(
     name = "nekosu",
     srcs = [
         "//manager:gradle_sources",
-        "//tools:gradle_support",
+        "//tools/signing:gradle_support",
         "//:uapi_kernel_headers",
     ],
     jni_libs = "//manager/app/src/main/cpp:jni_libs",
@@ -29,7 +29,7 @@ neko_gradle_build(
     name = "nekosu_release",
     srcs = [
         "//manager:gradle_sources",
-        "//tools:gradle_support",
+        "//tools/signing:gradle_support",
         "//:uapi_kernel_headers",
     ],
     jni_libs = "//manager/app/src/main/cpp:jni_libs",

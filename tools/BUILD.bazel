@@ -7,14 +7,3 @@ exports_files(
     ],
     visibility = ["//visibility:public"],
 )
-
-filegroup(
-    name = "gradle_support",
-    srcs = [
-        "signing/debug.keystore",
-    ] + glob(
-        ["signing/release.keystore"],
-        allow_empty = True,
-    ),
-    visibility = ["//visibility:public"],
-)

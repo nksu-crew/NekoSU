@@ -8,3 +8,11 @@ filegroup(
     ] + glob(["signing_key.pem"], allow_empty = True),
     visibility = ["//visibility:public"],
 )
+
+filegroup(
+    name = "gradle_support",
+    srcs = [
+        "debug.keystore",
+    ] + glob(["release.keystore"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)
