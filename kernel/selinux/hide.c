@@ -85,7 +85,6 @@ static struct selinux_ss fake_ss;
 
 /* Android's first application uid. */
 #define NKSU_APP_UID_MIN 10000U
-/* selinuxfs caps one transaction at PAGE_SIZE - sizeof(struct simple_transaction_argresp). */
 #define NKSU_SIMPLE_TRANSACTION_LIMIT (PAGE_SIZE - sizeof(ssize_t))
 /* Bound the serialised clean policy (a real policy is a few hundred KiB). */
 #define NKSU_POLICY_BLOB_MAX (16U * 1024U * 1024U)
@@ -145,7 +144,7 @@ static nksu_sidtab_hash_stats_fn nksu_sidtab_hash_stats_p;
 NKSU_NOCFI_FN(int, nksu_call_sidtab_hash_stats, (struct sidtab * sidtab, char *page),
 	      (nksu_sidtab_hash_stats_p(sidtab, page)))
 
-/* Matches selinuxfs's private struct policy_load_memory. */
+/* Must match selinuxfs's struct policy_load_memory. */
 struct nksu_policy_load_memory {
 	size_t len;
 	void *data;
@@ -261,10 +260,8 @@ static int nksu_status_open(struct inode *inode, struct file *filp)
 /* ---- hidden policy open / sidtab stats ---- */
 
 /*
- * selinuxfs's policy open copies the live policy into filp->private_data and
- * its read/mmap/release handlers all operate on that private copy.  For a
- * hidden app, replace the private copy with the clean policy so both read()
- * and mmap() expose the same untouched view; release() frees it normally.
+ * selinuxfs read/mmap/release all use the copy prepared by open(); replace it
+ * for hidden apps so read() and mmap() expose the clean policy.
  */
 static struct nksu_policy_load_memory *nksu_clean_policy_dup_for_file(void)
 {
@@ -662,12 +659,7 @@ static int nksu_setprocattr(NKSU_SETPROC_PARAMS)
 	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
 		goto call_orig;
 	if (strcmp(name, "current")) {
-		/*
-		 * The original setprocattr resolves the context against the live
-		 * policy for exec/fscreate/keycreate/sockcreate.  Validate it
-		 * against the clean policy first so hidden types fail exactly like
-		 * unknown types instead of leaking their existence.
-		 */
+		/* Make hidden types fail like unknown types before the live check. */
 		if (size && str[0] && str[0] != '\n') {
 			if (str[size - 1] == '\n') {
 				str[size - 1] = 0;
@@ -1090,9 +1082,8 @@ void nksu_selinux_hide_exit(void)
 	nksu_clean_policy_release();
 
 	/*
-	 * Open status fds (or mmaps) may still reference the fake page and the
-	 * stock file_operations has no release hook, so do not free it here;
-	 * leaking one page on unload is safer than a dangling mapping.
+	 * Open status fds/mmaps may still reference this page and the stock
+	 * file_operations has no release hook.
 	 */
 	mutex_lock(&NKSU_STATUS_LOCK_OBJ);
 	fake_status = NULL;

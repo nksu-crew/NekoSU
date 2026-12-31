@@ -31,10 +31,6 @@ int nksu_live_context_to_sid(const char *context, u32 len, u32 *sid);
 struct selinux_policy;
 struct selinux_policy *nksu_orig_policy_get(void);
 
-/*
- * Clone the live working policy off-line, install a mutated clone with an RCU
- * grace period before freeing the previous one, or discard a clone.
- */
 struct selinux_policy *nksu_work_policy_dup(void);
 int nksu_work_policy_install(struct selinux_policy *new_pol);
 void nksu_work_policy_free(struct selinux_policy *pol);

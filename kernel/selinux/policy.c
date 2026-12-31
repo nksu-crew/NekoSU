@@ -42,11 +42,7 @@
 #include "selinux/selinux.h"
 #include "lib/symbol/symbol.h"
 
-/*
- * Policy-change notifications normally also invalidate the NetLabel cache and
- * remeasure the policy with IMA.  Both are optional (CONFIG_NETLABEL/CONFIG_IMA
- * vary across kernels), so resolve and call them only when present.
- */
+/* NetLabel and IMA notifications are optional per kernel config. */
 extern typeof(selinux_state) *nksu_selinux_state;
 typedef void (*nksu_netlbl_invalidate_fn)(void);
 static nksu_netlbl_invalidate_fn nksu_netlbl_invalidate_p;
@@ -235,12 +231,7 @@ static void nksu_policy_free(struct selinux_policy *pol)
 	kfree(pol);
 }
 
-/*
- * Copy a selinux_policy through the policydb serialiser and its class map.
- * @share_sidtab keeps the old sidtab shared (used by runtime working-copy
- * replacements, so SIDs stay valid across the swap); otherwise the sidtab is
- * cloned privately (used once at boot to isolate the clean policy).
- */
+/* @share_sidtab keeps SIDs valid across runtime working-policy swaps. */
 static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol, bool share_sidtab)
 {
 	struct policydb *old_pdb = &old_pol->policydb;
@@ -333,11 +324,7 @@ err_data:
 	return ERR_PTR(ret);
 }
 
-/*
- * The runtime working policy shares its sidtab between successive clones so
- * SIDs resolved under one version remain valid after the next one is
- * published.  Only the policydb and class map belong to each individual copy.
- */
+/* Shared sidtab stays owned by the live policy. */
 static void nksu_policy_free_shared(struct selinux_policy *pol)
 {
 	if (!pol)
@@ -352,10 +339,7 @@ void nksu_work_policy_free(struct selinux_policy *pol)
 	nksu_policy_free_shared(pol);
 }
 
-/*
- * Clone the live working policy for off-line mutation.  Callers must not hold
- * policy_mutex; the clone is not published until nksu_work_policy_install().
- */
+/* Caller must not hold policy_mutex; the clone is published by install. */
 struct selinux_policy *nksu_work_policy_dup(void)
 {
 	struct selinux_policy *live, *clone;
@@ -371,9 +355,8 @@ struct selinux_policy *nksu_work_policy_dup(void)
 }
 
 /*
- * Publish a fully built working policy in place of the previous one, matching
- * SELinux's policy commit model: swap under policy_mutex, wait for an RCU
- * grace period, then free the old policy.  @new_pol is consumed either way.
+ * Consumes @new_pol.  Swaps under policy_mutex and frees the old policy after
+ * an RCU grace period.
  */
 int nksu_work_policy_install(struct selinux_policy *new_pol)
 {
@@ -763,11 +746,8 @@ void sepolicy_restore(void)
 	}
 
 	/*
-	 * The working policy shares the live sidtab, which contains SIDs that
-	 * reference injected types absent from the preserved clean policy.
-	 * Publishing that policy with those SIDs would index past the clean
-	 * type arrays, so build a fresh sidtab for the clean policy; unknown
-	 * SIDs then resolve to unlabeled just as with the 5.7+ restore path.
+	 * Shared sidtab holds SIDs for injected types absent from the clean
+	 * policy; a fresh sidtab avoids indexing past the clean type arrays.
 	 */
 	new_sidtab = kzalloc(sizeof(*new_sidtab), GFP_KERNEL);
 	if (!new_sidtab) {
@@ -790,7 +770,6 @@ void sepolicy_restore(void)
 
 	if (old_pdb.p_types.table != nksu_orig_pdb->p_types.table)
 		policydb_destroy(&old_pdb);
-	/* The write lock drained all readers of the old policy and sidtab. */
 	if (old_sidtab && old_sidtab != new_sidtab) {
 		sidtab_destroy(old_sidtab);
 		kfree(old_sidtab);

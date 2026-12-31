@@ -1125,12 +1125,6 @@ static int rule_add_typeattribute(struct policydb *db, const char *type, const c
 static atomic_t rule_batch_depth = ATOMIC_INIT(0);
 static atomic_t rule_reset_pending = ATOMIC_INIT(0);
 
-/*
- * Rule mutations never touch the published policy.  Every operation works on
- * a private clone; a batch shares one clone and publishes it once at the end.
- * This matches SELinux's policy-commit model (build off-line, swap the RCU
- * pointer, wait for a grace period, then free the old policy).
- */
 static DEFINE_MUTEX(nksu_rule_state_lock);
 static unsigned int nksu_rule_batch_level;
 static struct task_struct *nksu_rule_batch_owner;
