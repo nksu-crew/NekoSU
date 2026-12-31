@@ -78,8 +78,8 @@ static long ioc_remove_profile(const __u32 __user *data)
 
 /*
  * Serialize the profile table into the caller's buffer.  The manager reads it
- * with JNI instead of keeping its own copy, so the kernel stays the single
- * source of truth.  Returns the byte count, or a negative errno.
+ * from the kernel instead of keeping its own copy, so the kernel stays the
+ * single source of truth.  Returns the byte count, or a negative errno.
  */
 static long ioc_get_profiles(const struct nksu_buf_cmd __user *arg)
 {
@@ -122,7 +122,7 @@ static long ioc_get_version(struct nksu_version_cmd __user *data)
 	return copy_to_user(data, version, len) ? -EFAULT : 0;
 }
 
-/* Serialize the registered features for the manager's JNI query. */
+/* Serialize the registered features for the manager's query. */
 static long ioc_feature_list(struct nksu_feature_list_cmd __user *data)
 {
 	char *buf;

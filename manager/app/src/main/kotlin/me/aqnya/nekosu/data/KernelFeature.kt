@@ -1,6 +1,6 @@
 package me.aqnya.nekosu.data
 
-import me.aqnya.nekosu.neko.NekoNative
+import me.aqnya.nekosu.neko.NekoIoctl
 
 internal val FEATURE_WHITESPACE = Regex("\\s+")
 
@@ -14,12 +14,12 @@ object KernelFeature {
         val enabled: Boolean,
     )
 
-    fun list(): List<Info> = parseFeatureTable(NekoNative.featureList())
+    fun list(): List<Info> = parseFeatureTable(NekoIoctl.featureList())
 
     fun set(
         id: Int,
         enabled: Boolean,
-    ): Boolean = NekoNative.featureSet(id, if (enabled) 1L else 0L)
+    ): Boolean = NekoIoctl.featureSet(id, if (enabled) 1L else 0L)
 }
 
 internal fun parseFeatureTable(text: String?): List<KernelFeature.Info> =

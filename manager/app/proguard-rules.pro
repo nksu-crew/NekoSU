@@ -23,3 +23,9 @@
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
+
+# JNA 通过反射调用 Library 接口方法，接口与方法名不能混淆。
+-keep class com.sun.jna.** { *; }
+-keep class dev.ioctl.** { *; }
+-keep interface dev.ioctl.** { *; }
+-keep interface me.aqnya.nekosu.neko.NekoIoctl$LibC { *; }

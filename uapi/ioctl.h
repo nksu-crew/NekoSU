@@ -13,7 +13,7 @@
  *
  * It is included by the kernel module (kernel/manager/ioctl.h) and the ncore
  * userspace runtime (manager/app/src/main/cpp/ncore); the Compose manager reaches the same ABI
- * through its C++ JNI bridge (manager/app/src/main/cpp/jni/).  Keep it
+ * through ioctl-kmp (manager/app/src/main/kotlin/me/aqnya/nekosu/neko/NekoIoctl.kt).  Keep it
  * portable between kernel and userspace:
  * only <linux/ioctl.h> and <linux/types.h> may be used.
  */

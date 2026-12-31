@@ -14,17 +14,17 @@ object NekoKernel {
         val domain: String,
     )
 
-    fun version(): String? = NekoNative.version()?.takeIf { it.isNotBlank() }
+    fun version(): String? = NekoIoctl.version()?.takeIf { it.isNotBlank() }
 
     val available: Boolean
         get() = version() != null
 
     fun profiles(): List<Profile>? {
-        val text = NekoNative.listProfiles() ?: return null
+        val text = NekoIoctl.listProfiles() ?: return null
         return parseAllowProfile(text).also { Log.d(TAG, "profiles count=${it.size}") }
     }
 
-    fun removeProfile(uid: Int): Boolean = NekoNative.removeProfile(uid)
+    fun removeProfile(uid: Int): Boolean = NekoIoctl.removeProfile(uid)
 
     fun setProfile(
         uid: Int,
@@ -32,10 +32,10 @@ object NekoKernel {
         domain: String,
         namespace: Int,
         rootUid: Int,
-    ): Boolean = NekoNative.setProfile(uid, caps, domain, namespace, rootUid)
+    ): Boolean = NekoIoctl.setProfile(uid, caps, domain, namespace, rootUid)
 
     fun features(): Map<String, Long>? {
-        val text = NekoNative.featureList() ?: return null
+        val text = NekoIoctl.featureList() ?: return null
         return text
             .lineSequence()
             .mapNotNull { line ->

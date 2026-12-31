@@ -296,6 +296,9 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
 
     implementation(libs.material.kolor)
+    implementation(libs.ioctl.kmp)
+    // ioctl-kmp ships the JNA AAR at runtime; compile against it for prctl.
+    compileOnly(libs.jna)
     implementation(libs.mochi.compose)
     implementation(libs.mochi.icons) {
         // mochi-icons 0.7.0 declares a dependency on mochi-compose 0.7.0; keep

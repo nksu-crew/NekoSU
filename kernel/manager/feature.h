@@ -9,12 +9,12 @@
  *
  * A feature is a named, id-addressed switch with a get and a set handler (the
  * set handler may be NULL for read-only features).  The manager drives them
- * over the control fd (IOC_FEATURE_*) and ncore exposes the same through JNI,
- * mirroring KernelSU's ksu_register_feature_handler.
+ * over the control fd (IOC_FEATURE_*), mirroring KernelSU's
+ * ksu_register_feature_handler.
  *
  * Feature ids are a wire contract shared with the manager; keep them in sync
- * with the kernel UAPI header and the manager's JNI bridge
- * (manager/app/src/main/cpp/jni/).
+ * with the kernel UAPI header and the manager's ioctl implementation
+ * (manager/app/src/main/kotlin/me/aqnya/nekosu/neko/NekoIoctl.kt).
  */
 #define NKSU_FEATURE_SELINUX_HIDE 1
 #define NKSU_FEATURE_UMOUNT 2

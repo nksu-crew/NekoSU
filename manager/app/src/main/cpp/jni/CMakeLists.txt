@@ -22,7 +22,6 @@ add_library(neko SHARED
 )
 target_include_directories(neko PRIVATE
     include
-    "${REPO_ROOT}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../third_party"
 )
 target_compile_features(neko PRIVATE cxx_std_20)
@@ -35,5 +34,5 @@ target_compile_options(neko PRIVATE
     -fno-rtti
 )
 target_link_options(neko PRIVATE -Wl,--exclude-libs,ALL -Wl,-s)
-target_link_libraries(neko PRIVATE boot kzcall log z)
+target_link_libraries(neko PRIVATE boot log z)
 nksu_stage_target(neko)

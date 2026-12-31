@@ -23,6 +23,7 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") {
             content {
                 includeGroup("com.github.nksu-crew.mochi-compose")
+                includeGroup("com.github.aqnya.ioctl-kmp")
             }
         }
     }
