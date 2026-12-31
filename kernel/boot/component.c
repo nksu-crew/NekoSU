@@ -49,8 +49,6 @@ static const struct nksu_component nksu_components[] = {
 	NKSU_FEATURE_COMPONENT("uid profile", nksu_profile_init, nksu_profile_exit),
 	NKSU_FEATURE_COMPONENT("tracepoint hook", load_tracepoint_hook, unload_tracepoint_hook),
 	NKSU_FEATURE_COMPONENT("ncore bootstrap", ncore_boot_init, ncore_boot_exit),
-	NKSU_FEATURE_COMPONENT("ncore umount check", ncore_shutdown_init,
-			       ncore_shutdown_exit),
 	NKSU_FEATURE_COMPONENT("SELinux hide", nksu_selinux_hide_init, nksu_selinux_hide_exit),
 };
 
