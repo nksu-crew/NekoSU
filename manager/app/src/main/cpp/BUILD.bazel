@@ -39,7 +39,6 @@ nksu_android_binary(
         "-Werror",
         "-fPIE",
     ],
-    include_dirs = ["manager/app/src/main/cpp/su/src"],
     linkopts = [
         "-pie",
         "-Wl,-s",
