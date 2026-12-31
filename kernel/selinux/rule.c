@@ -858,7 +858,10 @@ static int rule_add_type_datum(struct policydb *db, const char *type_name, bool 
 	db->type_val_to_struct[value - 1] = type;
 	db->sym_val_to_name[SYM_TYPES][value - 1] = key;
 
+	/* Sparse role values leave NULL holes in role_val_to_struct[]. */
 	for (i = 0; i < db->p_roles.nprim; ++i) {
+		if (!db->role_val_to_struct[i])
+			continue;
 		if (ebitmap_set_bit(&db->role_val_to_struct[i]->types, value - 1, 1) && !ret)
 			ret = -ENOMEM;
 	}
@@ -1027,8 +1030,12 @@ static int rule_add_type_datum(struct policydb *db, const char *type_name, bool 
 	flex_array_put_ptr(db->type_val_to_struct_array, value - 1, type, GFP_KERNEL);
 	flex_array_put_ptr(db->sym_val_to_name[SYM_TYPES], value - 1, key, GFP_KERNEL);
 
-	for (i = 0; i < db->p_roles.nprim; ++i)
+	/* Sparse role values leave NULL holes in role_val_to_struct[]. */
+	for (i = 0; i < db->p_roles.nprim; ++i) {
+		if (!db->role_val_to_struct[i])
+			continue;
 		ebitmap_set_bit(&db->role_val_to_struct[i]->types, value - 1, 1);
+	}
 	return 0;
 
 err_free:
