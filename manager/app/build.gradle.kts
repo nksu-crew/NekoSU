@@ -146,7 +146,10 @@ android {
     buildToolsVersion = "37.0.0"
 
     sourceSets {
-        getByName("main").jniLibs.setSrcDirs(listOf(jniLibsDir))
+        getByName("main").jniLibs.directories.apply {
+            clear()
+            add(jniLibsDir.absolutePath)
+        }
     }
 
     defaultConfig {
@@ -216,12 +219,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             keepDebugSymbols += "**/*.so"
-            excludes += "lib/armeabi-v7a/**"
-            excludes += "lib/armeabi/**"
-            excludes += "lib/x86/**"
-            excludes += "lib/x86_64/**"
-            excludes += "lib/mips/**"
-            excludes += "lib/mips64/**"
+
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -230,20 +228,21 @@ android {
     }
 }
 
-val verifyNksuJniLibs by tasks.registering {
-    group = "verification"
-    description = "Verifies the Bazel-built native libraries are staged in jniLibs"
-    doLast {
-        val abiDir = File(jniLibsDir, "arm64-v8a")
-        val missing = requiredJniLibs.filterNot { File(abiDir, it).isFile }
-        if (missing.isNotEmpty()) {
-            error(
-                "missing native libraries in ${abiDir.absolutePath}: ${missing.joinToString()}; " +
-                    "run `bazel build //manager/app/src/main/cpp:jni_libs` first",
-            )
+val verifyNksuJniLibs =
+    tasks.register("verifyNksuJniLibs") {
+        group = "verification"
+        description = "Verifies the Bazel-built native libraries are staged in jniLibs"
+        doLast {
+            val abiDir = File(jniLibsDir, "arm64-v8a")
+            val missing = requiredJniLibs.filterNot { File(abiDir, it).isFile }
+            if (missing.isNotEmpty()) {
+                error(
+                    "missing native libraries in ${abiDir.absolutePath}: ${missing.joinToString()}; " +
+                        "run `bazel build //manager/app/src/main/cpp:jni_libs` first",
+                )
+            }
         }
     }
-}
 
 tasks
     .matching {
