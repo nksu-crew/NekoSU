@@ -451,8 +451,7 @@ private fun SupportTile(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            ).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         MochiIonicon(icon, tint = scheme.onSurfaceVariant, size = 20.dp)

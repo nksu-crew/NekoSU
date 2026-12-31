@@ -216,6 +216,12 @@ android {
         jniLibs {
             useLegacyPackaging = true
             keepDebugSymbols += "**/*.so"
+            excludes += "lib/armeabi-v7a/**"
+            excludes += "lib/armeabi/**"
+            excludes += "lib/x86/**"
+            excludes += "lib/x86_64/**"
+            excludes += "lib/mips/**"
+            excludes += "lib/mips64/**"
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -239,10 +245,11 @@ val verifyNksuJniLibs by tasks.registering {
     }
 }
 
-tasks.matching {
-    it.name == "preBuild" ||
-        (it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"))
-}.configureEach { dependsOn(verifyNksuJniLibs) }
+tasks
+    .matching {
+        it.name == "preBuild" ||
+            (it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"))
+    }.configureEach { dependsOn(verifyNksuJniLibs) }
 
 fun org.gradle.api.artifacts.ExternalModuleDependency.excludeKmpWrappers() {
     exclude(group = "org.jetbrains.compose.foundation")
