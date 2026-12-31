@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,9 +34,14 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.common.openUrl
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion
 import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+
+private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
+
+private const val SPONSOR_URL = "https://github.com/sponsors/nksu-crew"
 
 @Composable
 fun HomeScreen(
@@ -89,6 +95,7 @@ fun HomeScreen(
             item(key = "info") { SystemInfoSection(device) }
         }
         item(key = "support") {
+            val context = LocalContext.current
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -98,12 +105,14 @@ fun HomeScreen(
                     title = stringResource(R.string.home_support_title),
                     summary = stringResource(R.string.mochi_home_support_short),
                     modifier = Modifier.weight(1f),
+                    onClick = { openUrl(context, SPONSOR_URL) },
                 )
                 SupportCard(
                     icon = Icons.TwoTone.MenuBook,
                     title = stringResource(R.string.home_learn_nekosu),
                     summary = stringResource(R.string.mochi_home_learn_short),
                     modifier = Modifier.weight(1f),
+                    onClick = { openUrl(context, REPOSITORY_URL) },
                 )
             }
         }
@@ -273,9 +282,10 @@ private fun SupportCard(
     title: String,
     summary: String,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val colors = COUITheme.colorScheme
-    Card(modifier = modifier) {
+    Card(modifier = modifier, onClick = onClick) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

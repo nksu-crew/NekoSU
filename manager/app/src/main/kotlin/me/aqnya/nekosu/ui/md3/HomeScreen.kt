@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,9 +48,14 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.common.openUrl
 import me.aqnya.nekosu.ui.theme.LocalMd3SemanticColors
 import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+
+private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
+
+private const val SPONSOR_URL = "https://github.com/sponsors/nksu-crew"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -405,18 +411,21 @@ private fun Md3InfoRow(entry: Md3InfoEntry) {
 
 @Composable
 private fun Md3SupportSections() {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Md3LinkSection(
             title = stringResource(R.string.home_support_title),
             icon = Icons.TwoTone.Favorite,
             rowTitle = stringResource(R.string.home_support_title),
             description = stringResource(R.string.mochi_home_support_short),
+            onClick = { openUrl(context, SPONSOR_URL) },
         )
         Md3LinkSection(
             title = stringResource(R.string.home_learn_nekosu),
             icon = Icons.AutoMirrored.TwoTone.MenuBook,
             rowTitle = stringResource(R.string.home_learn_nekosu),
             description = stringResource(R.string.mochi_home_learn_short),
+            onClick = { openUrl(context, REPOSITORY_URL) },
         )
     }
 }

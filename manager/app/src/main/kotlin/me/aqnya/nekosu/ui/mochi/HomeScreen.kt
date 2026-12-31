@@ -1,5 +1,6 @@
 package me.aqnya.nekosu.ui.mochi
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +38,7 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.common.openUrl
 import me.aqnya.nekosu.ui.mochi.TileColors
 import me.aqnya.nekosu.ui.mochi.rememberTileTone
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion
@@ -59,6 +61,10 @@ import ui.feice.mochi.theme.MochiTheme
 
 private val HeroShape = MochiRoundedRectangle(MochiListDefaults.SectionCorner)
 
+private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
+
+private const val SPONSOR_URL = "https://github.com/sponsors/nksu-crew"
+
 @Composable
 fun HomeScreen(
     onOpenTab: (RootTabKey) -> Unit,
@@ -72,6 +78,7 @@ fun HomeScreen(
     val profiles = state.profiles
     val status = state.status
     val device = state.device
+    val context = LocalContext.current
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.app_name),
         modifier = modifier,
@@ -96,7 +103,7 @@ fun HomeScreen(
             }
         }
         item(key = "info") { device?.let { SystemInfoSection(it) } }
-        item(key = "support") { SupportSection() }
+        item(key = "support") { SupportSection(context) }
     }
 }
 
@@ -384,13 +391,14 @@ private fun InfoCellView(
 }
 
 @Composable
-private fun SupportSection() {
+private fun SupportSection(context: Context) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) {
             SupportTile(
                 icon = "heart",
                 title = stringResource(R.string.home_support_title),
                 summary = stringResource(R.string.mochi_home_support_short),
+                onClick = { openUrl(context, SPONSOR_URL) },
             )
         }
         Box(Modifier.weight(1f)) {
@@ -398,6 +406,7 @@ private fun SupportSection() {
                 icon = "book",
                 title = stringResource(R.string.home_learn_nekosu),
                 summary = stringResource(R.string.mochi_home_learn_short),
+                onClick = { openUrl(context, REPOSITORY_URL) },
             )
         }
     }
@@ -408,6 +417,7 @@ private fun SupportTile(
     icon: String,
     title: String,
     summary: String,
+    onClick: () -> Unit,
 ) {
     val scheme = MochiTheme.colorScheme
     Column(
@@ -416,7 +426,11 @@ private fun SupportTile(
             .fillMaxWidth()
             .clip(HeroShape)
             .background(MochiDefaults.groupedContainer())
-            .clickable(remember { MutableInteractionSource() }, indication = null) {}
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
