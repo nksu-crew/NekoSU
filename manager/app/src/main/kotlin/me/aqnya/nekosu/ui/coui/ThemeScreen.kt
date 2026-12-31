@@ -206,8 +206,11 @@ fun ThemeScreen(
                                             .clip(CircleShape)
                                             .background(color)
                                             .then(
-                                                if (selected) Modifier.border(3.dp, colors.labelPrimary, CircleShape)
-                                                else Modifier,
+                                                if (selected) {
+                                                    Modifier.border(3.dp, colors.labelPrimary, CircleShape)
+                                                } else {
+                                                    Modifier
+                                                },
                                             ).clickable { viewModel.setMd3SeedColor(seed) },
                                     contentAlignment = Alignment.Center,
                                 ) {

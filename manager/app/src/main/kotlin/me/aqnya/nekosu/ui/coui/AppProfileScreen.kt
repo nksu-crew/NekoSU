@@ -151,10 +151,17 @@ fun AppProfileScreen(
                             recommended = true,
                             onClick = {
                                 when (field) {
-                                    ProfileEditField.Uid -> fieldDraft.toIntOrNull()?.let { update(profile.copy(runAsUid = it)) }
-                                    ProfileEditField.Gid -> fieldDraft.toIntOrNull()?.let { update(profile.copy(runAsGid = it)) }
-                                    ProfileEditField.Context ->
+                                    ProfileEditField.Uid -> {
+                                        fieldDraft.toIntOrNull()?.let { update(profile.copy(runAsUid = it)) }
+                                    }
+
+                                    ProfileEditField.Gid -> {
+                                        fieldDraft.toIntOrNull()?.let { update(profile.copy(runAsGid = it)) }
+                                    }
+
+                                    ProfileEditField.Context -> {
                                         if (isValidSelinuxContext(fieldDraft)) update(profile.copy(context = fieldDraft))
+                                    }
                                 }
                                 editingField = null
                             },

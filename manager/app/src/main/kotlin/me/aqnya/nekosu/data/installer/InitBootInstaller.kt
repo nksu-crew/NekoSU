@@ -166,12 +166,23 @@ object InitBootInstaller {
                     if (auto) {
                         val activeSlot = currentSlotSuffix()
                         when {
-                            !targetInactive -> activeSlot.orEmpty()
-                            activeSlot == "_a" -> "_b"
-                            activeSlot == "_b" -> "_a"
-                            else -> throw IllegalStateException(
-                                "cannot determine the active A/B slot; inactive-slot install is unavailable",
-                            )
+                            !targetInactive -> {
+                                activeSlot.orEmpty()
+                            }
+
+                            activeSlot == "_a" -> {
+                                "_b"
+                            }
+
+                            activeSlot == "_b" -> {
+                                "_a"
+                            }
+
+                            else -> {
+                                throw IllegalStateException(
+                                    "cannot determine the active A/B slot; inactive-slot install is unavailable",
+                                )
+                            }
                         }
                     } else {
                         ""

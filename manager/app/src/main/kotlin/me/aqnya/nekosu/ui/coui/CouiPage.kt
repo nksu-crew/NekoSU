@@ -20,8 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -183,13 +183,11 @@ private class PageContentPadding(
     private val innerPadding: PaddingValues,
     private val navBottom: Dp,
 ) : PaddingValues {
-    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
-        innerPadding.calculateLeftPadding(layoutDirection)
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = innerPadding.calculateLeftPadding(layoutDirection)
 
     override fun calculateTopPadding(): Dp = innerPadding.calculateTopPadding() + 12.dp
 
-    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
-        innerPadding.calculateRightPadding(layoutDirection)
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = innerPadding.calculateRightPadding(layoutDirection)
 
     override fun calculateBottomPadding(): Dp = max(innerPadding.calculateBottomPadding(), navBottom)
 }

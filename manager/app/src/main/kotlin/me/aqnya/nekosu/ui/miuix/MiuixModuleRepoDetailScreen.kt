@@ -314,9 +314,13 @@ private fun MiuixInstallBlock(
                 TextButton(
                     text =
                         when (phase) {
-                            is InstallPhase.Downloading ->
+                            is InstallPhase.Downloading -> {
                                 stringResource(R.string.repo_downloading, (phase.progress * 100).toInt())
-                            else -> stringResource(R.string.repo_install_now)
+                            }
+
+                            else -> {
+                                stringResource(R.string.repo_install_now)
+                            }
                         },
                     onClick = onInstall,
                     enabled = !busy,

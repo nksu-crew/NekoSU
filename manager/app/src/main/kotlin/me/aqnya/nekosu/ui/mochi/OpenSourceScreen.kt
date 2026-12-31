@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.ui.common.openSourceLicenses
+import me.aqnya.nekosu.ui.common.openUrl
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
@@ -35,21 +36,10 @@ fun OpenSourceScreen(
                         item.name,
                         subtitle = "${item.author} · ${item.license}",
                         chevron = true,
-                        onClick = { openLicenseUrl(context, item.url) },
+                        onClick = { openUrl(context, item.url) },
                     )
                 }
             }
         }
-    }
-}
-
-private fun openLicenseUrl(
-    context: Context,
-    url: String,
-) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (e: Exception) {
-        Log.w(TAG, "cannot open $url", e)
     }
 }

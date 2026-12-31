@@ -116,22 +116,22 @@ fun ModuleRepoDetailScreen(
             }
         },
         overlays = {
-        val target = chosen
-        CouiConfirmDialog(
-            show = state.confirm && target != null,
-            title = stringResource(R.string.repo_install_confirm_title, module.name),
-            message =
-                target?.let {
-                    stringResource(
-                        R.string.repo_install_confirm_message,
-                        it.zipName,
-                        formatSize(it.zipSize),
-                    )
-                } ?: "",
-            confirmText = stringResource(R.string.repo_install_now),
-            onConfirm = { target?.let(viewModel::install) },
-            onDismiss = viewModel::dismissConfirm,
-        )
+            val target = chosen
+            CouiConfirmDialog(
+                show = state.confirm && target != null,
+                title = stringResource(R.string.repo_install_confirm_title, module.name),
+                message =
+                    target?.let {
+                        stringResource(
+                            R.string.repo_install_confirm_message,
+                            it.zipName,
+                            formatSize(it.zipSize),
+                        )
+                    } ?: "",
+                confirmText = stringResource(R.string.repo_install_now),
+                onConfirm = { target?.let(viewModel::install) },
+                onDismiss = viewModel::dismissConfirm,
+            )
         },
     ) {
         item(key = "overview") {
@@ -228,8 +228,6 @@ fun ModuleRepoDetailScreen(
             )
         }
     }
-
-
 }
 
 @Composable
@@ -377,7 +375,9 @@ private fun InstallActionBlock(
                         )
                     }
 
-                    else -> stringResource(R.string.repo_install_now)
+                    else -> {
+                        stringResource(R.string.repo_install_now)
+                    }
                 },
             )
         }

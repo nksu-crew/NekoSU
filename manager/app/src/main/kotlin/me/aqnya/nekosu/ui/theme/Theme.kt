@@ -8,17 +8,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import androidx.compose.ui.graphics.Color
 import me.aqnya.nekosu.BuildConfig
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.GlassStyle
 import me.aqnya.nekosu.data.Md3DarkMode
 import me.aqnya.nekosu.data.TopBarStyle
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
-import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
-import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import me.aqnya.nekosu.ui.miuix.LocalMiuixGlassEnabled
 import me.aqnya.nekosu.ui.miuix.miuixGlassSupported
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
@@ -37,6 +34,9 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.ThemeController
 import ui.feice.mochi.theme.mochiGlassMaterials
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.Mochi }
 
@@ -68,30 +68,39 @@ fun CouiAppTheme(content: @Composable () -> Unit) {
         ) {
             val mode =
                 when (appearance.md3DarkMode) {
-                    me.aqnya.nekosu.data.Md3DarkMode.System ->
+                    me.aqnya.nekosu.data.Md3DarkMode.System -> {
                         if (appearance.md3DynamicColor) {
                             CouiColorSchemeMode.MonetSystem
                         } else {
                             CouiColorSchemeMode.System
                         }
+                    }
 
-                    me.aqnya.nekosu.data.Md3DarkMode.Light ->
+                    me.aqnya.nekosu.data.Md3DarkMode.Light -> {
                         if (appearance.md3DynamicColor) {
                             CouiColorSchemeMode.MonetLight
                         } else {
                             CouiColorSchemeMode.Light
                         }
+                    }
 
-                    me.aqnya.nekosu.data.Md3DarkMode.Dark ->
+                    me.aqnya.nekosu.data.Md3DarkMode.Dark -> {
                         if (appearance.md3DynamicColor) {
                             CouiColorSchemeMode.MonetDark
                         } else {
                             CouiColorSchemeMode.Dark
                         }
+                    }
                 }
             CouiThemeController(
                 colorSchemeMode = mode,
-                keyColor = if (appearance.md3DynamicColor) null else androidx.compose.ui.graphics.Color(appearance.md3SeedColor),
+                keyColor =
+                    if (appearance.md3DynamicColor) {
+                        null
+                    } else {
+                        androidx.compose.ui.graphics
+                            .Color(appearance.md3SeedColor)
+                    },
             )
         }
     CouiTheme(controller = controller) { content() }

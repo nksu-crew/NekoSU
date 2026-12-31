@@ -2,11 +2,11 @@ package me.aqnya.nekosu.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import me.aqnya.nekosu.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import me.aqnya.nekosu.BuildConfig
 
 enum class GlassStyle {
     Regular,

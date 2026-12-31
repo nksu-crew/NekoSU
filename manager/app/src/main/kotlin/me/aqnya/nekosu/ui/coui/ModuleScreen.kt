@@ -198,42 +198,42 @@ fun ModuleScreen(
             )
         },
         overlays = {
-        SortDialog(
-            show = menu,
-            actionFirst = actionFirst,
-            enabledFirst = enabledFirst,
-            onToggleActionFirst = viewModel::toggleActionFirst,
-            onToggleEnabledFirst = viewModel::toggleEnabledFirst,
-            onDismiss = { menu = false },
-        )
-
-        pendingRemove?.let { module ->
-            CouiConfirmDialog(
-                show = true,
-                title = stringResource(R.string.uninstall),
-                message = module.name,
-                confirmText = stringResource(R.string.uninstall),
-                onConfirm = {
-                    viewModel.uninstall(module)
-                    pendingRemove = null
-                },
-                onDismiss = { pendingRemove = null },
-                destructive = true,
+            SortDialog(
+                show = menu,
+                actionFirst = actionFirst,
+                enabledFirst = enabledFirst,
+                onToggleActionFirst = viewModel::toggleActionFirst,
+                onToggleEnabledFirst = viewModel::toggleEnabledFirst,
+                onDismiss = { menu = false },
             )
-        }
 
-        ImportDialogs(
-            phase = state.importPhase,
-            onDismiss = viewModel::dismissImport,
-            onConfirm = viewModel::beginInstall,
-        )
+            pendingRemove?.let { module ->
+                CouiConfirmDialog(
+                    show = true,
+                    title = stringResource(R.string.uninstall),
+                    message = module.name,
+                    confirmText = stringResource(R.string.uninstall),
+                    onConfirm = {
+                        viewModel.uninstall(module)
+                        pendingRemove = null
+                    },
+                    onDismiss = { pendingRemove = null },
+                    destructive = true,
+                )
+            }
 
-        UpdateDialogs(
-            phase = state.updatePhase,
-            onDismiss = viewModel::dismissUpdate,
-            onConfirm = viewModel::downloadUpdate,
-            onCancelBusy = viewModel::cancelUpdate,
-        )
+            ImportDialogs(
+                phase = state.importPhase,
+                onDismiss = viewModel::dismissImport,
+                onConfirm = viewModel::beginInstall,
+            )
+
+            UpdateDialogs(
+                phase = state.updatePhase,
+                onDismiss = viewModel::dismissUpdate,
+                onConfirm = viewModel::downloadUpdate,
+                onCancelBusy = viewModel::cancelUpdate,
+            )
         },
     ) {
         when {
@@ -277,8 +277,6 @@ fun ModuleScreen(
             }
         }
     }
-
-
 }
 
 @Composable
@@ -420,7 +418,14 @@ private fun ModuleCard(
                     text = module.name,
                     modifier = Modifier.weight(1f),
                     style = COUITheme.textStyles.headlineXS.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (module.remove) colors.labelTertiary else if (module.enabled) colors.labelPrimary else colors.labelSecondary,
+                    color =
+                        if (module.remove) {
+                            colors.labelTertiary
+                        } else if (module.enabled) {
+                            colors.labelPrimary
+                        } else {
+                            colors.labelSecondary
+                        },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

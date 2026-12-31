@@ -130,14 +130,15 @@ val ndkHome: String? =
 val ndkRevision: String? =
     ndkHome?.let { home ->
         runCatching {
-                File(home, "source.properties").readLines().firstNotNullOfOrNull { line: String ->
-                    line.trim().takeIf { it.startsWith("Pkg.Revision") }
-                        ?.substringAfter("=")
-                        ?.trim()
-                        ?.substringBefore("-")
-                }
+            File(home, "source.properties").readLines().firstNotNullOfOrNull { line: String ->
+                line
+                    .trim()
+                    .takeIf { it.startsWith("Pkg.Revision") }
+                    ?.substringAfter("=")
+                    ?.trim()
+                    ?.substringBefore("-")
             }
-            .getOrNull()
+        }.getOrNull()
     }
 val nksuDebugFlag: String =
     System.getenv("NKSU_DEBUG_FLAG")?.trim()?.takeIf { it.isNotEmpty() } ?: "y"
@@ -253,13 +254,14 @@ android {
             useLegacyPackaging = true
             // Native payloads are stripped at link time and signed afterwards;
             // AGP must not strip them again or the appended signatures break.
-            keepDebugSymbols += listOf(
-                "**/libncore.so",
-                "**/libsu.so",
-                "**/libresetprop.so",
-                "**/libneko.so",
-                "**/libinit.so",
-            )
+            keepDebugSymbols +=
+                listOf(
+                    "**/libncore.so",
+                    "**/libsu.so",
+                    "**/libresetprop.so",
+                    "**/libneko.so",
+                    "**/libinit.so",
+                )
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
