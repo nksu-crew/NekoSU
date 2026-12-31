@@ -23,17 +23,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
 import me.aqnya.nekosu.data.NekoStatus
@@ -44,6 +47,9 @@ import me.aqnya.nekosu.ui.mochi.rememberTileTone
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion
 import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.effect.elastic.mochiPressDeform
@@ -62,8 +68,6 @@ import ui.feice.mochi.theme.MochiTheme
 private val HeroShape = MochiRoundedRectangle(MochiListDefaults.SectionCorner)
 
 private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
-
-private const val SPONSOR_URL = "https://github.com/sponsors/nksu-crew"
 
 @Composable
 fun HomeScreen(
@@ -392,13 +396,14 @@ private fun InfoCellView(
 
 @Composable
 private fun SupportSection(context: Context) {
+    var showSponsorNotice by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) {
             SupportTile(
                 icon = "heart",
                 title = stringResource(R.string.home_support_title),
                 summary = stringResource(R.string.mochi_home_support_short),
-                onClick = { openUrl(context, SPONSOR_URL) },
+                onClick = { showSponsorNotice = true },
             )
         }
         Box(Modifier.weight(1f)) {
@@ -409,6 +414,22 @@ private fun SupportSection(context: Context) {
                 onClick = { openUrl(context, REPOSITORY_URL) },
             )
         }
+    }
+    if (showSponsorNotice) {
+        MochiDialog(
+            visible = true,
+            onDismissRequest = { showSponsorNotice = false },
+            title = stringResource(R.string.home_support_title),
+            message = stringResource(R.string.home_sponsor_paused),
+            actions =
+                persistentListOf(
+                    MochiDialogAction(
+                        stringResource(android.R.string.ok),
+                        MochiDialogActionRole.Primary,
+                        onClick = { showSponsorNotice = false },
+                    ),
+                ),
+        )
     }
 }
 

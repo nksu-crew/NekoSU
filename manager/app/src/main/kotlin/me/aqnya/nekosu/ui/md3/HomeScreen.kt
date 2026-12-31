@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.MenuBook
 import androidx.compose.material.icons.twotone.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,12 +29,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,8 +59,6 @@ import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 
 private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
-
-private const val SPONSOR_URL = "https://github.com/sponsors/nksu-crew"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -412,13 +415,14 @@ private fun Md3InfoRow(entry: Md3InfoEntry) {
 @Composable
 private fun Md3SupportSections() {
     val context = LocalContext.current
+    var showSponsorNotice by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Md3LinkSection(
             title = stringResource(R.string.home_support_title),
             icon = Icons.TwoTone.Favorite,
             rowTitle = stringResource(R.string.home_support_title),
             description = stringResource(R.string.mochi_home_support_short),
-            onClick = { openUrl(context, SPONSOR_URL) },
+            onClick = { showSponsorNotice = true },
         )
         Md3LinkSection(
             title = stringResource(R.string.home_learn_nekosu),
@@ -426,6 +430,18 @@ private fun Md3SupportSections() {
             rowTitle = stringResource(R.string.home_learn_nekosu),
             description = stringResource(R.string.mochi_home_learn_short),
             onClick = { openUrl(context, REPOSITORY_URL) },
+        )
+    }
+    if (showSponsorNotice) {
+        AlertDialog(
+            onDismissRequest = { showSponsorNotice = false },
+            title = { Text(stringResource(R.string.home_support_title)) },
+            text = { Text(stringResource(R.string.home_sponsor_paused)) },
+            confirmButton = {
+                TextButton(onClick = { showSponsorNotice = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
         )
     }
 }

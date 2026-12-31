@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,8 +44,6 @@ import me.aqnya.nekosu.ui.viewmodel.appViewModel
 
 private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
 
-private const val SPONSOR_URL = "https://github.com/sponsors/nksu-crew"
-
 @Composable
 fun HomeScreen(
     onOpenTab: (RootTabKey) -> Unit,
@@ -56,6 +57,7 @@ fun HomeScreen(
     val profiles = state.profiles
     val status = state.status
     val device = state.device
+    var showSponsorNotice by remember { mutableStateOf(false) }
 
     CouiPage(
         title = stringResource(R.string.app_name),
@@ -63,6 +65,14 @@ fun HomeScreen(
         topBarStyle = CouiTopBarStyle.Large,
         actions = {
             if (status.phase == NekoStatus.Phase.Active) CouiRebootMenu()
+        },
+        overlays = {
+            CouiNoticeDialog(
+                show = showSponsorNotice,
+                title = stringResource(R.string.home_support_title),
+                message = stringResource(R.string.home_sponsor_paused),
+                onDismiss = { showSponsorNotice = false },
+            )
         },
     ) {
         item(key = "status") {
@@ -105,7 +115,7 @@ fun HomeScreen(
                     title = stringResource(R.string.home_support_title),
                     summary = stringResource(R.string.mochi_home_support_short),
                     modifier = Modifier.weight(1f),
-                    onClick = { openUrl(context, SPONSOR_URL) },
+                    onClick = { showSponsorNotice = true },
                 )
                 SupportCard(
                     icon = Icons.TwoTone.MenuBook,

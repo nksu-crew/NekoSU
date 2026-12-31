@@ -189,6 +189,7 @@
     <string name="mochi_search_modules">Search modules</string>
     <string name="mochi_home_details">Device information</string>
     <string name="mochi_home_support_short">Donate to support the developer</string>
+    <string name="home_sponsor_paused">Donations are not accepted at this time.</string>
     <string name="mochi_home_learn_short">Installation and module development</string>
     <string name="mochi_su_section_root">Granted</string>
     <string name="mochi_su_section_custom">Custom configuration</string>

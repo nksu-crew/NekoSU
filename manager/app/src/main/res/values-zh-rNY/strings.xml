@@ -199,6 +199,7 @@
     <string name="mochi_search_modules">搜索模块喵</string>
     <string name="mochi_home_details">设备信息喵</string>
     <string name="mochi_home_support_short">捐助支持开发者喵</string>
+    <string name="home_sponsor_paused">暂不接收捐赠喵</string>
     <string name="mochi_home_learn_short">安装方式与模块开发喵</string>
     <string name="mochi_su_section_root">已授权喵</string>
     <string name="mochi_su_section_custom">自定义配置喵</string>
