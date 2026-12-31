@@ -4,4 +4,6 @@
 - The kernel-mode part uses the implementation under kernel/lib/symbol/ to provide dynamic symbol resolution, so that nksu (the kernel-mode module ID) can be directly loaded via insmod without requiring the user-mode tool. However, because of this, if you want to add or use APIs containing unexported symbols, you must be careful to disable CFI.
 - This project follows the fast-fail principle: any failure should be made visible rather than handled silently.
 - All code should be verified; unverified code is not allowed to enter the kernel source.
+- A QEMU kernel is provided for quick verification (see `nksu-crew/nksu-virt`); using it for kernel-side checks is recommended over ad-hoc host builds.
 - Follow the KISS principle; avoid unnecessary fallbacks.
+- Code comments explain intent, invariants, or non-obvious constraints only. Do not comment on what the code already states plainly (no restating names, signatures, or control flow); keep comments sparse and in the project's existing style.
