@@ -22,6 +22,7 @@ typeof(switch_task_namespaces) *nksu_switch_task_namespaces;
 typeof(avc_ss_reset) *nksu_avc_ss_reset;
 typeof(selnl_notify_policyload) *nksu_selnl_notify_policyload;
 typeof(selinux_status_update_policyload) *nksu_selinux_status_update_policyload;
+typeof(selinux_status_update_setenforce) *nksu_selinux_status_update_setenforce;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 typeof(symtab_search) *nksu_symtab_search;
 typeof(symtab_insert) *nksu_symtab_insert;
@@ -31,6 +32,8 @@ typeof(sidtab_destroy) *nksu_sidtab_destroy;
 typeof(sidtab_context_to_sid) *nksu_sidtab_context_to_sid;
 typeof(sidtab_search_entry) *nksu_sidtab_search_entry;
 typeof(sidtab_search_entry_force) *nksu_sidtab_search_entry_force;
+#else
+typeof(sidtab_destroy) *nksu_sidtab_destroy;
 #endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 typeof(hashtab_search) *nksu_hashtab_search;
@@ -47,6 +50,9 @@ typeof(policydb_filenametr_search) *nksu_policydb_filenametr_search;
 typeof(policydb_write) *nksu_policydb_write;
 typeof(policydb_read) *nksu_policydb_read;
 typeof(policydb_destroy) *nksu_policydb_destroy;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+typeof(policydb_load_isids) *nksu_policydb_load_isids;
+#endif
 typeof(ebitmap_set_bit) *nksu_ebitmap_set_bit;
 typeof(ebitmap_get_bit) *nksu_ebitmap_get_bit;
 typeof(ebitmap_destroy) *nksu_ebitmap_destroy;
@@ -58,7 +64,7 @@ typeof(__hashtab_insert) *nksu___hashtab_insert;
 #endif
 typeof(security_context_to_sid) *nksu_security_context_to_sid;
 typeof(avc_has_perm) *nksu_avc_has_perm;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 typeof(security_sid_to_context) *nksu_security_sid_to_context;
 typeof(security_context_str_to_sid) *nksu_security_context_str_to_sid;
 typeof(security_compute_av_user) *nksu_security_compute_av_user;
@@ -147,7 +153,7 @@ typeof(kallsyms_lookup_size_offset) *nksu_kallsyms_lookup_size_offset;
 typeof(security_bounded_transition) *nksu_security_bounded_transition;
 typeof(current_is_single_threaded) *nksu_current_is_single_threaded;
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 typeof(security_dump_masked_av) *nksu_security_dump_masked_av;
 typeof(context_struct_compute_av) *nksu_context_struct_compute_av;
 typeof(mls_compute_context_len) *nksu_mls_compute_context_len;
@@ -225,9 +231,10 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE(nksu_avc_ss_reset, "avc_ss_reset");
 	NKSU_RESOLVE(nksu_selnl_notify_policyload, "selnl_notify_policyload");
 	NKSU_RESOLVE(nksu_selinux_status_update_policyload, "selinux_status_update_policyload");
+	NKSU_RESOLVE(nksu_selinux_status_update_setenforce, "selinux_status_update_setenforce");
 	NKSU_RESOLVE(nksu_security_context_to_sid, "security_context_to_sid");
 	NKSU_RESOLVE(nksu_avc_has_perm, "avc_has_perm");
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 	NKSU_RESOLVE(nksu_security_sid_to_context, "security_sid_to_context");
 	NKSU_RESOLVE(nksu_security_context_str_to_sid, "security_context_str_to_sid");
 	NKSU_RESOLVE(nksu_security_compute_av_user, "security_compute_av_user");
@@ -285,6 +292,8 @@ int nksu_symbol_compat_init(void)
 	nksu_sidtab_search_entry_force =
 		(typeof(nksu_sidtab_search_entry_force))NKSU_KSYM_TRY_LOOKUP(
 			"sidtab_search_entry_force");
+#else
+	NKSU_RESOLVE(nksu_sidtab_destroy, "sidtab_destroy");
 #endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 	NKSU_RESOLVE(nksu_hashtab_search, "hashtab_search");
@@ -301,6 +310,9 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE(nksu_policydb_write, "policydb_write");
 	NKSU_RESOLVE(nksu_policydb_read, "policydb_read");
 	NKSU_RESOLVE(nksu_policydb_destroy, "policydb_destroy");
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+	NKSU_RESOLVE_OPTIONAL(nksu_policydb_load_isids, "policydb_load_isids");
+#endif
 	NKSU_RESOLVE(nksu_ebitmap_set_bit, "ebitmap_set_bit");
 	NKSU_RESOLVE(nksu_ebitmap_get_bit, "ebitmap_get_bit");
 	NKSU_RESOLVE(nksu_ebitmap_destroy, "ebitmap_destroy");
@@ -343,7 +355,7 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE_OPTIONAL(nksu_security_bounded_transition, "security_bounded_transition");
 	NKSU_RESOLVE_OPTIONAL(nksu_current_is_single_threaded, "current_is_single_threaded");
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	NKSU_RESOLVE_OPTIONAL(nksu_security_dump_masked_av, "security_dump_masked_av");
 	NKSU_RESOLVE_OPTIONAL(nksu_context_struct_compute_av, "context_struct_compute_av");
 	NKSU_RESOLVE(nksu_mls_compute_context_len, "mls_compute_context_len");
@@ -380,9 +392,10 @@ void nksu_symbol_compat_exit(void)
 	nksu_avc_ss_reset = NULL;
 	nksu_selnl_notify_policyload = NULL;
 	nksu_selinux_status_update_policyload = NULL;
+	nksu_selinux_status_update_setenforce = NULL;
 	nksu_security_context_to_sid = NULL;
 	nksu_avc_has_perm = NULL;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 	nksu_security_sid_to_context = NULL;
 	nksu_security_context_str_to_sid = NULL;
 	nksu_security_compute_av_user = NULL;
@@ -444,6 +457,8 @@ void nksu_symbol_compat_exit(void)
 	nksu_sidtab_context_to_sid = NULL;
 	nksu_sidtab_search_entry = NULL;
 	nksu_sidtab_search_entry_force = NULL;
+#else
+	nksu_sidtab_destroy = NULL;
 #endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 	nksu_hashtab_search = NULL;
@@ -460,6 +475,9 @@ void nksu_symbol_compat_exit(void)
 	nksu_policydb_write = NULL;
 	nksu_policydb_read = NULL;
 	nksu_policydb_destroy = NULL;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+	nksu_policydb_load_isids = NULL;
+#endif
 	nksu_ebitmap_set_bit = NULL;
 	nksu_ebitmap_get_bit = NULL;
 	nksu_ebitmap_destroy = NULL;
@@ -498,7 +516,7 @@ void nksu_symbol_compat_exit(void)
 	nksu_kallsyms_lookup_size_offset = NULL;
 	nksu_security_bounded_transition = NULL;
 	nksu_current_is_single_threaded = NULL;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	nksu_security_dump_masked_av = NULL;
 	nksu_context_struct_compute_av = NULL;
 	nksu_mls_compute_context_len = NULL;

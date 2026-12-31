@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
- * Vendored SELinux policy engine for 6.6+, where the kernel stopped exporting
- * the context/SID/AV helpers the hiding feature answers userspace from.
- * Lifted from KernelSU's feature/selinux_hide.c; the rcu/initialized guards
- * are dropped because the clean policy it runs on is loaded and stable.
+ * Vendored SELinux policy engine for 6.4+, where the kernel stopped taking
+ * struct selinux_state in the context/SID/AV helpers the hiding feature
+ * answers userspace from.  Lifted from KernelSU's feature/selinux_hide.c;
+ * the rcu/initialized guards are dropped because the clean policy it runs on
+ * is loaded and stable.
  */
 #include <linux/errno.h>
 #include <linux/gfp.h>
@@ -29,7 +30,7 @@
  * pointers, exactly as hide.c does. */
 #include "lib/symbol/symbol_compat.h"
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 
 /*
  * The kernel's context_destroy(), sidtab_search() and mls_level_{eq,dom,incomp}()
@@ -681,4 +682,4 @@ allow:
 	goto out;
 }
 
-#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0) */
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0) */

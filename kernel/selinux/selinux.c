@@ -33,6 +33,7 @@
 #include <linux/mutex.h>
 #include <linux/rcupdate.h>
 #include <linux/sched.h>
+#include <linux/spinlock.h>
 #include <linux/string.h>
 #include <linux/wait.h>
 #include <linux/xattr.h>
@@ -53,6 +54,11 @@ void setenforce(bool status)
 {
 #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
 	WRITE_ONCE(selinux_state.enforcing, status);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
+	selinux_status_update_setenforce(&selinux_state, status);
+#else
+	selinux_status_update_setenforce(status);
+#endif
 #endif
 }
 
@@ -211,7 +217,7 @@ static int context_to_sid(const char *context, u32 *sid)
 	if (!policy_ready())
 		return -EAGAIN;
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	rc = security_context_to_sid(context, strlen(context), sid, GFP_KERNEL);
 #else
 	rc = security_context_to_sid(&selinux_state, context, strlen(context), sid, GFP_KERNEL);
@@ -429,8 +435,12 @@ void nksu_relabel_path(const char *path)
 	inode = file_inode(file);
 	if (inode->i_security) {
 		sec = nksu_inode_security(inode);
-		if (!IS_ERR_OR_NULL(sec))
-			WRITE_ONCE(sec->sid, sid);
+		if (!IS_ERR_OR_NULL(sec)) {
+			spin_lock(&sec->lock);
+			sec->sid = sid;
+			sec->initialized = LABEL_INITIALIZED;
+			spin_unlock(&sec->lock);
+		}
 	}
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)

@@ -1125,22 +1125,18 @@ static int rule_add_typeattribute(struct policydb *db, const char *type, const c
 static atomic_t rule_batch_depth = ATOMIC_INIT(0);
 static atomic_t rule_reset_pending = ATOMIC_INIT(0);
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
 /*
- * 4.9 policy mutations allocate memory (avtab nodes, hashtab nodes, grown
- * flex arrays) and must not do so under the policy rwlock, which is a
- * spinlock there.  Every mutation works on a private deep copy and installs
- * it with a short write-locked swap; a batch shares one copy.
+ * Rule mutations never touch the published policy.  Every operation works on
+ * a private clone; a batch shares one clone and publishes it once at the end.
+ * This matches SELinux's policy-commit model (build off-line, swap the RCU
+ * pointer, wait for a grace period, then free the old policy).
  */
 static DEFINE_MUTEX(nksu_rule_state_lock);
-static struct policydb *nksu_rule_batch_pdb;
 static unsigned int nksu_rule_batch_level;
 static struct task_struct *nksu_rule_batch_owner;
 
-static bool rule_in_batch(void)
-{
-	return nksu_rule_batch_level && nksu_rule_batch_owner == current;
-}
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+static struct policydb *nksu_rule_batch_pdb;
 
 static struct policydb *rule_batch_pdb(void)
 {
@@ -1153,11 +1149,18 @@ static struct policydb *rule_batch_pdb(void)
 	}
 	return nksu_rule_batch_pdb;
 }
+#else
+static struct selinux_policy *nksu_rule_batch_pol;
 #endif
+
+static bool rule_in_batch(void)
+{
+	return nksu_rule_batch_level && nksu_rule_batch_owner == current;
+}
 
 static void rule_mark_dirty(void)
 {
-	if (atomic_read(&rule_batch_depth))
+	if (rule_in_batch())
 		atomic_set(&rule_reset_pending, 1);
 	else
 		avc_reset();
@@ -1165,76 +1168,108 @@ static void rule_mark_dirty(void)
 
 void sepolicy_batch_begin(void)
 {
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
-	if (nksu_rule_batch_level == 0) {
+	if (nksu_rule_batch_level && nksu_rule_batch_owner == current) {
+		nksu_rule_batch_level++;
+	} else {
 		mutex_lock(&nksu_rule_state_lock);
+		nksu_rule_batch_level = 1;
 		nksu_rule_batch_owner = current;
 	}
-	nksu_rule_batch_level++;
-#endif
 	atomic_inc(&rule_batch_depth);
 }
 
 void sepolicy_batch_end(void)
 {
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
 	bool outer;
 
 	if (nksu_rule_batch_level)
 		nksu_rule_batch_level--;
 	outer = nksu_rule_batch_level == 0;
 	if (outer) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
 		if (nksu_rule_batch_pdb) {
 			if (nksu_policydb_install(nksu_rule_batch_pdb))
 				pr_err("cannot install updated policy\n");
 			nksu_rule_batch_pdb = NULL;
 		}
+#else
+		if (nksu_rule_batch_pol) {
+			if (atomic_read(&rule_reset_pending)) {
+				int ret = nksu_work_policy_install(nksu_rule_batch_pol);
+
+				if (ret)
+					pr_err("cannot install updated policy: %d\n", ret);
+			} else {
+				nksu_work_policy_free(nksu_rule_batch_pol);
+			}
+			nksu_rule_batch_pol = NULL;
+		}
+#endif
 		nksu_rule_batch_owner = NULL;
 		mutex_unlock(&nksu_rule_state_lock);
 	}
-#endif
 	if (atomic_dec_and_test(&rule_batch_depth) && atomic_xchg(&rule_reset_pending, 0))
 		avc_reset();
 }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-static int rule_lock_live(struct policydb **db)
-{
-	struct policydb *pdb;
-
-	mutex_lock(&selinux_state.policy_mutex);
-	pdb = rule_live_pdb();
-	if (!pdb) {
-		mutex_unlock(&selinux_state.policy_mutex);
-		return -ENOENT;
+#define RULE_LOCK_GET(db)                                            \
+	struct policydb *db;                                         \
+	struct selinux_policy *__rule_pol = NULL;                    \
+	bool __rule_batch = rule_in_batch();                         \
+	int __lock_ret;                                              \
+	if (__rule_batch) {                                          \
+		if (!nksu_rule_batch_pol) {                          \
+			struct selinux_policy *__new_pol =           \
+				nksu_work_policy_dup();                   \
+			if (IS_ERR(__new_pol))                       \
+				return PTR_ERR(__new_pol);            \
+			nksu_rule_batch_pol = __new_pol;             \
+		}                                                    \
+		db = &nksu_rule_batch_pol->policydb;                 \
+	} else {                                                     \
+		mutex_lock(&nksu_rule_state_lock);                   \
+		__rule_pol = nksu_work_policy_dup();                 \
+		if (IS_ERR(__rule_pol)) {                            \
+			__lock_ret = PTR_ERR(__rule_pol);            \
+			mutex_unlock(&nksu_rule_state_lock);         \
+			return __lock_ret;                           \
+		}                                                    \
+		db = &__rule_pol->policydb;                          \
 	}
-	*db = pdb;
-	return 0;
-}
 
-static void rule_unlock_live(int ret)
-{
-	mutex_unlock(&selinux_state.policy_mutex);
-	if (!ret)
-		rule_mark_dirty();
-}
+#define RULE_UNLOCK(ret)                                             \
+	if (!__rule_batch) {                                         \
+		if ((ret) == 0) {                                    \
+			int __inst = nksu_work_policy_install(__rule_pol); \
+			if (__inst)                                  \
+				(ret) = __inst;                      \
+		} else {                                             \
+			nksu_work_policy_free(__rule_pol);           \
+		}                                                    \
+		mutex_unlock(&nksu_rule_state_lock);                 \
+		if ((ret) == 0)                                      \
+			rule_mark_dirty();                           \
+	} else if ((ret) == 0) {                                     \
+		rule_mark_dirty();                                   \
+	}
 #else
-#define RULE_LOCK_GET(db)                                    \
-	struct policydb *db;                                 \
-	bool __rule_batch = rule_in_batch();                 \
-	int __lock_ret;                                      \
-	if (__rule_batch) {                                  \
-		db = rule_batch_pdb();                       \
-		if (!db)                                     \
-			return -ENOMEM;                      \
-	} else {                                             \
-		mutex_lock(&nksu_rule_state_lock);           \
-		db = nksu_policydb_dup_live();               \
-		if (IS_ERR(db)) {                            \
-			__lock_ret = PTR_ERR(db);            \
-			mutex_unlock(&nksu_rule_state_lock); \
-			return __lock_ret;                   \
-		}                                            \
+#define RULE_LOCK_GET(db)                                        \
+	struct policydb *db;                                     \
+	bool __rule_batch = rule_in_batch();                     \
+	int __lock_ret;                                          \
+	if (__rule_batch) {                                      \
+		db = rule_batch_pdb();                           \
+		if (!db)                                         \
+			return -ENOMEM;                          \
+	} else {                                                 \
+		mutex_lock(&nksu_rule_state_lock);               \
+		db = nksu_policydb_dup_live();                   \
+		if (IS_ERR(db)) {                                \
+			__lock_ret = PTR_ERR(db);                \
+			mutex_unlock(&nksu_rule_state_lock);     \
+			return __lock_ret;                       \
+		}                                                \
 	}
 
 #define RULE_UNLOCK(ret)                                        \
@@ -1258,19 +1293,10 @@ int sepolicy_add_rule(const char *sname, const char *tname, const char *cname, c
 		      int effect, bool invert)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add(db, sname, tname, cname, pname, effect, invert);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_add(db, sname, tname, cname, pname, effect, invert);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
@@ -1278,122 +1304,64 @@ int sepolicy_add_xperm(const char *s, const char *t, const char *c, const char *
 		       bool invert)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add_xperm(db, s, t, c, range, effect, invert);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_add_xperm(db, s, t, c, range, effect, invert);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_add_type(const char *name)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	if (!name || !*name)
-		return -EINVAL;
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add_type_datum(db, name, false);
-	rule_unlock_live(ret);
-#else
 	if (!name || !*name)
 		return -EINVAL;
 	RULE_LOCK_GET(db);
 	ret = rule_add_type_datum(db, name, false);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_add_attribute(const char *name)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	if (!name || !*name)
-		return -EINVAL;
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add_type_datum(db, name, true);
-	rule_unlock_live(ret);
-#else
 	if (!name || !*name)
 		return -EINVAL;
 	RULE_LOCK_GET(db);
 	ret = rule_add_type_datum(db, name, true);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_add_typeattribute(const char *type_name, const char *attr_name)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add_typeattribute(db, type_name, attr_name);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_add_typeattribute(db, type_name, attr_name);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_set_permissive(const char *type_name)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_set_type_state(db, type_name, true);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_set_type_state(db, type_name, true);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_set_enforce(const char *type_name)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_set_type_state(db, type_name, false);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_set_type_state(db, type_name, false);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
@@ -1405,10 +1373,9 @@ int sepolicy_type_exists(const char *type_name)
 
 	if (!type_name)
 		return -EINVAL;
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = symtab_search(&db->p_types, type_name) ? 1 : 0;
+	mutex_lock(&selinux_state.policy_mutex);
+	db = rule_live_pdb();
+	ret = db ? (symtab_search(&db->p_types, type_name) ? 1 : 0) : -ENOENT;
 	mutex_unlock(&selinux_state.policy_mutex);
 	return ret;
 #else
@@ -1429,65 +1396,35 @@ int sepolicy_add_type_transition(const char *s, const char *t, const char *c, co
 				 const char *obj)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
 	if (!s || !t || !c || !d)
 		return -EINVAL;
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	if (obj)
-		ret = rule_add_filename_trans(db, s, t, c, d, obj);
-	else
-		ret = rule_add_type(db, s, t, c, d, AVTAB_TRANSITION);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	if (obj)
 		ret = rule_add_filename_trans(db, s, t, c, d, obj);
 	else
 		ret = rule_add_type(db, s, t, c, d, AVTAB_TRANSITION);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_add_type_change(const char *s, const char *t, const char *c, const char *d)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add_type(db, s, t, c, d, AVTAB_CHANGE);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_add_type(db, s, t, c, d, AVTAB_CHANGE);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
 int sepolicy_add_type_member(const char *s, const char *t, const char *c, const char *d)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-	ret = rule_add_type(db, s, t, c, d, AVTAB_MEMBER);
-	rule_unlock_live(ret);
-#else
 	RULE_LOCK_GET(db);
 	ret = rule_add_type(db, s, t, c, d, AVTAB_MEMBER);
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
@@ -1503,19 +1440,10 @@ int sepolicy_add_genfscon(const char *fs_name, const char *path, const char *ctx
 int sepolicy_allow_all_types(const char *sname, const char *cname)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 	struct type_datum *src = NULL;
 	struct class_datum *cls = NULL;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-#else
 	RULE_LOCK_GET(db);
-	struct type_datum *src = NULL;
-	struct class_datum *cls = NULL;
-#endif
 	if (sname && *sname && !(src = symtab_search(&db->p_types, sname))) {
 		ret = -ENOENT;
 		goto out;
@@ -1529,11 +1457,7 @@ int sepolicy_allow_all_types(const char *sname, const char *cname)
 	if (!ret)
 		ret = rule_add_raw(db, src, NULL, cls, NULL, AVTAB_AUDITDENY, true);
 out:
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	rule_unlock_live(ret);
-#else
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
@@ -1541,17 +1465,9 @@ out:
 int sepolicy_allow_any_any(const char *sname)
 {
 	int ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 	struct type_datum *src = NULL;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-#else
 	RULE_LOCK_GET(db);
-	struct type_datum *src = NULL;
-#endif
 	if (sname && *sname && !(src = symtab_search(&db->p_types, sname))) {
 		ret = -ENOENT;
 		goto out;
@@ -1561,11 +1477,7 @@ int sepolicy_allow_any_any(const char *sname)
 	if (!ret)
 		ret = rule_add_raw(db, src, NULL, NULL, NULL, AVTAB_AUDITDENY, true);
 out:
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	rule_unlock_live(ret);
-#else
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 
@@ -1585,15 +1497,8 @@ int sepolicy_add_domain(const char *name)
 int sepolicy_make_audit(void)
 {
 	int i, ret;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct policydb *db;
 
-	ret = rule_lock_live(&db);
-	if (ret)
-		return ret;
-#else
 	RULE_LOCK_GET(db);
-#endif
 
 	for (i = 0; i < db->te_avtab.nslot; i++) {
 		struct avtab_node *node;
@@ -1604,11 +1509,7 @@ int sepolicy_make_audit(void)
 		}
 	}
 	ret = 0;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	rule_unlock_live(ret);
-#else
 	RULE_UNLOCK(ret);
-#endif
 	return ret;
 }
 #endif /* CONFIG_NKSU_DEBUG */

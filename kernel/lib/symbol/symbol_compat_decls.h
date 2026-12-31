@@ -144,12 +144,11 @@ NKSU_SYMBOL_FN(int, __hashtab_insert,
 	       (h, dst, key, datum))
 #endif
 /*
- * 6.6 dropped the struct selinux_state argument from the helpers and removed
- * some of them outright; hide.c only calls the raw ones below 6.6 (6.6+ goes
- * through its own *_with_policy variants), so only avc_has_perm and
- * security_context_to_sid survive there, both via __nocfi wrappers.
+ * 6.4 dropped the struct selinux_state argument from the helpers and removed
+ * some of them outright; hide.c only calls the raw ones below 6.4 (6.4+ goes
+ * through its own vendored engine), so the wrappers below are for < 6.4.
  */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 NKSU_SYMBOL_FN(int, security_context_str_to_sid,
 	       (struct selinux_state * state, const char *scontext, u32 *out_sid, gfp_t gfp),
 	       (state, scontext, out_sid, gfp))
@@ -425,6 +424,10 @@ NKSU_SYMBOL_FN(struct filename_trans_datum *, policydb_filenametr_search,
 NKSU_SYMBOL_FN(int, policydb_write, (struct policydb * p, void *fp), (p, fp))
 NKSU_SYMBOL_FN(int, policydb_read, (struct policydb * p, void *fp), (p, fp))
 NKSU_SYMBOL_VOID_FN(policydb_destroy, (struct policydb * p), (p))
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+NKSU_SYMBOL_FN_OPTIONAL(int, policydb_load_isids, (struct policydb * p, struct sidtab *s),
+			(p, s), -ENOSYS)
+#endif
 NKSU_SYMBOL_FN(int, ebitmap_set_bit, (struct ebitmap * e, unsigned long bit, int value),
 	       (e, bit, value))
 NKSU_SYMBOL_FN(int, ebitmap_get_bit, (struct ebitmap * e, unsigned long bit), (e, bit))
@@ -445,12 +448,16 @@ NKSU_SYMBOL_VOID_FN(selnl_notify_policyload, (u32 seqno), (seqno))
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 NKSU_SYMBOL_VOID_FN(selinux_status_update_policyload, (struct selinux_state * state, int seqno),
 		    (state, seqno))
+NKSU_SYMBOL_VOID_FN(selinux_status_update_setenforce,
+		    (struct selinux_state * state, int enforcing), (state, enforcing))
 #elif LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
 NKSU_SYMBOL_VOID_FN(selinux_status_update_policyload, (int seqno), (seqno))
+NKSU_SYMBOL_VOID_FN(selinux_status_update_setenforce, (int enforcing), (enforcing))
 #else
 NKSU_SYMBOL_VOID_FN(selinux_status_update_policyload, (u32 seqno), (seqno))
+NKSU_SYMBOL_VOID_FN(selinux_status_update_setenforce, (bool enforcing), (enforcing))
 #endif
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 NKSU_SYMBOL_FN(int, security_context_to_sid,
 	       (const char *scontext, u32 scontext_len, u32 *sid, gfp_t gfp_flags),
 	       (scontext, scontext_len, sid, gfp_flags))
@@ -490,14 +497,16 @@ NKSU_SYMBOL_FN(int, sidtab_context_to_sid, (struct sidtab * s, struct context *c
 NKSU_SYMBOL_FN(struct sidtab_entry *, sidtab_search_entry, (struct sidtab * s, u32 sid), (s, sid))
 NKSU_SYMBOL_FN_OPTIONAL(struct sidtab_entry *, sidtab_search_entry_force,
 			(struct sidtab * s, u32 sid), (s, sid), NULL)
+#else
+NKSU_SYMBOL_VOID_FN(sidtab_destroy, (struct sidtab * s), (s))
 #endif
 
 /*
- * The vendored SELinux policy engine (selinux/engine.c) is used on 6.6+.
+ * The vendored SELinux policy engine (selinux/engine.c) is used on 6.4+.
  * None of these symbols is exported, and several are reached from header
  * inlines as well as directly, so route every one through the pointer layer.
  */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 NKSU_SYMBOL_FN(int, mls_compute_context_len, (struct policydb * p, struct context *context),
 	       (p, context))
 NKSU_SYMBOL_VOID_FN(mls_sid_to_context,
@@ -616,7 +625,7 @@ NKSU_SYMBOL_FN_OPTIONAL(int, ida_alloc_range,
 NKSU_SYMBOL_FN_OPTIONAL(int, kallsyms_lookup_size_offset,
 			(unsigned long addr, unsigned long *symbolsize, unsigned long *offset),
 			(addr, symbolsize, offset), -ENOENT)
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 NKSU_SYMBOL_FN_OPTIONAL(int, security_bounded_transition, (u32 old_sid, u32 new_sid),
 			(old_sid, new_sid), -ENOENT)
 #else
@@ -625,7 +634,7 @@ NKSU_SYMBOL_FN_OPTIONAL(int, security_bounded_transition,
 			(state, old_sid, new_sid), -ENOENT)
 #endif
 NKSU_SYMBOL_FN_OPTIONAL(bool, current_is_single_threaded, (void), (), false)
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 void security_dump_masked_av(struct policydb *policydb, struct context *scontext,
 			     struct context *tcontext, u16 tclass, u32 permissions,
 			     const char *reason);

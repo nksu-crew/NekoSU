@@ -24,6 +24,7 @@
 #define avc_ss_reset nksu_avc_ss_reset_fn
 #define selnl_notify_policyload nksu_selnl_notify_policyload_fn
 #define selinux_status_update_policyload nksu_selinux_status_update_policyload_fn
+#define selinux_status_update_setenforce nksu_selinux_status_update_setenforce_fn
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 #define sidtab_init nksu_sidtab_init_fn
 #define sidtab_set_initial nksu_sidtab_set_initial_fn
@@ -36,6 +37,7 @@
 #else
 #define symtab_search nksu_symtab_search
 #define symtab_insert nksu_symtab_insert
+#define sidtab_destroy nksu_sidtab_destroy_fn
 #endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 #define hashtab_search nksu_hashtab_search_fn
@@ -52,6 +54,9 @@
 #define policydb_write nksu_policydb_write_fn
 #define policydb_read nksu_policydb_read_fn
 #define policydb_destroy nksu_policydb_destroy_fn
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+#define policydb_load_isids nksu_policydb_load_isids_fn
+#endif
 #define ebitmap_set_bit nksu_ebitmap_set_bit_fn
 #define ebitmap_get_bit nksu_ebitmap_get_bit_fn
 #define ebitmap_destroy nksu_ebitmap_destroy_fn
@@ -63,12 +68,12 @@
 #endif
 #define security_context_to_sid nksu_security_context_to_sid_fn
 #define avc_has_perm nksu_avc_has_perm_fn
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 #define security_sid_to_context nksu_security_sid_to_context_fn
 #define security_context_str_to_sid nksu_security_context_str_to_sid_fn
 #define security_compute_av_user nksu_security_compute_av_user_fn
 #endif
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 #define mls_compute_context_len nksu_mls_compute_context_len_fn
 #define mls_sid_to_context nksu_mls_sid_to_context_fn
 #define mls_context_to_sid nksu_mls_context_to_sid_fn
@@ -159,7 +164,7 @@
 #define kallsyms_lookup_size_offset nksu_kallsyms_lookup_size_offset_fn
 #define security_bounded_transition nksu_security_bounded_transition_fn
 #define current_is_single_threaded nksu_current_is_single_threaded_fn
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 #define security_dump_masked_av nksu_security_dump_masked_av_fn
 #define context_struct_compute_av nksu_context_struct_compute_av_fn
 #endif

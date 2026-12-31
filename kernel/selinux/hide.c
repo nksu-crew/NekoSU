@@ -45,6 +45,7 @@
 #include "ss/mls.h"
 #include "ss/policydb.h"
 #include "ss/services.h"
+#include "ss/sidtab.h"
 #include "avc.h"
 #include "objsec.h"
 
@@ -62,7 +63,7 @@
  * macro would also rewrite the `struct selinux_state` tag; capture the real
  * type before it is in scope.
  */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 typedef struct selinux_state nksu_fake_state_t;
 #endif
 
@@ -84,8 +85,8 @@ static struct selinux_ss fake_ss;
 
 /* Android's first application uid. */
 #define NKSU_APP_UID_MIN 10000U
-/* selinuxfs caps one transaction at a page. */
-#define NKSU_SIMPLE_TRANSACTION_LIMIT 4096
+/* selinuxfs caps one transaction at PAGE_SIZE - sizeof(struct simple_transaction_argresp). */
+#define NKSU_SIMPLE_TRANSACTION_LIMIT (PAGE_SIZE - sizeof(ssize_t))
 /* Bound the serialised clean policy (a real policy is a few hundred KiB). */
 #define NKSU_POLICY_BLOB_MAX (16U * 1024U * 1024U)
 #define NKSU_POLICY_CONFIG_OFFSET 20
@@ -133,6 +134,23 @@ static int (*orig_status_open)(struct inode *, struct file *);
 static ssize_t (**policy_read_slot)(struct file *, char __user *, size_t, loff_t *);
 static ssize_t (*orig_policy_read)(struct file *, char __user *, size_t, loff_t *);
 
+static int (**policy_open_slot)(struct inode *, struct file *);
+static int (*orig_policy_open)(struct inode *, struct file *);
+
+static ssize_t (**stats_read_slot)(struct file *, char __user *, size_t, loff_t *);
+static ssize_t (*orig_stats_read)(struct file *, char __user *, size_t, loff_t *);
+
+typedef int (*nksu_sidtab_hash_stats_fn)(struct sidtab *sidtab, char *page);
+static nksu_sidtab_hash_stats_fn nksu_sidtab_hash_stats_p;
+NKSU_NOCFI_FN(int, nksu_call_sidtab_hash_stats, (struct sidtab * sidtab, char *page),
+	      (nksu_sidtab_hash_stats_p(sidtab, page)))
+
+/* Matches selinuxfs's private struct policy_load_memory. */
+struct nksu_policy_load_memory {
+	size_t len;
+	void *data;
+};
+
 NKSU_NOCFI_FN(int, nksu_call_status_open, (struct inode * inode, struct file *filp),
 	      (orig_status_open(inode, filp)))
 NKSU_NOCFI_FN(ssize_t, nksu_call_context_write, (struct file * file, char *buf, size_t size),
@@ -142,6 +160,11 @@ NKSU_NOCFI_FN(ssize_t, nksu_call_access_write, (struct file * file, char *buf, s
 NKSU_NOCFI_FN(ssize_t, nksu_call_policy_read,
 	      (struct file * file, char __user *buf, size_t count, loff_t *ppos),
 	      (orig_policy_read(file, buf, count, ppos)))
+NKSU_NOCFI_FN(int, nksu_call_policy_open, (struct inode * inode, struct file *filp),
+	      (orig_policy_open(inode, filp)))
+NKSU_NOCFI_FN(ssize_t, nksu_call_stats_read,
+	      (struct file * file, char __user *buf, size_t count, loff_t *ppos),
+	      (orig_stats_read(file, buf, count, ppos)))
 
 static struct page *fake_status;
 
@@ -213,8 +236,6 @@ static int nksu_status_open(struct inode *inode, struct file *filp)
 
 	mutex_lock(&NKSU_STATUS_LOCK_OBJ);
 	page = fake_status;
-	if (page)
-		get_page(page);
 	mutex_unlock(&NKSU_STATUS_LOCK_OBJ);
 	if (page) {
 		filp->private_data = page;
@@ -230,22 +251,113 @@ static int nksu_status_open(struct inode *inode, struct file *filp)
 	if (!ret) {
 		nksu_fake_status_prepare();
 		mutex_lock(&NKSU_STATUS_LOCK_OBJ);
-		if (fake_status) {
-			struct page *old = filp->private_data;
-
-			get_page(fake_status);
+		if (fake_status)
 			filp->private_data = fake_status;
-			if (old)
-				put_page(old);
-		}
 		mutex_unlock(&NKSU_STATUS_LOCK_OBJ);
 	}
 	return ret;
 }
 
+/* ---- hidden policy open / sidtab stats ---- */
+
+/*
+ * selinuxfs's policy open copies the live policy into filp->private_data and
+ * its read/mmap/release handlers all operate on that private copy.  For a
+ * hidden app, replace the private copy with the clean policy so both read()
+ * and mmap() expose the same untouched view; release() frees it normally.
+ */
+static struct nksu_policy_load_memory *nksu_clean_policy_dup_for_file(void)
+{
+	struct nksu_policy_load_memory *plm;
+	void *copy = NULL;
+	void *data;
+	size_t len;
+
+	guard(nksu_mutex)(&clean_policy_lock);
+	data = smp_load_acquire(&clean_policy_data);
+	len = READ_ONCE(clean_policy_len);
+	if (!data || !len)
+		return ERR_PTR(-EAGAIN);
+	copy = vmalloc(len);
+	if (!copy)
+		return ERR_PTR(-ENOMEM);
+	memcpy(copy, data, len);
+	plm = kzalloc(sizeof(*plm), GFP_KERNEL);
+	if (!plm) {
+		vfree(copy);
+		return ERR_PTR(-ENOMEM);
+	}
+	plm->len = len;
+	plm->data = copy;
+	return plm;
+}
+
+static int nksu_open_policy(struct inode *inode, struct file *filp)
+{
+	struct nksu_policy_load_memory *plm, *old;
+	int ret;
+
+	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
+		return nksu_call_policy_open(inode, filp);
+
+	plm = nksu_clean_policy_dup_for_file();
+	if (IS_ERR(plm))
+		return PTR_ERR(plm);
+
+	ret = nksu_call_policy_open(inode, filp);
+	if (ret) {
+		vfree(plm->data);
+		kfree(plm);
+		return ret;
+	}
+
+	old = filp->private_data;
+	filp->private_data = plm;
+	if (old) {
+		vfree(old->data);
+		kfree(old);
+	}
+
+	if ((size_t)i_size_read(inode) != plm->len) {
+		inode_lock(inode);
+		i_size_write(inode, plm->len);
+		inode_unlock(inode);
+	}
+	return 0;
+}
+
+static ssize_t nksu_stats_read(struct file *filp, char __user *buf, size_t count, loff_t *ppos)
+{
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+	struct selinux_policy *orig;
+	char *page;
+	ssize_t length;
+#endif
+
+	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
+		return nksu_call_stats_read(filp, buf, count, ppos);
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+	orig = nksu_orig_policy_get();
+	if (!orig || !nksu_sidtab_hash_stats_p)
+		return nksu_call_stats_read(filp, buf, count, ppos);
+
+	page = (char *)__get_free_page(GFP_KERNEL);
+	if (!page)
+		return -ENOMEM;
+	length = nksu_call_sidtab_hash_stats(orig->sidtab, page);
+	if (length >= 0)
+		length = simple_read_from_buffer(buf, count, ppos, page, length);
+	free_page((unsigned long)page);
+	return length;
+#else
+	return nksu_call_stats_read(filp, buf, count, ppos);
+#endif
+}
+
 /* ---- clean policy queries ---- */
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
 static nksu_fake_state_t fake_state;
 #endif
 
@@ -253,7 +365,7 @@ static int nksu_clean_context_to_sid(const char *scontext, u32 scontext_len, u32
 {
 	if (!nksu_orig_policy_get())
 		return -EAGAIN;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	return nksu_engine_context_to_sid(nksu_orig_policy_get(), scontext, scontext_len, sid,
 					  SECSID_NULL, GFP_KERNEL);
 #else
@@ -265,7 +377,7 @@ static int nksu_clean_sid_to_context(u32 sid, char **scontext, u32 *scontext_len
 {
 	if (!nksu_orig_policy_get())
 		return -EAGAIN;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	return nksu_engine_sid_to_context(nksu_orig_policy_get(), sid, scontext, scontext_len);
 #else
 	return security_sid_to_context(&fake_state, sid, scontext, scontext_len);
@@ -274,8 +386,13 @@ static int nksu_clean_sid_to_context(u32 sid, char **scontext, u32 *scontext_len
 
 static void nksu_clean_compute_av(u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd)
 {
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
-	nksu_engine_compute_av(nksu_orig_policy_get(), ssid, tsid, tclass, avd);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+	if (nksu_orig_policy_get()) {
+		nksu_engine_compute_av(nksu_orig_policy_get(), ssid, tsid, tclass, avd);
+		return;
+	}
+	memset(avd, 0, sizeof(*avd));
+	avd->auditdeny = 0xffffffff;
 #else
 	security_compute_av_user(&fake_state, ssid, tsid, tclass, avd);
 #endif
@@ -283,7 +400,7 @@ static void nksu_clean_compute_av(u32 ssid, u32 tsid, u16 tclass, struct av_deci
 
 /* ---- selinuxfs write handlers ---- */
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 #define NKSU_AVC_HAS_PERM(...) avc_has_perm(__VA_ARGS__)
 #define NKSU_BOUNDED_TRANSITION(old, new) security_bounded_transition(old, new)
 #else
@@ -544,8 +661,24 @@ static int nksu_setprocattr(NKSU_SETPROC_PARAMS)
 
 	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
 		goto call_orig;
-	if (strcmp(name, "current"))
+	if (strcmp(name, "current")) {
+		/*
+		 * The original setprocattr resolves the context against the live
+		 * policy for exec/fscreate/keycreate/sockcreate.  Validate it
+		 * against the clean policy first so hidden types fail exactly like
+		 * unknown types instead of leaking their existence.
+		 */
+		if (size && str[0] && str[0] != '\n') {
+			if (str[size - 1] == '\n') {
+				str[size - 1] = 0;
+				size--;
+			}
+			error = nksu_clean_context_to_sid(value, size, &clean_sid);
+			if (error)
+				return error;
+		}
 		goto call_orig;
+	}
 
 	mysid = nksu_current_sid();
 	error = NKSU_AVC_HAS_PERM(mysid, mysid, SECCLASS_PROCESS, PROCESS__SETCURRENT, NULL);
@@ -657,6 +790,28 @@ static int nksu_hide_unhook(void)
 			orig_policy_read = NULL;
 		}
 	}
+	if (policy_open_slot && orig_policy_open) {
+		err = nksu_patch_text(policy_open_slot, &orig_policy_open,
+				      sizeof(orig_policy_open));
+		if (err) {
+			pr_err("restore policy open: %d\n", err);
+			ret = ret ? ret : err;
+		} else {
+			policy_open_slot = NULL;
+			orig_policy_open = NULL;
+		}
+	}
+	if (stats_read_slot && orig_stats_read) {
+		err = nksu_patch_text(stats_read_slot, &orig_stats_read,
+				      sizeof(orig_stats_read));
+		if (err) {
+			pr_err("restore sidtab stats read: %d\n", err);
+			ret = ret ? ret : err;
+		} else {
+			stats_read_slot = NULL;
+			orig_stats_read = NULL;
+		}
+	}
 	if (status_open_slot && orig_status_open) {
 		err = nksu_patch_text(status_open_slot, &orig_status_open,
 				      sizeof(orig_status_open));
@@ -681,6 +836,9 @@ static int nksu_hide_unhook(void)
 static int nksu_hide_enable(void)
 {
 	struct file_operations *policy_ops, *status_ops;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+	struct file_operations *stats_ops;
+#endif
 	write_op_fn *write_op, new_write;
 	int ret;
 
@@ -704,8 +862,13 @@ static int nksu_hide_enable(void)
 		pr_err("symbol 'sel_policy_ops' not found\n");
 		return -ENOSYS;
 	}
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+	stats_ops = (struct file_operations *)NKSU_KSYM_TRY_LOOKUP("sel_sidtab_hash_stats_ops");
+	nksu_sidtab_hash_stats_p =
+		(nksu_sidtab_hash_stats_fn)NKSU_KSYM_TRY_LOOKUP("sidtab_hash_stats");
+#endif
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	nksu_engine_init();
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 	fake_state.initialized = true;
@@ -770,6 +933,39 @@ static int nksu_hide_enable(void)
 		orig_policy_read = NULL;
 		goto rollback;
 	}
+
+	policy_open_slot = &policy_ops->open;
+	orig_policy_open = *policy_open_slot;
+	{
+		int (*new_open)(struct inode *, struct file *) = nksu_open_policy;
+
+		ret = nksu_patch_text(policy_open_slot, &new_open, sizeof(new_open));
+	}
+	if (ret) {
+		pr_err("patch policy open: %d\n", ret);
+		policy_open_slot = NULL;
+		orig_policy_open = NULL;
+		goto rollback;
+	}
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+	if (stats_ops && nksu_sidtab_hash_stats_p) {
+		stats_read_slot = &stats_ops->read;
+		orig_stats_read = *stats_read_slot;
+		{
+			ssize_t (*new_read)(struct file *, char __user *, size_t,
+					    loff_t *) = nksu_stats_read;
+
+			ret = nksu_patch_text(stats_read_slot, &new_read, sizeof(new_read));
+		}
+		if (ret) {
+			pr_err("patch sidtab stats read: %d\n", ret);
+			stats_read_slot = NULL;
+			orig_stats_read = NULL;
+			goto rollback;
+		}
+	}
+#endif
 
 	status_open_slot = &status_ops->open;
 	orig_status_open = *status_open_slot;
@@ -893,11 +1089,13 @@ void nksu_selinux_hide_exit(void)
 
 	nksu_clean_policy_release();
 
+	/*
+	 * Open status fds (or mmaps) may still reference the fake page and the
+	 * stock file_operations has no release hook, so do not free it here;
+	 * leaking one page on unload is safer than a dangling mapping.
+	 */
 	mutex_lock(&NKSU_STATUS_LOCK_OBJ);
-	if (fake_status) {
-		__free_page(fake_status);
-		fake_status = NULL;
-	}
+	fake_status = NULL;
 	mutex_unlock(&NKSU_STATUS_LOCK_OBJ);
 	mutex_unlock(&nksu_hide_mutex);
 }

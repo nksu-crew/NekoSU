@@ -40,6 +40,66 @@
 #include "selinux/policy.h"
 #include "selinux/rule.h"
 #include "selinux/selinux.h"
+#include "lib/symbol/symbol.h"
+
+/*
+ * Policy-change notifications normally also invalidate the NetLabel cache and
+ * remeasure the policy with IMA.  Both are optional (CONFIG_NETLABEL/CONFIG_IMA
+ * vary across kernels), so resolve and call them only when present.
+ */
+extern typeof(selinux_state) *nksu_selinux_state;
+typedef void (*nksu_netlbl_invalidate_fn)(void);
+static nksu_netlbl_invalidate_fn nksu_netlbl_invalidate_p;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
+typedef void (*nksu_ima_measure_locked_fn)(struct selinux_state *state);
+#else
+typedef void (*nksu_ima_measure_locked_fn)(void);
+#endif
+static nksu_ima_measure_locked_fn nksu_ima_measure_locked_p;
+
+static void __nocfi nksu_call_netlbl_invalidate(void)
+{
+	nksu_netlbl_invalidate_fn fn = READ_ONCE(nksu_netlbl_invalidate_p);
+
+	if (fn)
+		fn();
+}
+
+static void __nocfi nksu_call_ima_measure_locked(void *state)
+{
+	nksu_ima_measure_locked_fn fn = READ_ONCE(nksu_ima_measure_locked_p);
+
+	if (!fn)
+		return;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 4, 0)
+	fn((struct selinux_state *)state);
+#else
+	(void)state;
+	fn();
+#endif
+}
+
+static void nksu_policy_notify_optional(void)
+{
+	if (!READ_ONCE(nksu_netlbl_invalidate_p)) {
+		nksu_netlbl_invalidate_fn fn =
+			(nksu_netlbl_invalidate_fn)NKSU_KSYM_TRY_LOOKUP(
+				"selinux_netlbl_cache_invalidate");
+
+		if (fn)
+			WRITE_ONCE(nksu_netlbl_invalidate_p, fn);
+	}
+	if (!READ_ONCE(nksu_ima_measure_locked_p)) {
+		nksu_ima_measure_locked_fn fn =
+			(nksu_ima_measure_locked_fn)NKSU_KSYM_TRY_LOOKUP(
+				"selinux_ima_measure_state_locked");
+
+		if (fn)
+			WRITE_ONCE(nksu_ima_measure_locked_p, fn);
+	}
+	nksu_call_netlbl_invalidate();
+	nksu_call_ima_measure_locked(nksu_selinux_state);
+}
 
 /* Last: redirects unexported symbols through the compat pointers. */
 #include "lib/symbol/symbol_compat.h"
@@ -176,11 +236,12 @@ static void nksu_policy_free(struct selinux_policy *pol)
 }
 
 /*
- * Deep copy of a selinux_policy through the policydb serialiser, with a
- * private sidtab and a private class map.  This makes both mutation and
- * destruction of the working copy safe.
+ * Copy a selinux_policy through the policydb serialiser and its class map.
+ * @share_sidtab keeps the old sidtab shared (used by runtime working-copy
+ * replacements, so SIDs stay valid across the swap); otherwise the sidtab is
+ * cloned privately (used once at boot to isolate the clean policy).
  */
-static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol)
+static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol, bool share_sidtab)
 {
 	struct policydb *old_pdb = &old_pol->policydb;
 	struct selinux_policy *new_pol = NULL;
@@ -227,11 +288,15 @@ static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol)
 		}
 	}
 
-	new_pol->sidtab = nksu_sidtab_dup(old_pol->sidtab);
-	if (IS_ERR(new_pol->sidtab)) {
-		ret = PTR_ERR(new_pol->sidtab);
-		new_pol->sidtab = NULL;
-		goto err_policy;
+	if (share_sidtab) {
+		new_pol->sidtab = old_pol->sidtab;
+	} else {
+		new_pol->sidtab = nksu_sidtab_dup(old_pol->sidtab);
+		if (IS_ERR(new_pol->sidtab)) {
+			ret = PTR_ERR(new_pol->sidtab);
+			new_pol->sidtab = NULL;
+			goto err_policy;
+		}
 	}
 
 	fp.data = data;
@@ -240,8 +305,10 @@ static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol)
 	if (ret) {
 		/* policydb_read() already destroyed its partial state. */
 		pr_err("policydb_read failed: %d\n", ret);
-		sidtab_destroy(new_pol->sidtab);
-		kfree(new_pol->sidtab);
+		if (!share_sidtab && new_pol->sidtab) {
+			sidtab_destroy(new_pol->sidtab);
+			kfree(new_pol->sidtab);
+		}
 		kfree(new_pol->map.mapping);
 		kfree(new_pol);
 		vfree(data);
@@ -253,9 +320,10 @@ static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol)
 	return new_pol;
 
 err_policy:
-	if (new_pol->sidtab)
+	if (!share_sidtab && new_pol->sidtab) {
 		sidtab_destroy(new_pol->sidtab);
-	kfree(new_pol->sidtab);
+		kfree(new_pol->sidtab);
+	}
 	kfree(new_pol->map.mapping);
 	kfree(new_pol);
 	return ERR_PTR(ret);
@@ -263,6 +331,74 @@ err_policy:
 err_data:
 	vfree(data);
 	return ERR_PTR(ret);
+}
+
+/*
+ * The runtime working policy shares its sidtab between successive clones so
+ * SIDs resolved under one version remain valid after the next one is
+ * published.  Only the policydb and class map belong to each individual copy.
+ */
+static void nksu_policy_free_shared(struct selinux_policy *pol)
+{
+	if (!pol)
+		return;
+	kfree(pol->map.mapping);
+	policydb_destroy(&pol->policydb);
+	kfree(pol);
+}
+
+void nksu_work_policy_free(struct selinux_policy *pol)
+{
+	nksu_policy_free_shared(pol);
+}
+
+/*
+ * Clone the live working policy for off-line mutation.  Callers must not hold
+ * policy_mutex; the clone is not published until nksu_work_policy_install().
+ */
+struct selinux_policy *nksu_work_policy_dup(void)
+{
+	struct selinux_policy *live, *clone;
+
+	guard(nksu_mutex)(&selinux_state.policy_mutex);
+	live = rcu_dereference_protected(selinux_state.policy,
+					 lockdep_is_held(&selinux_state.policy_mutex));
+	if (!live || !nksu_orig_policy || live != nksu_work_policy)
+		return ERR_PTR(-EAGAIN);
+
+	clone = nksu_policy_dup(live, true);
+	return clone;
+}
+
+/*
+ * Publish a fully built working policy in place of the previous one, matching
+ * SELinux's policy commit model: swap under policy_mutex, wait for an RCU
+ * grace period, then free the old policy.  @new_pol is consumed either way.
+ */
+int nksu_work_policy_install(struct selinux_policy *new_pol)
+{
+	struct selinux_policy *old;
+
+	if (!new_pol)
+		return -EINVAL;
+
+	mutex_lock(&selinux_state.policy_mutex);
+	old = rcu_dereference_protected(selinux_state.policy,
+					lockdep_is_held(&selinux_state.policy_mutex));
+	if (!old || !nksu_orig_policy || old != nksu_work_policy ||
+	    new_pol->sidtab != old->sidtab) {
+		mutex_unlock(&selinux_state.policy_mutex);
+		nksu_policy_free_shared(new_pol);
+		return -EAGAIN;
+	}
+
+	rcu_assign_pointer(selinux_state.policy, new_pol);
+	WRITE_ONCE(nksu_work_policy, new_pol);
+	mutex_unlock(&selinux_state.policy_mutex);
+
+	synchronize_rcu();
+	nksu_policy_free_shared(old);
+	return 0;
 }
 #endif /* >= 5.7 */
 
@@ -280,6 +416,9 @@ struct policydb *nksu_policydb_dup_live(void)
 	size_t alloc, need;
 	void *data;
 	u32 netlink_route;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+	u32 netlink_getneigh;
+#endif
 	int ret, attempt;
 
 	if (!selinux_state.ss)
@@ -304,6 +443,9 @@ struct policydb *nksu_policydb_dup_live(void)
 			continue;
 		}
 		netlink_route = selinux_state.ss->policydb.android_netlink_route;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+		netlink_getneigh = selinux_state.ss->policydb.android_netlink_getneigh;
+#endif
 		fp.data = data;
 		fp.len = alloc;
 		ret = policydb_write(&selinux_state.ss->policydb, &fp);
@@ -318,10 +460,15 @@ struct policydb *nksu_policydb_dup_live(void)
 		}
 		alloc -= fp.len;
 
-		if (alloc >= NKSU_POLICY_CONFIG_OFFSET + sizeof(u32) && netlink_route) {
+		if (alloc >= NKSU_POLICY_CONFIG_OFFSET + sizeof(u32)) {
 			u32 *config = (u32 *)((unsigned long)data + NKSU_POLICY_CONFIG_OFFSET);
 
-			*config |= POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE;
+			if (netlink_route)
+				*config |= POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+			if (netlink_getneigh)
+				*config |= POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH;
+#endif
 		}
 
 		new_pdb = kzalloc(sizeof(*new_pdb), GFP_KERNEL);
@@ -427,7 +574,7 @@ int sepolicy_dup_and_apply(void)
 		old_sidtab->frozen = true;
 		spin_unlock_irqrestore(&old_sidtab->lock, flags);
 
-		work = nksu_policy_dup(orig);
+		work = nksu_policy_dup(orig, false);
 		if (IS_ERR(work)) {
 			ret = PTR_ERR(work);
 			spin_lock_irqsave(&old_sidtab->lock, flags);
@@ -498,11 +645,15 @@ int sepolicy_dup_and_apply(void)
 	{
 		size_t len = alloc - fp.len;
 
-		if (len >= NKSU_POLICY_CONFIG_OFFSET + sizeof(u32) &&
-		    saved->android_netlink_route) {
+		if (len >= NKSU_POLICY_CONFIG_OFFSET + sizeof(u32)) {
 			u32 *config = (u32 *)((unsigned long)data + NKSU_POLICY_CONFIG_OFFSET);
 
-			*config |= POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE;
+			if (saved->android_netlink_route)
+				*config |= POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+			if (saved->android_netlink_getneigh)
+				*config |= POLICYDB_CONFIG_ANDROID_NETLINK_GETNEIGH;
+#endif
 		}
 
 		work = kzalloc(sizeof(*work), GFP_KERNEL);
@@ -602,14 +753,48 @@ void sepolicy_restore(void)
 
 	pr_info("original policy restored\n");
 #else
+	struct sidtab *new_sidtab, *old_sidtab;
+	struct policydb old_pdb;
+	int rc;
+
 	if (!nksu_orig_pdb) {
 		pr_warn("sepolicy restore: nothing to restore\n");
 		return;
 	}
 
+	/*
+	 * The working policy shares the live sidtab, which contains SIDs that
+	 * reference injected types absent from the preserved clean policy.
+	 * Publishing that policy with those SIDs would index past the clean
+	 * type arrays, so build a fresh sidtab for the clean policy; unknown
+	 * SIDs then resolve to unlabeled just as with the 5.7+ restore path.
+	 */
+	new_sidtab = kzalloc(sizeof(*new_sidtab), GFP_KERNEL);
+	if (!new_sidtab) {
+		pr_err("sepolicy restore: cannot allocate sidtab\n");
+		return;
+	}
+	rc = policydb_load_isids(nksu_orig_pdb, new_sidtab);
+	if (rc) {
+		pr_err("sepolicy restore: policydb_load_isids failed: %d\n", rc);
+		kfree(new_sidtab);
+		return;
+	}
+
 	write_lock_irq(&selinux_state.ss->policy_rwlock);
+	old_pdb = selinux_state.ss->policydb;
+	old_sidtab = selinux_state.ss->sidtab;
 	selinux_state.ss->policydb = *nksu_orig_pdb;
+	selinux_state.ss->sidtab = new_sidtab;
 	write_unlock_irq(&selinux_state.ss->policy_rwlock);
+
+	if (old_pdb.p_types.table != nksu_orig_pdb->p_types.table)
+		policydb_destroy(&old_pdb);
+	/* The write lock drained all readers of the old policy and sidtab. */
+	if (old_sidtab && old_sidtab != new_sidtab) {
+		sidtab_destroy(old_sidtab);
+		kfree(old_sidtab);
+	}
 
 	kfree(nksu_orig_pdb);
 	nksu_orig_pdb = NULL;
@@ -625,7 +810,7 @@ void sepolicy_restore(void)
  */
 int nksu_live_context_to_sid(const char *context, u32 len, u32 *sid)
 {
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
 	return security_context_to_sid(context, len, sid, GFP_KERNEL);
 #else
 	return security_context_to_sid(&selinux_state, context, len, sid, GFP_KERNEL);
@@ -650,6 +835,7 @@ static void policy_notify_change(u32 seqno)
 #else
 	selinux_status_update_policyload(seqno);
 #endif
+	nksu_policy_notify_optional();
 	selinux_xfrm_notify_policyload();
 }
 
