@@ -123,12 +123,12 @@ internal fun Md3InitBootInstallScreen(
                 scrollBehavior = scrollBehavior,
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.background,
+                        containerColor = cs.surfaceContainer,
                         scrolledContainerColor = cs.surfaceContainer,
                     ),
             )
         },
-        containerColor = cs.background,
+        containerColor = cs.surfaceContainer,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -187,7 +187,7 @@ internal fun Md3InitBootInstallScreen(
                                     imageVector = Icons.TwoTone.Inventory,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,
@@ -204,7 +204,7 @@ internal fun Md3InitBootInstallScreen(
                                         imageVector = Icons.TwoTone.Tune,
                                         contentDescription = null,
                                         tint = cs.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 },
                                 chevron = true,
@@ -246,7 +246,7 @@ internal fun Md3InitBootInstallScreen(
                                         imageVector = Icons.AutoMirrored.TwoTone.InsertDriveFile,
                                         contentDescription = null,
                                         tint = cs.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 },
                                 chevron = true,

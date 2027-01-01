@@ -173,7 +173,7 @@ internal fun Md3GroupItem(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
@@ -224,10 +224,10 @@ internal fun Md3PreferenceRow(
                         Modifier
                     },
                 ).alpha(if (enabled) 1f else 0.5f)
-                .heightIn(min = 60.dp)
+                .heightIn(min = 72.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (leading != null) {
             leading()
@@ -270,7 +270,7 @@ internal fun Md3PreferenceRow(
                 imageVector = Icons.TwoTone.ChevronRight,
                 contentDescription = null,
                 tint = cs.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
     }

@@ -150,12 +150,12 @@ internal fun Md3ModuleRepoScreen(
                 scrollBehavior = scrollBehavior,
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.background,
+                        containerColor = cs.surfaceContainer,
                         scrolledContainerColor = cs.surfaceContainer,
                     ),
             )
         },
-        containerColor = cs.background,
+        containerColor = cs.surfaceContainer,
     ) { innerPadding ->
         PullToRefreshBox(
             isRefreshing = isRefreshing,

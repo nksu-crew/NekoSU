@@ -63,12 +63,12 @@ internal fun Md3AboutScreen(
                 scrollBehavior = scrollBehavior,
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.background,
+                        containerColor = cs.surfaceContainer,
                         scrolledContainerColor = cs.surfaceContainer,
                     ),
             )
         },
-        containerColor = cs.background,
+        containerColor = cs.surfaceContainer,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -93,7 +93,7 @@ internal fun Md3AboutScreen(
                                     imageVector = Icons.TwoTone.Info,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                         )
@@ -107,7 +107,7 @@ internal fun Md3AboutScreen(
                                     imageVector = Icons.TwoTone.Description,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                         )
@@ -127,7 +127,7 @@ internal fun Md3AboutScreen(
                                     imageVector = Icons.TwoTone.Code,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,
@@ -143,7 +143,7 @@ internal fun Md3AboutScreen(
                                     imageVector = Icons.TwoTone.AutoAwesome,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,

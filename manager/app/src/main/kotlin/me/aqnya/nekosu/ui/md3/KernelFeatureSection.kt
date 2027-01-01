@@ -37,7 +37,7 @@ internal fun Md3KernelFeatureSection() {
                             imageVector = feature.md3Icon(),
                             contentDescription = null,
                             tint = cs.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     },
                     trailing = {

@@ -75,12 +75,12 @@ internal fun Md3SettingsScreen(
                 scrollBehavior = scrollBehavior,
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.background,
+                        containerColor = cs.surfaceContainer,
                         scrolledContainerColor = cs.surfaceContainer,
                     ),
             )
         },
-        containerColor = cs.background,
+        containerColor = cs.surfaceContainer,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -105,7 +105,7 @@ internal fun Md3SettingsScreen(
                                     imageVector = Icons.TwoTone.Language,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,
@@ -126,7 +126,7 @@ internal fun Md3SettingsScreen(
                                     imageVector = Icons.TwoTone.Palette,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,
@@ -142,7 +142,7 @@ internal fun Md3SettingsScreen(
                                     imageVector = Icons.TwoTone.Notifications,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             trailing = {
@@ -174,7 +174,7 @@ internal fun Md3SettingsScreen(
                                     imageVector = Icons.TwoTone.Save,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             onClick = { viewModel.startLogExport(LogAction.Save) },
@@ -189,7 +189,7 @@ internal fun Md3SettingsScreen(
                                     imageVector = Icons.TwoTone.Share,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             onClick = { viewModel.startLogExport(LogAction.Share) },
@@ -204,7 +204,7 @@ internal fun Md3SettingsScreen(
                                     imageVector = Icons.TwoTone.Info,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,

@@ -3,8 +3,8 @@ package me.aqnya.nekosu.neko
 import android.system.Os
 import android.util.Log
 import dev.linux.Errno
-import dev.linux.Kernel
 import dev.linux.IoctlRequest
+import dev.linux.Kernel
 import dev.linux.NativeMemory
 import java.io.File
 import java.nio.ByteBuffer

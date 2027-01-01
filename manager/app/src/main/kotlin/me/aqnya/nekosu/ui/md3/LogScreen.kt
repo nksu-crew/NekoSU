@@ -107,12 +107,12 @@ internal fun Md3LogScreen(
                     scrollBehavior = scrollBehavior,
                     colors =
                         TopAppBarDefaults.topAppBarColors(
-                            containerColor = cs.background,
+                            containerColor = cs.surfaceContainer,
                             scrolledContainerColor = cs.surfaceContainer,
                         ),
                 )
             },
-            containerColor = cs.background,
+            containerColor = cs.surfaceContainer,
         ) { innerPadding ->
             Column(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),

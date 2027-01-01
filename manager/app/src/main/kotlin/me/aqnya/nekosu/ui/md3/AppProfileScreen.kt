@@ -119,12 +119,12 @@ internal fun Md3AppProfileScreen(
                 scrollBehavior = scrollBehavior,
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.background,
+                        containerColor = cs.surfaceContainer,
                         scrolledContainerColor = cs.surfaceContainer,
                     ),
             )
         },
-        containerColor = cs.background,
+        containerColor = cs.surfaceContainer,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -281,7 +281,7 @@ internal fun Md3AppProfileScreen(
                                         imageVector = Icons.TwoTone.Refresh,
                                         contentDescription = null,
                                         tint = cs.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 },
                                 destructive = true,
