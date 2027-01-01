@@ -17,5 +17,5 @@
 -dontwarn ui.feice.mochi.R**
 
 # JNI 通过固定的类名与方法名解析 native 符号，不能混淆。
--keep class dev.ioctl.** { *; }
--keep interface dev.ioctl.** { *; }
+-keep class dev.linux.** { *; }
+-keep interface dev.linux.** { *; }

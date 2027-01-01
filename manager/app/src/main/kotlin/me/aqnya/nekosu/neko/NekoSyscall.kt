@@ -1,6 +1,6 @@
 package me.aqnya.nekosu.neko
 
-import dev.ioctl.Ioctl
+import dev.linux.Kernel
 
 // Linux arm64 (asm-generic) syscall numbers; the app ships arm64-v8a only.
 internal object NekoSyscall {
@@ -8,14 +8,14 @@ internal object NekoSyscall {
     private const val SYS_PRCTL = 167L
     private const val SYS_GETUID = 174L
 
-    fun prctl(option: Int): Int = Ioctl.syscall(SYS_PRCTL, option.toLong(), 0L, 0L, 0L, 0L).toInt()
+    fun prctl(option: Int): Int = Kernel.syscall(SYS_PRCTL, option.toLong(), 0L, 0L, 0L, 0L).toInt()
 
     fun setresuid(
         ruid: Int,
         euid: Int,
         suid: Int,
     ): Int =
-        Ioctl
+        Kernel
             .syscall(
                 SYS_SETRESUID,
                 ruid.toLong(),
@@ -23,5 +23,5 @@ internal object NekoSyscall {
                 suid.toLong(),
             ).toInt()
 
-    fun getuid(): Int = Ioctl.syscall(SYS_GETUID).toInt()
+    fun getuid(): Int = Kernel.syscall(SYS_GETUID).toInt()
 }

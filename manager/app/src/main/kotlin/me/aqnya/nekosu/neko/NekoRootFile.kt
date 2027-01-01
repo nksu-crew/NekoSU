@@ -1,7 +1,7 @@
 package me.aqnya.nekosu.neko
 
 import android.util.Log
-import dev.ioctl.Ioctl
+import dev.linux.Kernel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -40,7 +40,7 @@ object NekoRootFile {
 
     private fun readAsRoot(path: String): ByteArray? {
         if (NekoSyscall.setresuid(0, 0, 0) != 0) {
-            Log.w(TAG, "setresuid failed: errno=${Ioctl.errno()}")
+            Log.w(TAG, "setresuid failed: errno=${Kernel.errno()}")
             return null
         }
         val uid = NekoSyscall.getuid()

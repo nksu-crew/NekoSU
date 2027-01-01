@@ -2,10 +2,10 @@ package me.aqnya.nekosu.neko
 
 import android.system.Os
 import android.util.Log
-import dev.ioctl.Errno
-import dev.ioctl.Ioctl
-import dev.ioctl.IoctlRequest
-import dev.ioctl.NativeMemory
+import dev.linux.Errno
+import dev.linux.Kernel
+import dev.linux.IoctlRequest
+import dev.linux.NativeMemory
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -48,7 +48,7 @@ object NekoIoctl {
         call {
             val fd = controlFdOrNull() ?: return@call null
             val buffer = ByteArray(VERSION_TEXT_MAX)
-            if (Ioctl.ioctl(fd, IOC_GET_VERSION, buffer) < 0) return@call null
+            if (Kernel.ioctl(fd, IOC_GET_VERSION, buffer) < 0) return@call null
             decodeCString(buffer)
         }
 
@@ -63,9 +63,9 @@ object NekoIoctl {
             val fd = controlFdOrNull() ?: return@call false
             val payload = ByteArray(UID_SIZE)
             littleEndian(payload).putInt(0, uid)
-            val rc = Ioctl.ioctl(fd, IOC_REMOVE_PROFILE, payload)
+            val rc = Kernel.ioctl(fd, IOC_REMOVE_PROFILE, payload)
             if (rc < 0) {
-                val errno = Ioctl.errno()
+                val errno = Kernel.errno()
                 if (errno != Errno.ENOENT) {
                     Log.w(TAG, "remove profile failed uid=$uid errno=$errno")
                     return@call false
@@ -86,9 +86,9 @@ object NekoIoctl {
                     .putLong(0, data.address)
                     .putInt(8, PROFILE_TEXT_MAX)
                     .putInt(12, 0)
-                val rc = Ioctl.ioctl(fd, IOC_GET_PROFILES, cmd)
+                val rc = Kernel.ioctl(fd, IOC_GET_PROFILES, cmd)
                 if (rc < 0) {
-                    Log.w(TAG, "get profiles failed errno=${Ioctl.errno()}")
+                    Log.w(TAG, "get profiles failed errno=${Kernel.errno()}")
                     return@call null
                 }
                 decodeCString(data.readBytes(0, minOf(rc, PROFILE_TEXT_MAX)))
@@ -115,9 +115,9 @@ object NekoIoctl {
             domainBytes.copyInto(payload, PROFILE_DOMAIN_OFFSET, endIndex = domainLength)
             buffer.putInt(PROFILE_NS_OFFSET, ns)
             buffer.putInt(PROFILE_ROOT_UID_OFFSET, rootUid)
-            val rc = Ioctl.ioctl(fd, IOC_SET_PROFILE, payload)
+            val rc = Kernel.ioctl(fd, IOC_SET_PROFILE, payload)
             if (rc < 0) {
-                Log.w(TAG, "set profile failed uid=$uid errno=${Ioctl.errno()}")
+                Log.w(TAG, "set profile failed uid=$uid errno=${Kernel.errno()}")
                 return@call false
             }
             true
@@ -127,7 +127,7 @@ object NekoIoctl {
         call {
             val fd = controlFdOrNull() ?: return@call null
             val buffer = ByteArray(FEATURE_TEXT_MAX)
-            if (Ioctl.ioctl(fd, IOC_FEATURE_LIST, buffer) < 0) return@call null
+            if (Kernel.ioctl(fd, IOC_FEATURE_LIST, buffer) < 0) return@call null
             decodeCString(buffer)
         }
 
@@ -136,7 +136,7 @@ object NekoIoctl {
             val fd = controlFdOrNull() ?: return@call null
             val payload = ByteArray(UAPI_FEATURE_SIZE)
             littleEndian(payload).putInt(0, id)
-            if (Ioctl.ioctl(fd, IOC_FEATURE_GET, payload) < 0) return@call null
+            if (Kernel.ioctl(fd, IOC_FEATURE_GET, payload) < 0) return@call null
             littleEndian(payload).getInt(4).toUInt().toLong()
         }
 
@@ -150,9 +150,9 @@ object NekoIoctl {
             littleEndian(payload)
                 .putInt(0, id)
                 .putInt(4, value.toInt())
-            val rc = Ioctl.ioctl(fd, IOC_FEATURE_SET, payload)
+            val rc = Kernel.ioctl(fd, IOC_FEATURE_SET, payload)
             if (rc < 0) {
-                Log.w(TAG, "set feature failed id=$id errno=${Ioctl.errno()}")
+                Log.w(TAG, "set feature failed id=$id errno=${Kernel.errno()}")
                 return@call false
             }
             true
