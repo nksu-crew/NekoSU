@@ -10,6 +10,6 @@
 #ifndef NKSU_UAPI_VERSION_H
 #define NKSU_UAPI_VERSION_H
 
-#define NKSU_VERSION "1.0.9"
+#define NKSU_VERSION "2.0.0"
 
 #endif /* NKSU_UAPI_VERSION_H */
