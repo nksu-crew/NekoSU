@@ -165,7 +165,6 @@ internal fun Md3ThemeScreen(
                                             when (theme) {
                                                 AppTheme.Mochi -> R.string.theme_ui_mochi
                                                 AppTheme.Material3 -> R.string.theme_ui_material3
-                                                AppTheme.Coui -> R.string.theme_ui_coui
                                                 AppTheme.Miuix -> R.string.theme_ui_miuix
                                             },
                                         ),

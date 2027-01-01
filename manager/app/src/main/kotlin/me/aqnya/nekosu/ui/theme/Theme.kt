@@ -34,9 +34,6 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.ThemeController
 import ui.feice.mochi.theme.mochiGlassMaterials
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
-import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
-import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.Mochi }
 
@@ -49,61 +46,9 @@ fun NekoSUTheme(content: @Composable () -> Unit) {
         when (appearance.theme) {
             AppTheme.Mochi -> MochiAppTheme(content)
             AppTheme.Material3 -> if (BuildConfig.FULL_THEMES) Md3AppTheme(content) else MochiAppTheme(content)
-            AppTheme.Coui -> if (BuildConfig.FULL_THEMES) CouiAppTheme(content) else MochiAppTheme(content)
             AppTheme.Miuix -> if (BuildConfig.FULL_THEMES) MiuixAppTheme(content) else MochiAppTheme(content)
         }
     }
-}
-
-/** The ColorOS 17 (COUI) theme backed by suqi8's COUI component library. */
-@Composable
-fun CouiAppTheme(content: @Composable () -> Unit) {
-    val viewModel = appViewModel<ThemeViewModel> { ThemeViewModel(it) }
-    val appearance by viewModel.state.collectAsState()
-    val controller =
-        remember(
-            appearance.md3DynamicColor,
-            appearance.md3DarkMode,
-            appearance.md3SeedColor,
-        ) {
-            val mode =
-                when (appearance.md3DarkMode) {
-                    me.aqnya.nekosu.data.Md3DarkMode.System -> {
-                        if (appearance.md3DynamicColor) {
-                            CouiColorSchemeMode.MonetSystem
-                        } else {
-                            CouiColorSchemeMode.System
-                        }
-                    }
-
-                    me.aqnya.nekosu.data.Md3DarkMode.Light -> {
-                        if (appearance.md3DynamicColor) {
-                            CouiColorSchemeMode.MonetLight
-                        } else {
-                            CouiColorSchemeMode.Light
-                        }
-                    }
-
-                    me.aqnya.nekosu.data.Md3DarkMode.Dark -> {
-                        if (appearance.md3DynamicColor) {
-                            CouiColorSchemeMode.MonetDark
-                        } else {
-                            CouiColorSchemeMode.Dark
-                        }
-                    }
-                }
-            CouiThemeController(
-                colorSchemeMode = mode,
-                keyColor =
-                    if (appearance.md3DynamicColor) {
-                        null
-                    } else {
-                        androidx.compose.ui.graphics
-                            .Color(appearance.md3SeedColor)
-                    },
-            )
-        }
-    CouiTheme(controller = controller) { content() }
 }
 
 /** The Miuix (HyperOS) theme with its built-in light and dark colors. */

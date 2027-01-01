@@ -11,7 +11,6 @@ import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.registry.RepoModule
-import me.aqnya.nekosu.ui.coui.CouiRouteGraph
 import me.aqnya.nekosu.ui.md3.Md3RouteGraph
 import me.aqnya.nekosu.ui.miuix.MiuixRouteGraph
 import me.aqnya.nekosu.ui.mochi.MochiRouteGraph
@@ -70,7 +69,6 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus>? = null) {
         when (appearance.theme) {
             AppTheme.Mochi -> MochiRouteGraph(params)
             AppTheme.Material3 -> if (BuildConfig.FULL_THEMES) Md3RouteGraph(params) else MochiRouteGraph(params)
-            AppTheme.Coui -> if (BuildConfig.FULL_THEMES) CouiRouteGraph(params) else MochiRouteGraph(params)
             AppTheme.Miuix -> if (BuildConfig.FULL_THEMES) MiuixRouteGraph(params) else MochiRouteGraph(params)
         }
     }

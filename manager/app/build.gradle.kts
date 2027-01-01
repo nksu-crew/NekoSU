@@ -284,10 +284,6 @@ dependencies {
         exclude(group = "com.github.nksu-crew.mochi-compose", module = "mochi-compose")
         exclude(group = "com.github.nksu-crew.mochi-compose", module = "mochi-compose-android")
     }
-    implementation(libs.coui.blur) { excludeKmpWrappers() }
-    implementation(libs.coui.icons) { excludeKmpWrappers() }
-    implementation(libs.coui.preference) { excludeKmpWrappers() }
-    implementation(libs.coui.ui) { excludeKmpWrappers() }
     implementation(libs.miuix.ui) { excludeKmpWrappers() }
     implementation(libs.miuix.icons.symbol) { excludeKmpWrappers() }
     implementation(libs.miuix.preference) { excludeKmpWrappers() }

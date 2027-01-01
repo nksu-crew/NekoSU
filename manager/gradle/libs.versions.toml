@@ -17,7 +17,6 @@ ktlint = "15.0.1"
 ioctlKmp = "v2.0.0"
 mochiCompose = "e279503"
 mochiIcons = "0.7.0"
-coui = "2.3.0"
 miuix = "0.9.5-rc06"
 collectionsImmutable = "0.5.2"
 coroutines = "1.9.0"
@@ -50,10 +49,6 @@ material-kolor = { group = "com.materialkolor", name = "material-color-utilities
 ioctl-kmp = { module = "com.github.aqnya.ioctl-kmp:ioctl", version.ref = "ioctlKmp" }
 mochi-compose = { module = "com.github.nksu-crew.mochi-compose:mochi-compose", version.ref = "mochiCompose" }
 mochi-icons = { module = "com.github.nksu-crew.mochi-compose:mochi-icons", version.ref = "mochiIcons" }
-coui-blur = { module = "io.github.suqi8.coui.kmp:coui-blur-android", version.ref = "coui" }
-coui-icons = { module = "io.github.suqi8.coui.kmp:coui-icons-android", version.ref = "coui" }
-coui-preference = { module = "io.github.suqi8.coui.kmp:coui-preference-android", version.ref = "coui" }
-coui-ui = { module = "io.github.suqi8.coui.kmp:coui-ui-android", version.ref = "coui" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
 miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
