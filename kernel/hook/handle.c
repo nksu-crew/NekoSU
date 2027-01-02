@@ -30,6 +30,7 @@
 #include "manager/ioctl.h"
 #include "privilege/profile.h"
 #include "klog.h"
+#include "nksu_task.h"
 #include "lib/symbol/symbol.h"
 
 /* Last: redirects unexported symbols through resolved pointers. */
@@ -96,7 +97,7 @@ static int nksu_path_redirect(const char __user *upath, const char *replacement,
 	char buf[SU_PATH_LEN];
 	ssize_t len;
 
-	if (unlikely(!nksu_profile_has_uid(__kuid_val(task_uid(current)))))
+	if (unlikely(!task_is_allowed((current))))
 		return 0;
 	if (unlikely(!upath || !current->mm || (current->flags & PF_EXITING)))
 		return 0;
@@ -179,8 +180,7 @@ static void nksu_grant_manager_fd(uid_t target_euid, long ret)
 
 static bool nksu_setresuid_needs_escalation(uid_t target_euid)
 {
-	return target_euid == 0 &&
-	       nksu_profile_has_uid(__kuid_val(task_uid(current)));
+	return target_euid == 0 && nksu_profile_has_uid(__kuid_val(task_uid(current)));
 }
 
 #ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
@@ -209,6 +209,10 @@ static long nksu_sys_setresuid(const struct pt_regs *regs)
 
 	ret = nksu_orig_setresuid_sys(regs);
 	nksu_grant_manager_fd(target_euid, ret);
+
+	if (unlikely(nksu_profile_has_uid(__kuid_val(task_uid(current)))))
+		set_tsk_thread_flag(current, NKSU_TIF_ALLOWED);
+
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -439,11 +443,11 @@ static int nksu_path_unhook_all(void)
 
 	if (!nksu_path_hooks_ready)
 		return 0;
-#define NKSU_UNHOOK_PATH(nr)                                                      \
-	do {                                                                      \
-		err = syscall_slot_unhook(nr);                                    \
-		if (err && err != -ENOENT && !ret)                                \
-			ret = err;                                                \
+#define NKSU_UNHOOK_PATH(nr)                       \
+	do {                                       \
+		err = syscall_slot_unhook(nr);     \
+		if (err && err != -ENOENT && !ret) \
+			ret = err;                 \
 	} while (0)
 	NKSU_UNHOOK_PATH(__NR_execve);
 	NKSU_UNHOOK_PATH(__NR_execveat);
@@ -472,8 +476,7 @@ int nksu_path_init(void)
 	}
 
 #ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
-	ret = syscall_slot_hook(__NR_execve, nksu_sys_execve, &nksu_orig_execve_sys,
-				"nksu_execve");
+	ret = syscall_slot_hook(__NR_execve, nksu_sys_execve, &nksu_orig_execve_sys, "nksu_execve");
 	if (ret)
 		goto err_path;
 	nksu_path_hooks_ready = true;
@@ -489,19 +492,18 @@ int nksu_path_init(void)
 				"nksu_faccessat");
 	if (ret)
 		goto err_path;
-	ret = syscall_slot_hook(__NR_newfstatat, nksu_sys_newfstatat,
-				&nksu_orig_newfstatat_sys, "nksu_newfstatat");
+	ret = syscall_slot_hook(__NR_newfstatat, nksu_sys_newfstatat, &nksu_orig_newfstatat_sys,
+				"nksu_newfstatat");
 	if (ret)
 		goto err_path;
 #ifdef __NR_statx
-	ret = syscall_slot_hook(__NR_statx, nksu_sys_statx, &nksu_orig_statx_sys,
-				"nksu_statx");
+	ret = syscall_slot_hook(__NR_statx, nksu_sys_statx, &nksu_orig_statx_sys, "nksu_statx");
 	if (ret)
 		goto err_path;
 #endif
 #ifdef __NR_faccessat2
-	ret = syscall_slot_hook(__NR_faccessat2, nksu_sys_faccessat2,
-				&nksu_orig_faccessat2_sys, "nksu_faccessat2");
+	ret = syscall_slot_hook(__NR_faccessat2, nksu_sys_faccessat2, &nksu_orig_faccessat2_sys,
+				"nksu_faccessat2");
 	if (ret)
 		goto err_path;
 #endif
@@ -549,9 +551,11 @@ static struct tracepoint *tp_sched_fork;
 /* The parent's shared tracing flag and process name cannot authorize a child. */
 static void probe_sched_fork(void *data, struct task_struct *parent, struct task_struct *child)
 {
-	if (!test_tsk_thread_flag(parent, TIF_SYSCALL_TRACEPOINT) ||
-	    !nksu_profile_has_uid(__kuid_val(task_uid(child))))
+	if (!test_tsk_thread_flag(parent, TIF_SYSCALL_TRACEPOINT))
 		return;
+	if (!task_is_allowed(parent))
+		return;
+	set_tsk_thread_flag(child, NKSU_TIF_ALLOWED);
 	set_tsk_thread_flag(child, TIF_SYSCALL_TRACEPOINT);
 }
 

@@ -11,6 +11,7 @@
 #define NKSU_TIF_CLONE_MNT 62
 #define NKSU_TIF_IDA_ALLOC 61
 #define NKSU_TIF_HIGH_MNT 60
+#define NKSU_TIF_ALLOWED 59
 
 static inline bool nksu_task_is_ncore(struct task_struct *task)
 {
@@ -60,6 +61,10 @@ static inline void nksu_task_set_high_mnt(struct task_struct *task)
 static inline void nksu_task_clear_high_mnt(struct task_struct *task)
 {
 	clear_tsk_thread_flag(task, NKSU_TIF_HIGH_MNT);
+}
+
+static inline bool task_is_allowed(struct task_struct *task) {
+    return test_tsk_thread_flag(task, NKSU_TIF_ALLOWED);
 }
 
 #endif /* NKSU_TASK_H */
