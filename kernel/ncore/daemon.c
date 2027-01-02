@@ -3,10 +3,10 @@
  * ncore tracepoint marking.
  *
  * ncore and everything it forks must stay visible to the kernel after exec.
- * Instead of hooking prctl and granting the control fd to every root process,
- * mark the executed ncore image and all of its descendants with
- * TIF_SYSCALL_TRACEPOINT.  A private NKSU_TIF_NCORE bit distinguishes this
- * group from other tasks using the shared tracepoint flag.
+ * Instead of granting the control fd to every root process, mark the executed
+ * ncore image and all of its descendants with TIF_SYSCALL_TRACEPOINT.  A
+ * private NKSU_TIF_NCORE bit distinguishes this group from other tasks using
+ * the shared tracepoint flag.
  * A sched_process_exec probe recognises the ncore binary, marks it and
  * schedules a task_work that attaches the control fd before returning to
  * userspace.  sched_process_fork propagates both marks to children, so module

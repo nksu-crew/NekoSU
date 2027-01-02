@@ -5,7 +5,6 @@
 
 #include <dirent.h>
 #include <sys/ioctl.h>
-#include <sys/prctl.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -29,10 +28,6 @@ int driver_fd() {
     static int cached = -1;
     if (cached >= 0)
         return cached;
-
-    /* Ask the kernel to attach the control fd (manager process); ignore
-     * failure because ncore already inherits one from the kernel. */
-    prctl(NKSU_PRCTL_GET_CTL_FD, 0, 0, 0, 0);
 
     DIR *dir = opendir("/proc/self/fd");
     if (!dir)

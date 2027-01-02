@@ -5,14 +5,11 @@
 struct task_struct;
 struct pt_regs;
 
-long handle_prctl_hooks(struct pt_regs *regs);
-long hook__NR_setresuid(struct pt_regs *regs);
-
-/* Stage the su redirect page and hook the syscalls that redirect through it. */
+/* Install the direct syscall hooks. */
 int nksu_path_init(void);
 void nksu_path_exit(void);
 
-/* Steady-state hooks: the sys_enter / sched_process_fork tracepoints. */
+/* Steady-state fork tracepoint propagation. */
 int load_tracepoint_hook(void);
 void unload_tracepoint_hook(void);
 

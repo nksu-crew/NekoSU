@@ -2,9 +2,8 @@
 /*
  * NekoSU kernel/userspace control interface (UAPI).
  *
- * This header is the single source of truth for:
- *   - the prctl opcode used to obtain the kernel's control file descriptor,
- *   - every standard ioctl command and its argument layout.
+ * This header is the single source of truth for every standard ioctl command
+ * and its argument layout.
  *
  * Each operation has its own ioctl request code defined with _IO/_IOR/_IOW/_IOWR,
  * so the kernel dispatches on the command itself instead of a multiplexed flag.
@@ -94,7 +93,5 @@ struct nksu_umount_cmd {
 #define IOC_WIPE_UMOUNT _IO(IOC_MAGIC, 22)
 /* 24 reserved: userspace may no longer assign the manager UID. */
 #define IOC_REMOVE_PROFILE _IOW(IOC_MAGIC, 25, __u32)
-
-#define NKSU_PRCTL_GET_CTL_FD 203
 
 #endif /* NKSU_UAPI_IOCTL_H */

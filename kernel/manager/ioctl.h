@@ -7,9 +7,9 @@
 #include <linux/build_bug.h>
 
 /*
- * The wire contract (standard ioctl commands, argument structs and prctl
- * opcodes) lives in the shared UAPI header so the kernel, the manager app and
- * ncore never drift apart.
+ * The wire contract (standard ioctl commands and argument structs) lives in
+ * the shared UAPI header so the kernel, the manager app and ncore never drift
+ * apart.
  */
 #include <uapi/ioctl.h>
 

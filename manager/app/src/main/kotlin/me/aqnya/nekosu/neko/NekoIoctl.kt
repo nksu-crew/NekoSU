@@ -14,7 +14,6 @@ object NekoIoctl {
     private const val TAG = "NekoSU/Ioctl"
 
     private const val IOC_MAGIC = 'F'.code
-    private const val PRCTL_GET_CTL_FD = 203
     private const val CTL_FD_SUFFIX = "[fmac_ctl]"
 
     private const val UID_SIZE = 4
@@ -163,8 +162,12 @@ object NekoIoctl {
         return runCatching {
             synchronized(fdLock) {
                 if (cachedFd >= 0) return@synchronized cachedFd
-                NekoSyscall.prctl(PRCTL_GET_CTL_FD)
-                val fd = findControlFd()
+                var fd = findControlFd()
+                if (fd < 0) {
+                    // The module may have been loaded after this process started.
+                    val uid = NekoSyscall.getuid()
+                    if (NekoSyscall.setresuid(uid, uid, uid) == 0) fd = findControlFd()
+                }
                 if (fd >= 0) cachedFd = fd
                 fd
             }

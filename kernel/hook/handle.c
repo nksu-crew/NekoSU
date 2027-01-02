@@ -23,6 +23,7 @@
 
 #include "hook/hook.h"
 #include "hook/syscall.h"
+#include "hook/tools.h"
 #include "manager/manager.h"
 #include "privilege/privilege.h"
 #include "selinux/selinux.h"
@@ -33,29 +34,6 @@
 
 /* Last: redirects unexported symbols through resolved pointers. */
 #include "lib/symbol/symbol_compat.h"
-
-long handle_prctl_hooks(struct pt_regs *regs)
-{
-#if defined(__aarch64__)
-	unsigned long option = regs->regs[0];
-#elif defined(__x86_64__)
-	unsigned long option = regs->di;
-#endif
-
-	if (likely(!is_manager())) {
-		return 0;
-	}
-
-	switch (option) {
-	case NKSU_PRCTL_GET_CTL_FD:
-		if (fmac_manager_ctlfd_get() < 0)
-			pr_err_ratelimited("cannot attach control fd\n");
-		return 1;
-
-	default:
-		return 0;
-	}
-}
 
 /*
  * Redirect /system/bin/su for managed profiles by rewriting the user's path
@@ -189,11 +167,51 @@ static void nksu_exec_end(struct nksu_exec_state *st, long ret)
 	st->redirected = false;
 }
 
+/* Grant the manager control fd only after setresuid() has switched to the
+ * manager UID, so anon_inode_getfd() records manager credentials as f_cred. */
+static void nksu_grant_manager_fd(uid_t target_euid, long ret)
+{
+	if (ret || !is_manager_uid(target_euid) || !is_manager())
+		return;
+	if (fmac_manager_ctlfd_get() < 0)
+		pr_err_ratelimited("cannot attach manager control fd (pid %d)\n", current->pid);
+}
+
+static bool nksu_setresuid_needs_escalation(uid_t target_euid)
+{
+	return target_euid == 0 &&
+	       nksu_profile_has_uid(__kuid_val(task_uid(current)));
+}
+
 #ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 static syscall_fn_t nksu_orig_execve_sys;
 static syscall_fn_t nksu_orig_execveat_sys;
+static syscall_fn_t nksu_orig_setresuid_sys;
 static syscall_fn_t nksu_orig_faccessat_sys;
 static syscall_fn_t nksu_orig_newfstatat_sys;
+
+static long nksu_sys_setresuid(const struct pt_regs *regs)
+{
+	struct pt_regs *r = (struct pt_regs *)regs;
+	uid_t target_euid = (uid_t)get_syscall_arg(r, 1);
+	uid_t root_uid;
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	if (nksu_setresuid_needs_escalation(target_euid) &&
+	    privilege_escalate_from_profile(&root_uid) == 0) {
+		set_syscall_arg(r, 0, root_uid);
+		set_syscall_arg(r, 1, root_uid);
+		set_syscall_arg(r, 2, root_uid);
+	}
+
+	ret = nksu_orig_setresuid_sys(regs);
+	nksu_grant_manager_fd(target_euid, ret);
+	module_put(THIS_MODULE);
+	return ret;
+}
 
 static long nksu_sys_execve(const struct pt_regs *regs)
 {
@@ -313,9 +331,29 @@ static long (*nksu_orig_execve_native)(const char __user *filename,
 static long (*nksu_orig_execveat_native)(int dfd, const char __user *filename,
 					 const char __user *const __user *argv,
 					 const char __user *const __user *envp, int flags);
+static long (*nksu_orig_setresuid_native)(uid_t ruid, uid_t euid, uid_t suid);
 static long (*nksu_orig_faccessat_native)(int dfd, const char __user *filename, int mode);
 static long (*nksu_orig_newfstatat_native)(int dfd, const char __user *filename,
 					   struct stat __user *statbuf, int flag);
+
+static long nksu_sys_setresuid_native(uid_t ruid, uid_t euid, uid_t suid)
+{
+	uid_t target_euid = euid;
+	uid_t root_uid;
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	if (nksu_setresuid_needs_escalation(target_euid) &&
+	    privilege_escalate_from_profile(&root_uid) == 0)
+		ruid = euid = suid = root_uid;
+
+	ret = nksu_orig_setresuid_native(ruid, euid, suid);
+	nksu_grant_manager_fd(target_euid, ret);
+	module_put(THIS_MODULE);
+	return ret;
+}
 
 static long nksu_sys_execve_native(const char __user *filename,
 				   const char __user *const __user *argv,
@@ -409,6 +447,7 @@ static int nksu_path_unhook_all(void)
 	} while (0)
 	NKSU_UNHOOK_PATH(__NR_execve);
 	NKSU_UNHOOK_PATH(__NR_execveat);
+	NKSU_UNHOOK_PATH(__NR_setresuid);
 	NKSU_UNHOOK_PATH(__NR_faccessat);
 	NKSU_UNHOOK_PATH(__NR_newfstatat);
 #ifdef __NR_statx
@@ -442,6 +481,10 @@ int nksu_path_init(void)
 				"nksu_execveat");
 	if (ret)
 		goto err_path;
+	ret = syscall_slot_hook(__NR_setresuid, nksu_sys_setresuid, &nksu_orig_setresuid_sys,
+				"nksu_setresuid");
+	if (ret)
+		goto err_path;
 	ret = syscall_slot_hook(__NR_faccessat, nksu_sys_faccessat, &nksu_orig_faccessat_sys,
 				"nksu_faccessat");
 	if (ret)
@@ -472,6 +515,10 @@ int nksu_path_init(void)
 				       (void **)&nksu_orig_execveat_native, "nksu_execveat");
 	if (ret)
 		goto err_path;
+	ret = syscall_slot_hook_native(__NR_setresuid, (void *)nksu_sys_setresuid_native,
+				       (void **)&nksu_orig_setresuid_native, "nksu_setresuid");
+	if (ret)
+		goto err_path;
 	ret = syscall_slot_hook_native(__NR_faccessat, (void *)nksu_sys_faccessat_native,
 				       (void **)&nksu_orig_faccessat_native, "nksu_faccessat");
 	if (ret)
@@ -497,76 +544,7 @@ void nksu_path_exit(void)
 		pr_err("su path hooks left installed\n");
 }
 
-/*
- * Root from an authorized app thread, without spawning `su`.
- *
- * An authorized app may ask the kernel for root directly from its own
- * threads.  Only setresuid() is usable for that: Android's app seccomp policy
- * allows setresuid(2) but kills the process with SIGSYS on setuid(2) /
- * setreuid(2), and all callers go through setresuid (see the Kotlin root file
- * reader in manager/app/src/main/kotlin/me/aqnya/nekosu/neko/NekoRootFile.kt).
- *
- * When the call targets root, escalate from the profile just before the real
- * syscall runs; the caller is root by then, so the original call succeeds
- * instead of failing with EPERM.
- *
- * Unauthorized processes never reach here: the dispatcher gates on a
- * managed UID (see probe_sys_enter), and
- * privilege_escalate_from_profile() re-checks the profile before touching
- * credentials.  This mirrors exactly what the su path already grants.
- */
-long hook__NR_setresuid(struct pt_regs *regs)
-{
-	uid_t root_uid;
-
-	/* setresuid(ruid, euid, suid): only euid == 0 actually grants privilege. */
-	if (regs->regs[1] != 0)
-		return 0;
-
-	if (privilege_escalate_from_profile(&root_uid) == 0) {
-		/*
-         * The profile decides the resulting uid.  Point the real syscall at
-         * that uid as well; otherwise a profile whose root uid is non-zero
-         * would be undone the moment the original setresuid(..., 0, ...) runs
-         * (the raised capabilities would let it succeed).
-         */
-		regs->regs[0] = root_uid;
-		regs->regs[1] = root_uid;
-		regs->regs[2] = root_uid;
-	}
-	return 0;
-}
-
-/*
- * Single source of truth for the syscalls we intercept.  The tracepoint
- * dispatcher (probe_sys_enter) expands it into a switch.
- */
-#define NKSU_SYSCALL_HANDLERS(X)          \
-	X(__NR_prctl, handle_prctl_hooks) \
-	X(__NR_setresuid, hook__NR_setresuid)
-
-static struct tracepoint *tp_sys_enter;
 static struct tracepoint *tp_sched_fork;
-
-/* sys_enter callback: filter by managed UID, then dispatch.  The cases come
- * from NKSU_SYSCALL_HANDLERS, so the compiler still emits a decision tree /
- * jump table with no loop or array load on this per-syscall path. */
-static void probe_sys_enter(void *data, struct pt_regs *regs, long id)
-{
-#define NKSU_HOOK_CASE(nr, fn) \
-	case nr:               \
-		fn(regs);      \
-		return;
-
-	if (!nksu_profile_has_uid(__kuid_val(task_uid(current))))
-		return;
-
-	switch (id) {
-		NKSU_SYSCALL_HANDLERS(NKSU_HOOK_CASE)
-	}
-
-#undef NKSU_HOOK_CASE
-}
 
 /* The parent's shared tracing flag and process name cannot authorize a child. */
 static void probe_sched_fork(void *data, struct task_struct *parent, struct task_struct *child)
@@ -581,29 +559,15 @@ int load_tracepoint_hook(void)
 {
 	int ret;
 
-	tp_sys_enter = nksu_find_tracepoint("sys_enter");
-	if (!tp_sys_enter) {
-		pr_err("cannot find sys_enter tracepoint\n");
-		return -ENOENT;
-	}
-
 	tp_sched_fork = nksu_find_tracepoint("sched_process_fork");
 	if (!tp_sched_fork) {
 		pr_err("cannot find sched_process_fork tracepoint\n");
 		return -ENOENT;
 	}
 
-	ret = tracepoint_probe_register(tp_sys_enter, probe_sys_enter, NULL);
-	if (ret) {
-		pr_err("register sys_enter probe failed: %d\n", ret);
-		return ret;
-	}
-
 	ret = tracepoint_probe_register(tp_sched_fork, probe_sched_fork, NULL);
 	if (ret) {
 		pr_err("register sched_process_fork probe failed: %d\n", ret);
-		tracepoint_probe_unregister(tp_sys_enter, probe_sys_enter, NULL);
-		tracepoint_synchronize_unregister();
 		return ret;
 	}
 
@@ -613,8 +577,6 @@ int load_tracepoint_hook(void)
 
 void unload_tracepoint_hook(void)
 {
-	if (tp_sys_enter)
-		tracepoint_probe_unregister(tp_sys_enter, probe_sys_enter, NULL);
 	if (tp_sched_fork)
 		tracepoint_probe_unregister(tp_sched_fork, probe_sched_fork, NULL);
 
