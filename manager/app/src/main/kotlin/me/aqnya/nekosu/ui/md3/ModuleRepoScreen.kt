@@ -4,14 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -40,7 +39,6 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.data.registry.RepoSort
-import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import java.io.File
@@ -68,9 +66,7 @@ internal fun Md3ModuleRepoScreen(
     val state by viewModel.state.collectAsState()
     var menuExpanded by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var searchExpanded by remember { mutableStateOf(state.query.isNotBlank()) }
     val scope = rememberCoroutineScope()
-    val hideKeyboard = rememberHideKeyboard()
 
     val cs = MaterialTheme.colorScheme
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -78,52 +74,14 @@ internal fun Md3ModuleRepoScreen(
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            Md3LargeFlexibleTopAppBar(
-                title = {
-                    if (searchExpanded) {
-                        Md3SearchField(
-                            query = state.query,
-                            onQueryChange = viewModel::setQuery,
-                            placeholder = stringResource(R.string.repo_search),
-                            onSearch = { hideKeyboard() },
-                            requestFocus = true,
-                        )
-                    } else {
-                        Text(stringResource(R.string.repo_title))
-                    }
-                },
-                subtitle =
-                    if (searchExpanded) {
-                        null
-                    } else {
-                        {
-                            Text(
-                                stringResource(R.string.repo_subtitle),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+            Column {
+                Md3LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.repo_title)) },
+                    subtitle = {
+                        Text(stringResource(R.string.repo_subtitle), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
-                navigationIcon = {
-                    if (searchExpanded) {
-                        IconButton(
-                            onClick = {
-                                viewModel.setQuery("")
-                                searchExpanded = false
-                                hideKeyboard()
-                            },
-                        ) {
-                            Icon(Icons.AutoMirrored.TwoTone.ArrowBack, contentDescription = stringResource(R.string.repo_search))
-                        }
-                    } else {
-                        Md3BackButton(onClick = onBack)
-                    }
-                },
-                actions = {
-                    if (!searchExpanded) {
-                        IconButton(onClick = { searchExpanded = true }) {
-                            Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.repo_search))
-                        }
+                    navigationIcon = { Md3BackButton(onClick = onBack) },
+                    actions = {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
@@ -146,10 +104,15 @@ internal fun Md3ModuleRepoScreen(
                                 }
                             }
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+                Md3SearchField(
+                    initialQuery = state.query,
+                    onQueryChange = viewModel::setQuery,
+                    placeholder = stringResource(R.string.repo_search),
+                )
+            }
         },
         containerColor = cs.surfaceContainer,
     ) { innerPadding ->
@@ -170,7 +133,6 @@ internal fun Md3ModuleRepoScreen(
                     PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 4.dp,
                         bottom = innerPadding.calculateBottomPadding() + 24.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -261,6 +223,7 @@ private fun Md3RepoRow(
             leading = { Md3RepoIcon(module.iconUrl, module.name, iconDir, size = 40.dp) },
             trailing = {
                 Column(
+                    modifier = Modifier.widthIn(max = 96.dp),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -277,11 +240,11 @@ private fun Md3RepoRow(
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onSurfaceVariant,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             },
-            chevron = true,
         )
     }
 }

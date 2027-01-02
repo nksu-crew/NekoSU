@@ -1,5 +1,6 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,23 +11,35 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.ArrowBack
-import androidx.compose.material.icons.twotone.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,14 +47,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -52,24 +68,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -84,21 +99,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.registry.RepoIcons
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.mochi.AppIcons
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Material 3 Expressive grouped-list container shape: generous 20dp outer corners,
- * tight 4dp inner seams between consecutive rows.
- */
 internal fun md3GroupItemShape(
     index: Int,
     count: Int,
-    outerCorner: Dp = 20.dp,
+    outerCorner: Dp = 16.dp,
     innerCorner: Dp = 4.dp,
 ): Shape =
     when {
@@ -129,10 +142,18 @@ internal fun Md3BackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.padding(horizontal = 8.dp),
+        colors =
+            IconButtonDefaults.iconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+    ) {
         Icon(
-            imageVector = Icons.AutoMirrored.TwoTone.ArrowBack,
-            contentDescription = stringResource(android.R.string.cancel),
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.miuix_back),
         )
     }
 }
@@ -146,15 +167,9 @@ internal fun Md3LargeFlexibleTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    scrolledContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     LargeFlexibleTopAppBar(
-        title = {
-            ProvideTextStyle(LocalTextStyle.current.copy(fontWeight = FontWeight.Normal)) {
-                title()
-            }
-        },
+        title = title,
         modifier = modifier,
         subtitle = subtitle,
         navigationIcon = navigationIcon,
@@ -163,8 +178,8 @@ internal fun Md3LargeFlexibleTopAppBar(
         scrollBehavior = scrollBehavior,
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = containerColor,
-                scrolledContainerColor = scrolledContainerColor,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
     )
 }
@@ -176,9 +191,9 @@ internal fun Md3SectionHeader(
 ) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
     )
 }
 
@@ -213,7 +228,7 @@ internal fun Md3GroupItem(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
@@ -243,6 +258,7 @@ internal fun Md3PreferenceRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    subtitleMaxLines: Int = 3,
     value: String? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -264,7 +280,7 @@ internal fun Md3PreferenceRow(
                         Modifier
                     },
                 ).alpha(if (enabled) 1f else 0.5f)
-                .heightIn(min = 72.dp)
+                .heightIn(min = if (subtitle.isNullOrBlank()) 56.dp else 72.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -278,7 +294,7 @@ internal fun Md3PreferenceRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.bodyLarge,
                 color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -288,32 +304,71 @@ internal fun Md3PreferenceRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        if (!value.isNullOrBlank()) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (trailing != null) {
             trailing()
         }
         if (chevron) {
             Icon(
-                imageVector = Icons.TwoTone.ChevronRight,
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = cs.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
         }
     }
+}
+
+@Composable
+internal fun Md3SwitchRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    Md3PreferenceRow(
+        title = title,
+        subtitle = subtitle,
+        leading = leading,
+        enabled = enabled,
+        modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        trailing = { Md3Switch(checked, onCheckedChange = null, enabled = enabled) },
+    )
+}
+
+@Composable
+internal fun Md3Switch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    enabled: Boolean = true,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        thumbContent = {
+            Icon(
+                imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                contentDescription = null,
+                modifier = Modifier.size(SwitchDefaults.IconSize),
+            )
+        },
+    )
 }
 
 @Composable
@@ -325,107 +380,84 @@ internal fun Md3StatusChip(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = containerColor,
         contentColor = contentColor,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelSmallEmphasized,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
         )
     }
 }
 
 @Composable
 internal fun Md3SearchField(
-    query: String,
+    initialQuery: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
-    onSearch: () -> Unit,
-    modifier: Modifier = Modifier,
-    requestFocus: Boolean = false,
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusRequester = remember { FocusRequester() }
-    val fieldState = rememberTextFieldState(query)
-    LaunchedEffect(requestFocus) {
-        if (requestFocus) {
-            focusRequester.requestFocus()
-            keyboard?.show()
-        }
-    }
-    val latestQuery by rememberUpdatedState(query)
+    val hideKeyboard = rememberHideKeyboard()
+    val field = rememberTextFieldState(initialQuery)
+    var focused by remember { mutableStateOf(false) }
+    val active = focused || field.text.isNotEmpty()
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
-    LaunchedEffect(query) {
-        if (fieldState.text.toString() != query) {
-            fieldState.edit {
-                replace(0, length, query)
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.collect { latestOnQueryChange(it) }
+    }
+
+    val closeSearch = {
+        field.clearText()
+        hideKeyboard()
+    }
+    BackHandler(enabled = active, onBack = closeSearch)
+
+    TextField(
+        state = field,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp)
+                .onFocusChanged {
+                    focused = it.isFocused
+                    onFocusChange(focused)
+                },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        onKeyboardAction = { hideKeyboard() },
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = {
+            if (active) {
+                IconButton(onClick = closeSearch) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.miuix_back))
+                }
+            } else {
+                Icon(Icons.Filled.Search, contentDescription = null)
             }
-        }
-    }
-    LaunchedEffect(fieldState) {
-        snapshotFlow { fieldState.text.toString() }.collect { text ->
-            if (text != latestQuery) latestOnQueryChange(text)
-        }
-    }
-    Surface(
-        modifier = modifier.fillMaxWidth().height(48.dp),
+        },
+        trailingIcon = {
+            if (field.text.isNotEmpty()) {
+                IconButton(onClick = { field.clearText() }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_all))
+                }
+            }
+        },
         shape = CircleShape,
-        color = cs.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.TwoTone.Search,
-                contentDescription = null,
-                tint = cs.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    state = fieldState,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
-                    cursorBrush = SolidColor(cs.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = { onSearch() },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.TwoTone.Close,
-                        contentDescription = stringResource(android.R.string.cancel),
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = cs.surfaceContainerHighest,
+                unfocusedContainerColor = cs.surfaceContainerHighest,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+    )
 }
 
 @Composable
@@ -500,7 +532,7 @@ internal fun Md3PickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 options.forEachIndexed { index, label ->
                     val selected = index == selectedIndex
                     Row(
@@ -508,7 +540,7 @@ internal fun Md3PickerDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable {
+                                .selectable(selected = selected, role = Role.RadioButton) {
                                     onSelect(index)
                                     onDismiss()
                                 }.padding(horizontal = 4.dp, vertical = 10.dp),
@@ -698,9 +730,6 @@ internal fun Md3RepoIcon(
         }
     }
 }
-
-internal fun md3ShortKernelVersion(full: String): String =
-    Regex("""^\d+\.\d+(\.\d+)?(-android\d+-\d+)?""").find(full)?.value?.takeIf { it.isNotEmpty() } ?: full
 
 internal fun md3ShortVersion(version: String): String {
     val body =

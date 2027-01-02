@@ -3,7 +3,6 @@ package me.aqnya.nekosu.ui.md3
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,16 +10,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,7 +28,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -44,9 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
@@ -114,11 +113,9 @@ internal fun Md3ThemeScreen(
                 },
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
-                containerColor = cs.background,
-                scrolledContainerColor = cs.surfaceContainer,
             )
         },
-        containerColor = cs.background,
+        containerColor = cs.surfaceContainer,
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -132,15 +129,15 @@ internal fun Md3ThemeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "preview") {
-                Md3ThemePreviewCard()
+                Md3ThemePreviewCard(stringResource(appearance.md3PaletteStyle.labelRes), isDark)
             }
 
             item(key = "style") {
                 Md3SectionHeader(stringResource(R.string.theme_section_style))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = cs.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    color = cs.surfaceBright,
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -190,11 +187,11 @@ internal fun Md3ThemeScreen(
                                     imageVector = Icons.TwoTone.DarkMode,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                                 Text(
                                     text = stringResource(R.string.theme_md3_dark_mode),
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.bodyLarge,
                                     color = cs.onSurface,
                                 )
                             }
@@ -222,7 +219,7 @@ internal fun Md3ThemeScreen(
                         }
                     }
                     Md3GroupItem(index = 1, count = 6) {
-                        Md3PreferenceRow(
+                        Md3SwitchRow(
                             title = stringResource(R.string.theme_md3_dynamic_color),
                             subtitle = stringResource(R.string.theme_md3_dynamic_color_summary),
                             leading = {
@@ -230,43 +227,32 @@ internal fun Md3ThemeScreen(
                                     imageVector = Icons.TwoTone.Colorize,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
-                            trailing = {
-                                Switch(
-                                    checked = appearance.md3DynamicColor,
-                                    onCheckedChange = viewModel::setMd3DynamicColor,
-                                )
-                            },
-                            onClick = { viewModel.setMd3DynamicColor(!appearance.md3DynamicColor) },
+                            checked = appearance.md3DynamicColor,
+                            onCheckedChange = viewModel::setMd3DynamicColor,
                         )
                     }
                     Md3GroupItem(index = 2, count = 6) {
-                        Md3PreferenceRow(
+                        Md3SwitchRow(
                             title = stringResource(R.string.theme_md3_pure_black),
                             subtitle = stringResource(R.string.theme_md3_pure_black_summary),
                             enabled = isDark,
                             leading = {
                                 Icon(
-                                    imageVector = Icons.TwoTone.Contrast,
+                                    imageVector = Icons.TwoTone.Brightness2,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
-                            trailing = {
-                                Switch(
-                                    checked = appearance.md3PureBlack,
-                                    onCheckedChange = viewModel::setMd3PureBlack,
-                                    enabled = isDark,
-                                )
-                            },
-                            onClick = { if (isDark) viewModel.setMd3PureBlack(!appearance.md3PureBlack) },
+                            checked = appearance.md3PureBlack,
+                            onCheckedChange = viewModel::setMd3PureBlack,
                         )
                     }
                     Md3GroupItem(index = 3, count = 6) {
-                        Md3PreferenceRow(
+                        Md3SwitchRow(
                             title = stringResource(R.string.theme_md3_high_contrast),
                             subtitle = stringResource(R.string.theme_md3_high_contrast_summary),
                             leading = {
@@ -274,16 +260,11 @@ internal fun Md3ThemeScreen(
                                     imageVector = Icons.TwoTone.Contrast,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
-                            trailing = {
-                                Switch(
-                                    checked = appearance.md3HighContrast,
-                                    onCheckedChange = viewModel::setMd3HighContrast,
-                                )
-                            },
-                            onClick = { viewModel.setMd3HighContrast(!appearance.md3HighContrast) },
+                            checked = appearance.md3HighContrast,
+                            onCheckedChange = viewModel::setMd3HighContrast,
                         )
                     }
                     Md3GroupItem(index = 4, count = 6) {
@@ -296,7 +277,7 @@ internal fun Md3ThemeScreen(
                                     imageVector = Icons.TwoTone.Palette,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,
@@ -313,7 +294,7 @@ internal fun Md3ThemeScreen(
                                     imageVector = Icons.TwoTone.Tune,
                                     contentDescription = null,
                                     tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             },
                             chevron = true,
@@ -327,8 +308,8 @@ internal fun Md3ThemeScreen(
                 AnimatedVisibility(visible = !appearance.md3DynamicColor) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = cs.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.large,
+                        color = cs.surfaceBright,
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -337,7 +318,7 @@ internal fun Md3ThemeScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = stringResource(R.string.theme_md3_seed_color),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
                                     color = cs.onSurface,
                                 )
                                 Text(
@@ -347,45 +328,17 @@ internal fun Md3ThemeScreen(
                                 )
                             }
                             FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 maxItemsInEachRow = 5,
                             ) {
                                 Md3SeedColors.forEach { seed ->
-                                    val selected = appearance.md3SeedColor == seed
-                                    val color = Color(seed)
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(color)
-                                                .then(
-                                                    if (selected) {
-                                                        Modifier.border(3.dp, cs.onSurface, CircleShape)
-                                                    } else {
-                                                        Modifier
-                                                    },
-                                                ).clickable { viewModel.setMd3SeedColor(seed) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (selected) {
-                                            Icon(
-                                                imageVector = Icons.TwoTone.Check,
-                                                contentDescription = null,
-                                                tint =
-                                                    if (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f >
-                                                        0.5f
-                                                    ) {
-                                                        Color.Black
-                                                    } else {
-                                                        Color.White
-                                                    },
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
+                                    Md3SeedButton(
+                                        seed = seed,
+                                        selected = appearance.md3SeedColor == seed,
+                                        onClick = { viewModel.setMd3SeedColor(seed) },
+                                    )
                                 }
                             }
                         }
@@ -416,84 +369,75 @@ internal fun Md3ThemeScreen(
 }
 
 @Composable
-private fun Md3ThemePreviewCard() {
+private fun Md3ThemePreviewCard(
+    palette: String,
+    isDark: Boolean,
+) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    Md3GroupColumn {
+        Md3GroupItem(index = 0, count = 2, containerColor = cs.secondaryContainer) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Icon(Icons.TwoTone.Palette, contentDescription = null, tint = cs.onSecondaryContainer)
                 Text(
                     text = stringResource(R.string.theme_md3_preview),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = cs.onSecondaryContainer,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(cs.primary))
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(cs.secondary))
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(cs.tertiary))
-                }
+                Md3StatusChip(
+                    label = stringResource(if (isDark) R.string.theme_md3_dark_mode_dark else R.string.theme_md3_dark_mode_light),
+                    containerColor = cs.primary,
+                    contentColor = cs.onPrimary,
+                )
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = cs.primaryContainer,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier.size(32.dp).clip(CircleShape).background(cs.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.TwoTone.Check, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(18.dp))
+        }
+        Md3GroupItem(index = 1, count = 2) {
+            Md3PreferenceRow(
+                title = stringResource(R.string.app_name),
+                subtitle = palette,
+                trailing = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(cs.primary, cs.secondary, cs.tertiary).forEach { color ->
+                            Box(Modifier.size(24.dp).background(color, CircleShape))
+                        }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(
-                            Modifier
-                                .width(96.dp)
-                                .height(10.dp)
-                                .clip(CircleShape)
-                                .background(cs.onPrimaryContainer.copy(alpha = 0.8f)),
-                        )
-                        Box(
-                            Modifier
-                                .width(140.dp)
-                                .height(7.dp)
-                                .clip(CircleShape)
-                                .background(cs.onPrimaryContainer.copy(alpha = 0.35f)),
-                        )
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    modifier = Modifier.weight(1f).height(36.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = cs.secondaryContainer,
-                ) {}
-                Surface(
-                    modifier = Modifier.weight(1f).height(36.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = cs.tertiaryContainer,
-                ) {}
-                Surface(
-                    modifier = Modifier.weight(1f).height(36.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = cs.surfaceContainerHighest,
-                ) {}
-            }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Md3SeedButton(
+    seed: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val color = Color(seed)
+    val label = remember(seed) { "#%06X".format(seed and 0xFFFFFF) }
+    val ring = if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier
+    Box(
+        modifier =
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .semantics { contentDescription = label }
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .then(ring)
+                .padding(4.dp)
+                .background(color, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.TwoTone.Check,
+                contentDescription = null,
+                tint = if (color.luminance() > 0.179f) Color.Black else Color.White,
+            )
         }
     }
 }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.HelpOutline
 import androidx.compose.material.icons.automirrored.twotone.OpenInNew
@@ -149,8 +148,8 @@ internal fun Md3ModuleRepoDetailScreen(
             item(key = "overview") {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = cs.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    color = cs.surfaceBright,
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -311,8 +310,8 @@ internal fun Md3ModuleRepoDetailScreen(
                     Md3SectionHeader(stringResource(R.string.repo_section_release))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = cs.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.large,
+                        color = cs.surfaceBright,
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -416,8 +415,8 @@ private fun Md3InstallBlock(
     val busy = phase is InstallPhase.Downloading
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = cs.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+        color = cs.surfaceBright,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),

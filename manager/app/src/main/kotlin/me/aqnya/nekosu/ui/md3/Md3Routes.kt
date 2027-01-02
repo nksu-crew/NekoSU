@@ -8,16 +8,22 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.twotone.*
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -156,6 +162,7 @@ internal fun Md3RouteGraph(params: RouteGraphParams) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Md3MainTabs(params: RouteGraphParams) {
     val tabs =
@@ -173,38 +180,44 @@ private fun Md3MainTabs(params: RouteGraphParams) {
             selectedKey = tabs.lastOrNull()?.key ?: RootTabKey.Home
         }
     }
-    val functionalTabs = tabs.any { it.key == RootTabKey.SuperUser }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar(
+            ShortNavigationBar(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 tabs.forEach { tab ->
                     val selected = tab.key == selectedKey
                     val label = stringResource(tab.labelRes)
-                    NavigationBarItem(
+                    ShortNavigationBarItem(
                         selected = selected,
                         onClick = { selectedKey = tab.key },
                         icon = {
                             if (!tab.badge.isNullOrBlank()) {
                                 BadgedBox(
                                     badge = {
-                                        Badge { Text(tab.badge) }
+                                        if (tab.key == RootTabKey.SuperUser) {
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            ) { Text(tab.badge) }
+                                        } else {
+                                            Badge { Text(tab.badge) }
+                                        }
                                     },
                                 ) {
                                     Icon(
                                         imageVector = tab.key.md3Icon(selected),
-                                        contentDescription = label,
+                                        contentDescription = null,
                                     )
                                 }
                             } else {
                                 Icon(
                                     imageVector = tab.key.md3Icon(selected),
-                                    contentDescription = label,
+                                    contentDescription = null,
                                 )
                             }
                         },
@@ -234,15 +247,7 @@ private fun Md3MainTabs(params: RouteGraphParams) {
             ) { key ->
                 when (key) {
                     RootTabKey.Home -> {
-                        Md3HomeScreen(
-                            functionalTabs = functionalTabs,
-                            onOpenInstaller = params.onOpenInstaller,
-                            onOpenTab = { target ->
-                                if (tabs.any { it.key == target }) {
-                                    selectedKey = target
-                                }
-                            },
-                        )
+                        Md3HomeScreen(onOpenInstaller = params.onOpenInstaller)
                     }
 
                     RootTabKey.SuperUser -> {
@@ -272,8 +277,8 @@ private fun Md3MainTabs(params: RouteGraphParams) {
 
 private fun RootTabKey.md3Icon(selected: Boolean): ImageVector =
     when (this) {
-        RootTabKey.Home -> if (selected) Icons.TwoTone.Home else Icons.Outlined.Home
-        RootTabKey.SuperUser -> if (selected) Icons.TwoTone.VerifiedUser else Icons.TwoTone.Shield
-        RootTabKey.Module -> if (selected) Icons.TwoTone.Extension else Icons.TwoTone.Extension
-        RootTabKey.Settings -> if (selected) Icons.TwoTone.Settings else Icons.Outlined.Settings
+        RootTabKey.Home -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+        RootTabKey.SuperUser -> if (selected) Icons.Filled.Shield else Icons.Outlined.Shield
+        RootTabKey.Module -> if (selected) Icons.Filled.Extension else Icons.Outlined.Extension
+        RootTabKey.Settings -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
     }

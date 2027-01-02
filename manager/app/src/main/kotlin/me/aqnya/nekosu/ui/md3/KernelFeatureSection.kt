@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,7 +27,7 @@ internal fun Md3KernelFeatureSection() {
     Md3GroupColumn {
         features.forEachIndexed { index, feature ->
             Md3GroupItem(index = index, count = features.size) {
-                Md3PreferenceRow(
+                Md3SwitchRow(
                     title = feature.md3Label(),
                     subtitle = feature.md3Summary(),
                     enabled = !state.busy,
@@ -40,14 +39,8 @@ internal fun Md3KernelFeatureSection() {
                             modifier = Modifier.size(24.dp),
                         )
                     },
-                    trailing = {
-                        Switch(
-                            checked = feature.enabled,
-                            onCheckedChange = { checked -> viewModel.setEnabled(feature.id, checked) },
-                            enabled = !state.busy,
-                        )
-                    },
-                    onClick = { viewModel.setEnabled(feature.id, !feature.enabled) },
+                    checked = feature.enabled,
+                    onCheckedChange = { checked -> viewModel.setEnabled(feature.id, checked) },
                 )
             }
         }

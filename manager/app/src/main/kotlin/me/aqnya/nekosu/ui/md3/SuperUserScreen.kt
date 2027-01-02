@@ -5,8 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -56,7 +51,6 @@ import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppListAccess
 import me.aqnya.nekosu.data.AppSort
 import me.aqnya.nekosu.data.SuProfile
-import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.theme.LocalMd3SemanticColors
 import me.aqnya.nekosu.ui.viewmodel.SuperUserViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
@@ -82,9 +76,7 @@ internal fun Md3SuperUserScreen(
     var searchFocused by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var searchExpanded by remember { mutableStateOf(state.query.isNotBlank()) }
     val scope = rememberCoroutineScope()
-    val hideKeyboard = rememberHideKeyboard()
 
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -113,8 +105,7 @@ internal fun Md3SuperUserScreen(
     val apps = state.apps
     val canSearch = !(apps != null && state.restricted)
     val profiles = state.profiles
-    val query = state.query
-    val searching = query.isNotBlank()
+    val searching = state.query.isNotBlank()
     val currentSort = Md3AppSortType.entries.firstOrNull { it.sort == state.sort } ?: Md3AppSortType.NAME
     val cs = MaterialTheme.colorScheme
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -122,42 +113,10 @@ internal fun Md3SuperUserScreen(
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            Md3LargeFlexibleTopAppBar(
-                title = {
-                    if (searchExpanded && canSearch) {
-                        Md3SearchField(
-                            query = query,
-                            onQueryChange = viewModel::setQuery,
-                            placeholder = stringResource(R.string.mochi_search_apps),
-                            onSearch = { hideKeyboard() },
-                            modifier = Modifier.onFocusChanged { searchFocused = it.hasFocus },
-                            requestFocus = true,
-                        )
-                    } else {
-                        Text(stringResource(R.string.superuser))
-                    }
-                },
-                navigationIcon = {
-                    if (searchExpanded && canSearch) {
-                        IconButton(
-                            onClick = {
-                                viewModel.setQuery("")
-                                searchExpanded = false
-                                searchFocused = false
-                                hideKeyboard()
-                            },
-                        ) {
-                            Icon(Icons.AutoMirrored.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_apps))
-                        }
-                    }
-                },
-                actions = {
-                    if (!searchExpanded) {
-                        if (canSearch) {
-                            IconButton(onClick = { searchExpanded = true }) {
-                                Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.mochi_search_apps))
-                            }
-                        }
+            Column {
+                Md3LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.superuser)) },
+                    actions = {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
@@ -204,10 +163,18 @@ internal fun Md3SuperUserScreen(
                                 )
                             }
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+                if (canSearch) {
+                    Md3SearchField(
+                        initialQuery = state.query,
+                        onQueryChange = viewModel::setQuery,
+                        placeholder = stringResource(R.string.mochi_search_apps),
+                        onFocusChange = { searchFocused = it },
+                    )
+                }
+            }
         },
         containerColor = cs.surfaceContainer,
     ) { innerPadding ->
@@ -228,7 +195,6 @@ internal fun Md3SuperUserScreen(
                     PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 4.dp,
                         bottom = innerPadding.calculateBottomPadding() + 24.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -321,7 +287,6 @@ internal fun Md3SuperUserScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Md3AppRow(
     group: AppGroup,
@@ -350,14 +315,14 @@ private fun Md3AppRow(
         Md3PreferenceRow(
             title = group.title,
             subtitle = subtitle,
-            leading = { Md3AppIcon(app.packageName, app.label, accent, size = 40.dp) },
+            subtitleMaxLines = 1,
+            leading = { Md3AppIcon(app.packageName, app.label, accent, size = 48.dp) },
             trailing =
                 if (hasTags) {
                     {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        Column(
+                            horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
-                            maxItemsInEachRow = 2,
                         ) {
                             if (root) {
                                 Md3StatusChip(
@@ -385,7 +350,6 @@ private fun Md3AppRow(
                 } else {
                     null
                 },
-            chevron = true,
         )
     }
 }
@@ -401,8 +365,8 @@ private fun Md3PermissionNotice(
         Md3SectionHeader(stringResource(R.string.su_perm_section))
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = cs.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+            color = cs.surfaceBright,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(20.dp),

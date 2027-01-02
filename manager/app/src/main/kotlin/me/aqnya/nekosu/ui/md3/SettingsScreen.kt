@@ -15,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppLanguage
@@ -70,7 +68,7 @@ internal fun Md3SettingsScreen(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Md3LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.settings), fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.settings)) },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -88,11 +86,12 @@ internal fun Md3SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "general") {
+                Md3SectionHeader(stringResource(R.string.settings_section_general))
                 Md3GroupColumn {
-                    Md3GroupItem(index = 0, count = 1) {
+                    Md3GroupItem(index = 0, count = 3) {
                         Md3PreferenceRow(
                             title = stringResource(R.string.settings_language),
-                            value = languageOptions.getOrElse(language.ordinal) { languageOptions.first() },
+                            subtitle = languageOptions.getOrElse(language.ordinal) { languageOptions.first() },
                             leading = {
                                 Icon(
                                     imageVector = Icons.TwoTone.Language,
@@ -105,12 +104,7 @@ internal fun Md3SettingsScreen(
                             onClick = { showLanguageDialog = true },
                         )
                     }
-                }
-            }
-
-            item(key = "appearance") {
-                Md3GroupColumn {
-                    Md3GroupItem(index = 0, count = 2) {
+                    Md3GroupItem(index = 1, count = 3) {
                         Md3PreferenceRow(
                             title = stringResource(R.string.settings_theme),
                             subtitle = stringResource(R.string.settings_theme_summary),
@@ -126,8 +120,8 @@ internal fun Md3SettingsScreen(
                             onClick = onOpenTheme,
                         )
                     }
-                    Md3GroupItem(index = 1, count = 2) {
-                        Md3PreferenceRow(
+                    Md3GroupItem(index = 2, count = 3) {
+                        Md3SwitchRow(
                             title = stringResource(R.string.settings_tab_badges),
                             subtitle = stringResource(R.string.settings_tab_badges_summary),
                             leading = {
@@ -138,13 +132,8 @@ internal fun Md3SettingsScreen(
                                     modifier = Modifier.size(24.dp),
                                 )
                             },
-                            trailing = {
-                                Switch(
-                                    checked = appearance.tabBadge,
-                                    onCheckedChange = { viewModel.setTabBadge(it) },
-                                )
-                            },
-                            onClick = { viewModel.setTabBadge(!appearance.tabBadge) },
+                            checked = appearance.tabBadge,
+                            onCheckedChange = { viewModel.setTabBadge(it) },
                         )
                     }
                 }

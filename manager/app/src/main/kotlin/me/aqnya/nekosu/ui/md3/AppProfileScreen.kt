@@ -1,7 +1,6 @@
 package me.aqnya.nekosu.ui.md3
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,8 +29,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -44,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -154,16 +150,11 @@ internal fun Md3AppProfileScreen(
                 Md3SectionHeader(stringResource(R.string.profile_section_access))
                 Md3GroupColumn {
                     Md3GroupItem(index = 0, count = 1) {
-                        Md3PreferenceRow(
+                        Md3SwitchRow(
                             title = stringResource(R.string.profile_allow_su),
                             subtitle = stringResource(R.string.profile_allow_su_summary),
-                            trailing = {
-                                Switch(
-                                    checked = profile.allowSu,
-                                    onCheckedChange = { update(profile.copy(allowSu = it)) },
-                                )
-                            },
-                            onClick = { update(profile.copy(allowSu = !profile.allowSu)) },
+                            checked = profile.allowSu,
+                            onCheckedChange = { update(profile.copy(allowSu = it)) },
                         )
                     }
                 }

@@ -76,7 +76,6 @@ private val FallbackSeedColor = Color(MD3_FALLBACK_SEED_COLOR)
 fun Md3AppTheme(content: @Composable () -> Unit) {
     val viewModel = appViewModel<ThemeViewModel> { ThemeViewModel(it) }
     val appearance by viewModel.state.collectAsState()
-    val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
     val isDark =
         when (appearance.md3DarkMode) {
@@ -260,8 +259,6 @@ internal fun ColorScheme.amoledBackground(amoled: Boolean): ColorScheme =
             surfaceContainerLowest = Color.Black,
             surfaceContainerLow = Color.Black,
             surfaceContainer = Color.Black,
-            surfaceContainerHigh = Color.Black,
-            surfaceContainerHighest = Color.Black,
         )
     }
 
