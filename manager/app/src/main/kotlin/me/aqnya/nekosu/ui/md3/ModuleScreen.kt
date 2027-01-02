@@ -146,7 +146,7 @@ internal fun Md3ModuleScreen(
                             requestFocus = true,
                         )
                     } else {
-                        Text(stringResource(R.string.module), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.module))
                     }
                 },
                 navigationIcon = {

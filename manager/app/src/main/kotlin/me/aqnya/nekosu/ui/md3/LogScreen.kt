@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.aqnya.nekosu.R
@@ -95,7 +94,7 @@ internal fun Md3LogScreen(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 Md3LargeFlexibleTopAppBar(
-                    title = { Text(title, fontWeight = FontWeight.SemiBold) },
+                    title = { Text(title) },
                     navigationIcon = { Md3BackButton(onClick = onExit) },
                     actions = {
                         IconButton(onClick = { viewModel.save(context, text, saveFileNamePrefix, mimeType) }) {

@@ -88,7 +88,6 @@ internal fun Md3SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "general") {
-                Md3SectionHeader(stringResource(R.string.settings_section_general))
                 Md3GroupColumn {
                     Md3GroupItem(index = 0, count = 1) {
                         Md3PreferenceRow(

@@ -113,7 +113,6 @@ internal fun Md3ModuleRepoDetailScreen(
                 title = {
                     Text(
                         module.name,
-                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

@@ -35,7 +35,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -148,7 +150,11 @@ internal fun Md3LargeFlexibleTopAppBar(
     scrolledContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     LargeFlexibleTopAppBar(
-        title = title,
+        title = {
+            ProvideTextStyle(LocalTextStyle.current.copy(fontWeight = FontWeight.Normal)) {
+                title()
+            }
+        },
         modifier = modifier,
         subtitle = subtitle,
         navigationIcon = navigationIcon,

@@ -96,7 +96,6 @@ internal fun Md3AppProfileScreen(
                 title = {
                     Text(
                         group.title,
-                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

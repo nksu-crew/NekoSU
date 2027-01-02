@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.ui.viewmodel.AboutViewModel
@@ -57,7 +56,7 @@ internal fun Md3AboutScreen(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Md3LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.about), fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.about)) },
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
             )

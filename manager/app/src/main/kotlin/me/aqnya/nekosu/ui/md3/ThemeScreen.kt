@@ -101,7 +101,6 @@ internal fun Md3ThemeScreen(
                 title = {
                     Text(
                         stringResource(R.string.settings_theme),
-                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

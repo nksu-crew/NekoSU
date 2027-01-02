@@ -117,7 +117,7 @@ internal fun Md3InitBootInstallScreen(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Md3LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.installer_title), fontWeight = FontWeight.SemiBold) },
+                title = { Text(stringResource(R.string.installer_title)) },
                 navigationIcon = { Md3BackButton(onClick = { leave() }) },
                 scrollBehavior = scrollBehavior,
             )

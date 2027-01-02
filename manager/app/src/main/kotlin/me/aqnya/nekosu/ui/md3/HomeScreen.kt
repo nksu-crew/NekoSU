@@ -80,7 +80,6 @@ internal fun Md3HomeScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.app_name),
-                        fontWeight = FontWeight.SemiBold,
                     )
                 },
                 actions = {
@@ -320,34 +319,33 @@ private fun Md3InfoSections(info: DeviceInfo) {
             Md3InfoEntry(Icons.TwoTone.FilterList, stringResource(R.string.home_seccomp_status), seccomp),
         )
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Md3InfoGroup(
-            title = stringResource(R.string.mochi_home_details),
-            entries = deviceRows,
-        )
-        Md3InfoGroup(
-            title = stringResource(R.string.home_status_info),
-            entries = statusRows,
-        )
-    }
+    Md3InfoGroup(
+        entries = deviceRows,
+    )
+    Md3InfoGroup(
+        entries = statusRows,
+    )
 }
 
 private data class Md3InfoEntry(
     val icon: ImageVector,
     val title: String,
     val description: String,
+    val onClick: (() -> Unit)? = null,
 )
 
 @Composable
 private fun Md3InfoGroup(
-    title: String,
+    title: String? = null,
     entries: List<Md3InfoEntry>,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Md3SectionHeader(title = title)
+        if (!title.isNullOrBlank()) {
+            Md3SectionHeader(title = title)
+        }
         Md3GroupColumn {
             entries.forEachIndexed { index, entry ->
-                Md3GroupItem(index = index, count = entries.size) {
+                Md3GroupItem(index = index, count = entries.size, onClick = entry.onClick) {
                     Md3InfoRow(entry)
                 }
             }
@@ -391,6 +389,14 @@ private fun Md3InfoRow(entry: Md3InfoEntry) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (entry.onClick != null) {
+            Icon(
+                imageVector = Icons.TwoTone.ChevronRight,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 
@@ -398,22 +404,23 @@ private fun Md3InfoRow(entry: Md3InfoEntry) {
 private fun Md3SupportSections() {
     val context = LocalContext.current
     var showSponsorNotice by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Md3LinkSection(
-            title = stringResource(R.string.home_support_title),
-            icon = Icons.TwoTone.Favorite,
-            rowTitle = stringResource(R.string.home_support_title),
-            description = stringResource(R.string.mochi_home_support_short),
-            onClick = { showSponsorNotice = true },
+    val entries =
+        listOf(
+            Md3InfoEntry(
+                icon = Icons.TwoTone.Favorite,
+                title = stringResource(R.string.home_support_title),
+                description = stringResource(R.string.mochi_home_support_short),
+                onClick = { showSponsorNotice = true },
+            ),
+            Md3InfoEntry(
+                icon = Icons.AutoMirrored.TwoTone.MenuBook,
+                title = stringResource(R.string.home_learn_nekosu),
+                description = stringResource(R.string.mochi_home_learn_short),
+                onClick = { openUrl(context, REPOSITORY_URL) },
+            ),
         )
-        Md3LinkSection(
-            title = stringResource(R.string.home_learn_nekosu),
-            icon = Icons.AutoMirrored.TwoTone.MenuBook,
-            rowTitle = stringResource(R.string.home_learn_nekosu),
-            description = stringResource(R.string.mochi_home_learn_short),
-            onClick = { openUrl(context, REPOSITORY_URL) },
-        )
-    }
+    Md3InfoGroup(entries = entries)
+
     if (showSponsorNotice) {
         AlertDialog(
             onDismissRequest = { showSponsorNotice = false },
@@ -425,63 +432,5 @@ private fun Md3SupportSections() {
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun Md3LinkSection(
-    title: String,
-    icon: ImageVector,
-    rowTitle: String,
-    description: String,
-    onClick: () -> Unit = {},
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Md3SectionHeader(title = title)
-        Md3GroupColumn {
-            Md3GroupItem(index = 0, count = 1, onClick = onClick) {
-                val cs = MaterialTheme.colorScheme
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = rowTitle,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                            color = cs.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.TwoTone.ChevronRight,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
     }
 }

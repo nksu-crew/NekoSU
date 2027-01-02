@@ -134,7 +134,7 @@ internal fun Md3SuperUserScreen(
                             requestFocus = true,
                         )
                     } else {
-                        Text(stringResource(R.string.superuser), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.superuser))
                     }
                 },
                 navigationIcon = {
