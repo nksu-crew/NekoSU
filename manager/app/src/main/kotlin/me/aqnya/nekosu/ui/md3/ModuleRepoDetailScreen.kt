@@ -35,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,28 +104,26 @@ internal fun Md3ModuleRepoDetailScreen(
     val phase = state.phase
     val chosen = state.chosenRelease
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            Md3LargeFlexibleTopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            module.name,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            if (module.version.isBlank()) module.authorText else "v${module.version} · ${module.authorText}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        module.name,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                subtitle = {
+                    Text(
+                        if (module.version.isBlank()) module.authorText else "v${module.version} · ${module.authorText}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 actions = {
@@ -135,11 +132,6 @@ internal fun Md3ModuleRepoDetailScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.surfaceContainer,
-                        scrolledContainerColor = cs.surfaceContainer,
-                    ),
             )
         },
         containerColor = cs.surfaceContainer,

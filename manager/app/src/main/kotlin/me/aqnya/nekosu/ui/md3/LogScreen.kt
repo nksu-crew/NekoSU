@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,7 +59,7 @@ internal fun Md3LogScreen(
     val viewModel = appViewModel<LogScreenViewModel> { LogScreenViewModel() }
     val scroll = rememberScrollState()
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Md3KeepScreenOn(running)
     BackHandler(enabled = running) {}
@@ -95,7 +94,7 @@ internal fun Md3LogScreen(
         Scaffold(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
-                TopAppBar(
+                Md3LargeFlexibleTopAppBar(
                     title = { Text(title, fontWeight = FontWeight.SemiBold) },
                     navigationIcon = { Md3BackButton(onClick = onExit) },
                     actions = {
@@ -105,11 +104,6 @@ internal fun Md3LogScreen(
                         extraActions()
                     },
                     scrollBehavior = scrollBehavior,
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = cs.surfaceContainer,
-                            scrolledContainerColor = cs.surfaceContainer,
-                        ),
                 )
             },
             containerColor = cs.surfaceContainer,

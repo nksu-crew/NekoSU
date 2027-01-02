@@ -18,7 +18,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -65,19 +64,14 @@ internal fun Md3SettingsScreen(
             stringResource(R.string.language_english),
         )
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            Md3LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.settings), fontWeight = FontWeight.SemiBold) },
                 scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.surfaceContainer,
-                        scrolledContainerColor = cs.surfaceContainer,
-                    ),
             )
         },
         containerColor = cs.surfaceContainer,

@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -75,12 +74,12 @@ internal fun Md3ModuleRepoScreen(
     val hideKeyboard = rememberHideKeyboard()
 
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            Md3LargeFlexibleTopAppBar(
                 title = {
                     if (searchExpanded) {
                         Md3SearchField(
@@ -91,18 +90,21 @@ internal fun Md3ModuleRepoScreen(
                             requestFocus = true,
                         )
                     } else {
-                        Column {
-                            Text(stringResource(R.string.repo_title), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.repo_title), fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                subtitle =
+                    if (searchExpanded) {
+                        null
+                    } else {
+                        {
                             Text(
                                 stringResource(R.string.repo_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                },
+                    },
                 navigationIcon = {
                     if (searchExpanded) {
                         IconButton(
@@ -148,11 +150,6 @@ internal fun Md3ModuleRepoScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.surfaceContainer,
-                        scrolledContainerColor = cs.surfaceContainer,
-                    ),
             )
         },
         containerColor = cs.surfaceContainer,

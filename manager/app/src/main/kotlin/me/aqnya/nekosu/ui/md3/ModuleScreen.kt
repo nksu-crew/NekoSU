@@ -40,7 +40,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -129,14 +128,14 @@ internal fun Md3ModuleScreen(
         }
 
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val visible = state.visible
     val searching = state.query.isNotBlank()
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            Md3LargeFlexibleTopAppBar(
                 title = {
                     if (searchExpanded) {
                         Md3SearchField(
@@ -216,11 +215,6 @@ internal fun Md3ModuleScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.surfaceContainer,
-                        scrolledContainerColor = cs.surfaceContainer,
-                    ),
             )
         },
         containerColor = cs.surfaceContainer,

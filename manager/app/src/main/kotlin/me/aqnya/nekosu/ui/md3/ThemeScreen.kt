@@ -33,7 +33,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -91,33 +90,33 @@ internal fun Md3ThemeScreen(
     val appearance by viewModel.state.collectAsState()
     val isDark = LocalMd3IsDark.current
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showPaletteStyleDialog by remember { mutableStateOf(false) }
     var showColorSpecDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            Md3LargeFlexibleTopAppBar(
                 title = {
-                    Column {
-                        Text(stringResource(R.string.settings_theme), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.settings_theme_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.settings_theme),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                subtitle = {
+                    Text(
+                        stringResource(R.string.settings_theme_summary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = cs.background,
-                        scrolledContainerColor = cs.surfaceContainer,
-                    ),
+                containerColor = cs.background,
+                scrolledContainerColor = cs.surfaceContainer,
             )
         },
         containerColor = cs.background,
