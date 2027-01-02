@@ -329,112 +329,7 @@ static long nksu_sys_faccessat2(const struct pt_regs *regs)
 }
 #endif
 #else
-static long (*nksu_orig_execve_native)(const char __user *filename,
-				       const char __user *const __user *argv,
-				       const char __user *const __user *envp);
-static long (*nksu_orig_execveat_native)(int dfd, const char __user *filename,
-					 const char __user *const __user *argv,
-					 const char __user *const __user *envp, int flags);
-static long (*nksu_orig_setresuid_native)(uid_t ruid, uid_t euid, uid_t suid);
-static long (*nksu_orig_faccessat_native)(int dfd, const char __user *filename, int mode);
-static long (*nksu_orig_newfstatat_native)(int dfd, const char __user *filename,
-					   struct stat __user *statbuf, int flag);
-
-static long nksu_sys_setresuid_native(uid_t ruid, uid_t euid, uid_t suid)
-{
-	uid_t target_euid = euid;
-	uid_t root_uid;
-	long ret;
-
-	if (!try_module_get(THIS_MODULE))
-		return -ENOSYS;
-
-	if (nksu_setresuid_needs_escalation(target_euid) &&
-	    privilege_escalate_from_profile(&root_uid) == 0)
-		ruid = euid = suid = root_uid;
-
-	ret = nksu_orig_setresuid_native(ruid, euid, suid);
-	nksu_grant_manager_fd(target_euid, ret);
-	module_put(THIS_MODULE);
-	return ret;
-}
-
-static long nksu_sys_execve_native(const char __user *filename,
-				   const char __user *const __user *argv,
-				   const char __user *const __user *envp)
-{
-	struct nksu_exec_state st = { 0 };
-	long ret;
-	int prep;
-
-	if (!try_module_get(THIS_MODULE))
-		return -ENOSYS;
-
-	prep = nksu_exec_begin(filename, &st);
-	if (prep < 0) {
-		module_put(THIS_MODULE);
-		return prep;
-	}
-
-	ret = nksu_orig_execve_native(filename, argv, envp);
-	nksu_exec_end(&st, ret);
-	module_put(THIS_MODULE);
-	return ret;
-}
-
-static long nksu_sys_execveat_native(int dfd, const char __user *filename,
-				     const char __user *const __user *argv,
-				     const char __user *const __user *envp, int flags)
-{
-	struct nksu_exec_state st = { 0 };
-	long ret;
-	int prep;
-
-	if (!try_module_get(THIS_MODULE))
-		return -ENOSYS;
-
-	prep = nksu_exec_begin(filename, &st);
-	if (prep < 0) {
-		module_put(THIS_MODULE);
-		return prep;
-	}
-
-	ret = nksu_orig_execveat_native(dfd, filename, argv, envp, flags);
-	nksu_exec_end(&st, ret);
-	module_put(THIS_MODULE);
-	return ret;
-}
-
-static long nksu_sys_faccessat_native(int dfd, const char __user *filename, int mode)
-{
-	long ret;
-	int prep;
-
-	if (!try_module_get(THIS_MODULE))
-		return -ENOSYS;
-	prep = nksu_path_redirect(filename, SH_PATH, SH_PATH_LEN, false);
-	ret = nksu_orig_faccessat_native(dfd, filename, mode);
-	if (prep > 0)
-		nksu_path_restore(filename);
-	module_put(THIS_MODULE);
-	return ret;
-}
-
-static long nksu_sys_newfstatat_native(int dfd, const char __user *filename,
-				       struct stat __user *statbuf, int flag)
-{
-	long ret;
-	int prep;
-
-	if (!try_module_get(THIS_MODULE))
-		return -ENOSYS;
-	prep = nksu_path_redirect(filename, SH_PATH, SH_PATH_LEN, false);
-	ret = nksu_orig_newfstatat_native(dfd, filename, statbuf, flag);
-	if (prep > 0)
-		nksu_path_restore(filename);
-	module_put(THIS_MODULE);
-	return ret;
-}
+#error "request enable CONFIG_ARCH_HAS_SYSCALL_WRAPPER!"
 #endif
 
 static int nksu_path_unhook_all(void)
@@ -475,7 +370,6 @@ int nksu_path_init(void)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 	ret = syscall_slot_hook(__NR_execve, nksu_sys_execve, &nksu_orig_execve_sys, "nksu_execve");
 	if (ret)
 		goto err_path;
@@ -504,29 +398,6 @@ int nksu_path_init(void)
 #ifdef __NR_faccessat2
 	ret = syscall_slot_hook(__NR_faccessat2, nksu_sys_faccessat2, &nksu_orig_faccessat2_sys,
 				"nksu_faccessat2");
-	if (ret)
-		goto err_path;
-#endif
-#else
-	ret = syscall_slot_hook_native(__NR_execve, (void *)nksu_sys_execve_native,
-				       (void **)&nksu_orig_execve_native, "nksu_execve");
-	if (ret)
-		goto err_path;
-	nksu_path_hooks_ready = true;
-	ret = syscall_slot_hook_native(__NR_execveat, (void *)nksu_sys_execveat_native,
-				       (void **)&nksu_orig_execveat_native, "nksu_execveat");
-	if (ret)
-		goto err_path;
-	ret = syscall_slot_hook_native(__NR_setresuid, (void *)nksu_sys_setresuid_native,
-				       (void **)&nksu_orig_setresuid_native, "nksu_setresuid");
-	if (ret)
-		goto err_path;
-	ret = syscall_slot_hook_native(__NR_faccessat, (void *)nksu_sys_faccessat_native,
-				       (void **)&nksu_orig_faccessat_native, "nksu_faccessat");
-	if (ret)
-		goto err_path;
-	ret = syscall_slot_hook_native(__NR_newfstatat, (void *)nksu_sys_newfstatat_native,
-				       (void **)&nksu_orig_newfstatat_native, "nksu_newfstatat");
 	if (ret)
 		goto err_path;
 #endif
