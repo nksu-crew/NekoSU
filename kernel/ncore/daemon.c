@@ -6,7 +6,7 @@
  * Instead of hooking prctl and granting the control fd to every root process,
  * mark the executed ncore image and all of its descendants with
  * TIF_SYSCALL_TRACEPOINT.  A private NKSU_TIF_NCORE bit distinguishes this
- * group from zygote/app processes, which also carry the tracepoint flag.
+ * group from other tasks using the shared tracepoint flag.
  * A sched_process_exec probe recognises the ncore binary, marks it and
  * schedules a task_work that attaches the control fd before returning to
  * userspace.  sched_process_fork propagates both marks to children, so module
@@ -106,24 +106,12 @@ static void nksu_daemon_exec(void *data, struct task_struct *p, pid_t old_pid,
 
 static void nksu_daemon_fork(void *data, struct task_struct *parent, struct task_struct *child)
 {
-	if (test_tsk_thread_flag(parent, TIF_SYSCALL_TRACEPOINT))
-		set_tsk_thread_flag(child, TIF_SYSCALL_TRACEPOINT);
-	if (nksu_task_is_ncore(parent))
-		set_tsk_thread_flag(child, NKSU_TIF_NCORE);
-}
-
-/* Used by the ncore bootstrap to mark a pinned task's threads. */
-void nksu_mark_threads(struct task_struct *task)
-{
-	struct task_struct *t;
-
-	if (!task)
+	if (!nksu_task_is_ncore(parent))
 		return;
 
-	rcu_read_lock();
-	for_each_thread(task, t)
-		set_tsk_thread_flag(t, TIF_SYSCALL_TRACEPOINT);
-	rcu_read_unlock();
+	set_tsk_thread_flag(child, NKSU_TIF_NCORE);
+	if (test_tsk_thread_flag(parent, TIF_SYSCALL_TRACEPOINT))
+		set_tsk_thread_flag(child, TIF_SYSCALL_TRACEPOINT);
 }
 
 struct nksu_tp_find_ctx {

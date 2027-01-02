@@ -6,15 +6,7 @@
 #include <linux/thread_info.h>
 #include <linux/types.h>
 
-/*
- * Private thread-info bits used to tell ncore and its descendants apart from
- * zygote/app processes.
- *
- * TIF_SYSCALL_TRACEPOINT is shared: zygote and every app carry it, so it can
- * only gate the sys_enter probe, not identify the daemon.  These two bits are
- * deliberately outside the kernel's work masks; nothing else in the kernel
- * tests them.  They are inherited across fork and never cleared.
- */
+/* TIF_SYSCALL_TRACEPOINT is shared with other tracers and cannot identify ncore. */
 #define NKSU_TIF_NCORE 63
 #define NKSU_TIF_CLONE_MNT 62
 #define NKSU_TIF_IDA_ALLOC 61
